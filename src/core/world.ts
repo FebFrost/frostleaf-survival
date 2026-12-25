@@ -1165,7 +1165,7 @@ export class GameWorld {
           const intruder = createMonster(b.monsterKind, ex.x + 24, ex.y ?? zone.floorY, zone.threatLevel);
           intruder.state = 'chase';
           rt.monsters.push(intruder);
-          this.emit('sfx', { name: 'explosion', volume: 0.55 });
+          this.emit('sfx', { name: 'breach_break', volume: 0.55 });
           this.emit('shake', { intensity: 8, duration: 0.25 });
           this.emit('breach_broken', { exitId: ex.id });
           this.emit('toast', { text: `警告！追击的${MONSTER_SPECS[b.monsterKind].name}撞破了门板闯入室内！` });
@@ -1399,6 +1399,9 @@ export class GameWorld {
         pr.y += pr.vy * dt;
         if (pr.y >= zone.floorY - 6) {
           pr.y = zone.floorY - 6;
+          if (pr.vy > 145 && pr.life > 0) {
+            this.emit('sfx', { name: 'grenade_bounce', volume: Math.min(0.5, pr.vy / 1100) });
+          }
           pr.vy *= -0.42;
           pr.vx *= 0.62;
         }

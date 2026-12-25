@@ -134,7 +134,21 @@ describe('Frostleaf Survival Core Simulation', () => {
     // Wait out breach timer (5.5s)
     for (let i = 0; i < 200; i++) world.step(1 / 30, emptyInput());
     expect(world.pendingBreaches.length).toBe(0);
+    const sounds = world.drainEvents().filter(e => e.type === 'sfx').map(e => e.payload?.name);
+    expect(sounds).toContain('breach_bang');
+    expect(sounds.filter(n => n === 'breach_break')).toHaveLength(1);
     expect(world.getRuntime('village_house').monsters.length).toBeGreaterThan(beforeCount);
+  });
+
+  it('plays grenade impacts before detonation without repeated ground chatter', () => {
+    const world = new GameWorld(new MemoryStorage());
+    expect(world.throwGrenade()).toBe(true);
+    for (let i = 0; i < 120; i++) world.step(1 / 60, emptyInput());
+    const sounds = world.drainEvents().filter(e => e.type === 'sfx').map(e => e.payload?.name);
+    const bounces = sounds.filter(n => n === 'grenade_bounce');
+    expect(bounces.length).toBeGreaterThan(0);
+    expect(bounces.length).toBeLessThanOrEqual(3);
+    expect(sounds.indexOf('explosion')).toBeGreaterThan(sounds.lastIndexOf('grenade_bounce'));
   });
 
   it('persists full state cleanly across 18-slot Save/Load round-trip', () => {
