@@ -13,12 +13,13 @@ import {
 import { VIEWPORT } from '../data/config';
 import { ITEM_DEFS } from '../data/items';
 import { MONSTER_SPECS } from '../core/monster';
-import type { GameEvent, MonsterEntity, ZoneDef } from '../core/types';
+import type { GameEvent, MonsterEntity, PlatformDef, ZoneDef } from '../core/types';
 import type { GameWorld } from '../core/world';
 
 interface Particle {
   x: number;
   y: number;
+  z?: number;
   vx: number;
   vy: number;
   life: number;
@@ -62,7 +63,18 @@ const TEXTURE_MANIFEST: Record<string, string> = {
   bg_house: './assets/backgrounds/bg_house.png',
   bg_bunker: './assets/backgrounds/bg_bunker.png',
 
-  // Tiles
+  // 2.5D Perspective Ground Planes (bespoke per biome)
+  ground_outpost: './assets/grounds/ground_outpost.png',
+  ground_forest: './assets/grounds/ground_forest.png',
+  ground_highway: './assets/grounds/ground_highway.png',
+  ground_village: './assets/grounds/ground_village.png',
+  ground_base_indoor: './assets/grounds/ground_base_indoor.png',
+  ground_roof: './assets/grounds/ground_roof.png',
+  ground_house: './assets/grounds/ground_house.png',
+  ground_hospital: './assets/grounds/ground_hospital.png',
+  ground_bunker: './assets/grounds/ground_bunker.png',
+
+  // Fallback legacy tiles
   tile_plain: './assets/backgrounds/plain_grass.png',
   tile_forest: './assets/backgrounds/forest_moss.png',
   tile_road: './assets/backgrounds/roadside_gravel.png',
@@ -158,18 +170,43 @@ const TEXTURE_MANIFEST: Record<string, string> = {
   item_rhodes_blackbox: './assets/ui/medical_beacon_crate.png',
 };
 
+const PROP_ANCHOR_Y: Record<string, number> = {
+  prop_barrel: 0.875,
+  prop_barricade_broken: 0.99,
+  prop_barricade_intact: 0.99,
+  prop_bed: 0.731,
+  prop_bush: 0.789,
+  prop_campfire: 0.963,
+  prop_doorway_door: 0.869,
+  prop_floorboard_loose: 0.893,
+  prop_floorboard_pried: 0.929,
+  prop_hospital_bed: 0.836,
+  prop_lore_note: 0.896,
+  prop_medical_supply_crate: 0.914,
+  prop_quest_board: 0.863,
+  prop_rock: 0.703,
+  prop_safe_locked: 0.984,
+  prop_safe_open: 0.984,
+  prop_scavenge_crate: 0.812,
+  prop_service_counter: 0.769,
+  prop_stairs: 0.9,
+  prop_street_lamp: 0.953,
+  prop_table: 0.756,
+  prop_tree: 0.953,
+  prop_workbench: 0.806,
+};
+
 export class HD2DRenderer {
   app!: Application;
   private textures = new Map<string, Texture>();
 
-  // Scene hierarchy
+  // Scene hierarchy (2.5D Belt-Scroller Depth Sorted!)
   private bgContainer = new Container();
   private skyOverlay = new Graphics();
   private bgTiling!: TilingSprite;
   private worldContainer = new Container();
-  private staticZoneContainer = new Container();
-  private dynamicLootContainer = new Container();
-  private entitiesContainer = new Container();
+  private groundContainer = new Container(); // Ground plane, AO seams, platform shadows, floorboards
+  private depthContainer = new Container(); // Unified Z-sorted layer (props, platforms, player, monsters, loot, drops)
   private worldFxGraphics = new Graphics();
   private weatherGraphics = new Graphics();
   private floatingTextContainer = new Container();
@@ -193,13 +230,15 @@ export class HD2DRenderer {
   private curtainGraphics = new Graphics();
 
   // Entity pools
+  private playerRoot = new Container();
   private playerShadow = new Graphics();
   private playerSprite!: Sprite;
   private reloadRing = new Graphics();
   private monsterNodes = new Map<string, { root: Container; shadow: Graphics; sprite: Sprite; hpBar: Graphics; badge: Text }>();
-  private dropNodes = new Map<string, { root: Container; glow: Graphics; sprite: Sprite }>();
+  private dropNodes = new Map<string, { root: Container; shadow: Graphics; glow: Graphics; sprite: Sprite }>();
   private lootSprites = new Map<string, Sprite>();
   private barricadeSprites = new Map<string, Sprite>();
+  private supplyBeaconRoot = new Container();
   private supplyBeaconSprite!: Sprite;
   private supplyBeaconGlow = new Graphics();
 
@@ -232,7 +271,7 @@ export class HD2DRenderer {
       entries.map(async ([key, url]) => {
         try {
           const tex = await Assets.load<Texture>(url);
-          if (key.startsWith('bg_')) {
+          if (key.startsWith('bg_') || key.startsWith('ground_')) {
             tex.source.scaleMode = 'linear';
           } else {
             tex.source.scaleMode = 'nearest';
@@ -253,26 +292,22 @@ export class HD2DRenderer {
     this.bgContainer.addChild(this.bgTiling);
     this.bgContainer.addChild(this.skyOverlay);
 
-    this.worldContainer.addChild(this.staticZoneContainer);
-    this.worldContainer.addChild(this.dynamicLootContainer);
-    this.worldContainer.addChild(this.entitiesContainer);
+    this.depthContainer.sortableChildren = true;
+    this.worldContainer.addChild(this.groundContainer);
+    this.worldContainer.addChild(this.depthContainer);
     this.worldContainer.addChild(this.worldFxGraphics);
     this.worldContainer.addChild(this.floatingTextContainer);
 
-    // Player sprite
+    // Player root (added inside depthContainer on every zone build)
     this.playerSprite = new Sprite(this.tex('fl_idle_0'));
     this.playerSprite.anchor.set(0.5, 112 / 128);
-    this.entitiesContainer.addChild(this.playerShadow);
-    this.entitiesContainer.addChild(this.playerSprite);
-    this.entitiesContainer.addChild(this.reloadRing);
+    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.reloadRing);
 
-    // Supply beacon
+    // Supply beacon root
     this.supplyBeaconSprite = new Sprite(this.tex('fx_beacon'));
     this.supplyBeaconSprite.anchor.set(0.5, 1);
-    this.supplyBeaconSprite.visible = false;
-    this.supplyBeaconGlow.visible = false;
-    this.worldContainer.addChild(this.supplyBeaconGlow);
-    this.worldContainer.addChild(this.supplyBeaconSprite);
+    this.supplyBeaconRoot.addChild(this.supplyBeaconGlow, this.supplyBeaconSprite);
+    this.supplyBeaconRoot.visible = false;
 
     // Dynamic lighting multiply canvas (half-res for silky 60+ FPS even on SwiftShader)
     this.lightCanvas = document.createElement('canvas');
@@ -286,7 +321,7 @@ export class HD2DRenderer {
     this.lightSprite.height = VIEWPORT.HEIGHT;
     this.lightSprite.blendMode = 'multiply';
 
-    // Pre-bake silky smooth radial gradient bloom texture (zero hard circle edges!)
+    // Pre-bake silky smooth radial gradient bloom texture
     const gCanvas = document.createElement('canvas');
     gCanvas.width = 128;
     gCanvas.height = 128;
@@ -369,148 +404,390 @@ export class HD2DRenderer {
     return 'bg_bunker';
   }
 
-  private tileKeyForZone(zone: ZoneDef): string {
-    if (zone.zoneType === 'indoor' || zone.biome === 'base_roof') return 'tile_indoor';
-    if (zone.biome === 'forest') return 'tile_forest';
-    if (zone.biome === 'village') return 'tile_plain';
-    return 'tile_road';
+  private groundKeyForZone(zone: ZoneDef): string {
+    if (zone.biome === 'outpost') return 'ground_outpost';
+    if (zone.biome === 'forest') return 'ground_forest';
+    if (zone.biome === 'highway') return 'ground_highway';
+    if (zone.biome === 'village') return 'ground_village';
+    if (zone.biome === 'base_1f' || zone.biome === 'base_2f') return 'ground_base_indoor';
+    if (zone.biome === 'base_roof') return 'ground_roof';
+    if (zone.biome === 'house') return 'ground_house';
+    if (zone.biome === 'hospital') return 'ground_hospital';
+    return 'ground_bunker';
+  }
+
+  private computeEntityZIndex(zone: ZoneDef, x: number, z: number, alt: number, bias = 1): number {
+    let zi = z + bias;
+    if (alt > 4) {
+      for (const plat of zone.platforms) {
+        if (
+          x >= plat.x - 16 &&
+          x <= plat.x + plat.width + 16 &&
+          z >= plat.zMin - 8 &&
+          z <= plat.zMax + 8 &&
+          alt >= plat.height - 14
+        ) {
+          zi = Math.max(zi, plat.zMax + 4 + (z - plat.zMin) * 0.05 + bias);
+        }
+      }
+    }
+    return zi;
+  }
+
+  private drawPlatformPrism(zone: ZoneDef, plat: PlatformDef): { shadow: Graphics; body: Graphics } {
+    const shadow = new Graphics();
+    const body = new Graphics();
+
+    const deckBackY = plat.zMin - plat.height;
+    const deckFrontY = plat.zMax - plat.height;
+    const deckDepth = Math.max(16, plat.zMax - plat.zMin);
+
+    // 1. Soft ground shadow directly under the platform footprint (in groundContainer)
+    shadow
+      .roundRect(plat.x + 6, plat.zMin + 2, plat.width - 12, deckDepth + 4, 6)
+      .fill({ color: 0x05080f, alpha: 0.42 });
+
+    // 2. 2.5D Elevated Platform Prism (in depthContainer, zIndex = plat.zMax)
+    if (plat.style === 'car') {
+      // Sleek 2.5D Post-Apocalyptic Wrecked Van/SUV: walkable roof deck + tapered hood/windshield + rusted side panels + wheels on zMax
+      const chassisBottom = plat.zMax - 6;
+      const sideTop = deckFrontY + 10;
+      const sideH = Math.max(24, chassisBottom - sideTop);
+      const roofX = plat.x + 18;
+      const roofW = plat.width - 42;
+
+      // Rear shadow depth of hood/body
+      body
+        .roundRect(plat.x + 4, deckBackY + 12, plat.width - 8, deckDepth + 12, 6)
+        .fill(0x212a36)
+        .stroke({ color: 0x0e131b, width: 2 });
+
+      // Main lower vehicle side body with rusted two-tone stripe
+      body
+        .roundRect(plat.x, sideTop, plat.width, sideH, 5)
+        .fill(0x323f50)
+        .stroke({ color: 0x10151e, width: 2 });
+      body.rect(plat.x + 4, sideTop + sideH * 0.56, plat.width - 8, 5).fill({ color: 0x6b4534, alpha: 0.55 });
+      // Front bumper & cracked amber headlight / crimson taillight
+      body.roundRect(plat.x - 3, chassisBottom - 10, 10, 8, 2).fill(0x1f252e);
+      body.roundRect(plat.x + plat.width - 7, chassisBottom - 10, 10, 8, 2).fill(0x1f252e);
+      body.rect(plat.x + 2, sideTop + 10, 5, 8).fill(0xc93b3b);
+      body.rect(plat.x + plat.width - 7, sideTop + 12, 5, 7).fill(0xd9b36c);
+
+      // Walkable 2.5D roof deck (shifted cleanly to zMin..zMax at -height)
+      body
+        .roundRect(roofX, deckBackY, roofW, Math.max(18, deckDepth - 6), 5)
+        .fill(0x47586c)
+        .stroke({ color: 0x131922, width: 2 });
+      // Roof luggage rack rails + snow drift patches
+      body.rect(roofX + 8, deckBackY + 3, roofW - 16, 4).fill({ color: 0xdcf0ff, alpha: 0.9 });
+      body.rect(roofX + 16, deckBackY + 12, roofW - 32, 2).fill({ color: 0x263140, alpha: 0.7 });
+      body.rect(roofX + 6, deckFrontY - 8, roofW - 12, 3).fill({ color: 0xa4c6e0, alpha: 0.65 });
+
+      // Cracked tinted side windows along the upper cabin
+      const winW = Math.max(22, roofW * 0.34);
+      body.roundRect(roofX + 8, sideTop + 3, winW, 13, 2).fill(0x52748d).stroke({ color: 0x18202b, width: 1.5 });
+      body
+        .roundRect(roofX + 16 + winW, sideTop + 3, winW, 13, 2)
+        .fill(0x446278)
+        .stroke({ color: 0x18202b, width: 1.5 });
+      // Diagonal glass specular gleam
+      body.moveTo(roofX + 14, sideTop + 15).lineTo(roofX + 24, sideTop + 4).stroke({ color: 0x9fd0ee, width: 1.5, alpha: 0.45 });
+
+      // Front & rear tires anchored flush on zMax
+      const wheelY = plat.zMax - 7;
+      for (const wx of [plat.x + 38, plat.x + plat.width - 38]) {
+        body.circle(wx, wheelY, 15).fill(0x12161f).stroke({ color: 0x2f3a4a, width: 2 });
+        body.circle(wx, wheelY, 6).fill(0x5e6c7e);
+        body.circle(wx, wheelY, 2).fill(0x202733);
+      }
+    } else if (plat.style === 'wood') {
+      const faceH = 14;
+      // Rear struts (darker)
+      body.rect(plat.x + 12, deckBackY + faceH, 8, plat.height - faceH).fill({ color: 0x291c14, alpha: 0.9 });
+      body.rect(plat.x + plat.width - 20, deckBackY + faceH, 8, plat.height - faceH).fill({ color: 0x291c14, alpha: 0.9 });
+      // Front struts + diagonal wooden cross-brace
+      body.rect(plat.x + 8, deckFrontY + faceH, 10, plat.height - faceH).fill(0x3f2c1f).stroke({ color: 0x1a120d, width: 1.5 });
+      body.rect(plat.x + plat.width - 18, deckFrontY + faceH, 10, plat.height - faceH).fill(0x3f2c1f).stroke({ color: 0x1a120d, width: 1.5 });
+      body
+        .moveTo(plat.x + 18, deckFrontY + faceH + 4)
+        .lineTo(plat.x + plat.width - 18, plat.zMax - 6)
+        .stroke({ color: 0x352418, width: 4, alpha: 0.72 });
+
+      // Top timber walkable deck
+      body
+        .rect(plat.x, deckBackY, plat.width, deckDepth)
+        .fill(0x7c583c)
+        .stroke({ color: 0x1f1610, width: 2 });
+      for (let py = deckBackY + 10; py < deckFrontY - 4; py += 11) {
+        body.rect(plat.x + 2, py, plat.width - 4, 1.5).fill({ color: 0x453020, alpha: 0.65 });
+      }
+      // Front vertical thickness lip
+      body
+        .rect(plat.x, deckFrontY, plat.width, faceH)
+        .fill(0x543a27)
+        .stroke({ color: 0x1a120d, width: 2 });
+      body.rect(plat.x + 2, deckBackY + 1, plat.width - 4, 3).fill(zone.zoneType === 'outdoor' ? 0xd9ecfc : 0xa57a59);
+    } else if (plat.style === 'steel') {
+      const faceH = 14;
+      // Rear & front steel I-beam legs + truss cross-bracing
+      body.rect(plat.x + 16, deckBackY + faceH, 7, plat.height - faceH).fill({ color: 0x1a222d, alpha: 0.85 });
+      body.rect(plat.x + plat.width - 23, deckBackY + faceH, 7, plat.height - faceH).fill({ color: 0x1a222d, alpha: 0.85 });
+      body.rect(plat.x + 10, deckFrontY + faceH, 9, plat.height - faceH).fill(0x2c394a).stroke({ color: 0x101620, width: 1.5 });
+      body.rect(plat.x + plat.width - 19, deckFrontY + faceH, 9, plat.height - faceH).fill(0x2c394a).stroke({ color: 0x101620, width: 1.5 });
+      body
+        .moveTo(plat.x + 19, deckFrontY + faceH + 2)
+        .lineTo(plat.x + plat.width - 19, plat.zMax - 4)
+        .stroke({ color: 0x222d3b, width: 3, alpha: 0.7 });
+      body
+        .moveTo(plat.x + plat.width - 19, deckFrontY + faceH + 2)
+        .lineTo(plat.x + 19, plat.zMax - 4)
+        .stroke({ color: 0x222d3b, width: 3, alpha: 0.7 });
+
+      // Top steel grate deck
+      body
+        .rect(plat.x, deckBackY, plat.width, deckDepth)
+        .fill(0x435469)
+        .stroke({ color: 0x131924, width: 2 });
+      for (let px = plat.x + 16; px < plat.x + plat.width - 8; px += 18) {
+        body.rect(px, deckBackY + 2, 2, deckDepth - 4).fill({ color: 0x2a3645, alpha: 0.58 });
+      }
+      // Front vertical flange with tactical trim + rivets
+      body
+        .rect(plat.x, deckFrontY, plat.width, faceH)
+        .fill(0x2b3848)
+        .stroke({ color: 0x101620, width: 2 });
+      body.rect(plat.x + 3, deckFrontY + 2, plat.width - 6, 2.5).fill(0x52c8e8);
+      for (let rx = plat.x + 12; rx < plat.x + plat.width - 8; rx += 24) {
+        body.circle(rx, deckFrontY + 9, 1.5).fill(0x7c90a8);
+      }
+    } else {
+      // Reinforced concrete tactical deck supported by heavy architectural pillars (recessed underside instead of blank flat box!)
+      const faceH = 18;
+      const legH = Math.max(12, plat.height - faceH);
+      const pillarW = Math.min(28, Math.max(18, Math.round(plat.width * 0.14)));
+
+      // Rear shaded concrete pillars
+      body.rect(plat.x + 14, deckBackY + faceH, pillarW - 4, legH).fill({ color: 0x262d38, alpha: 0.9 });
+      body.rect(plat.x + plat.width - 14 - (pillarW - 4), deckBackY + faceH, pillarW - 4, legH).fill({ color: 0x262d38, alpha: 0.9 });
+
+      // Recessed dark underside shadow beam connecting pillars
+      body
+        .rect(plat.x + pillarW, deckFrontY + faceH, plat.width - pillarW * 2, Math.min(18, legH * 0.35))
+        .fill({ color: 0x181e27, alpha: 0.85 });
+
+      // Front heavy concrete support piers
+      body
+        .rect(plat.x + 6, deckFrontY + faceH, pillarW, legH)
+        .fill(0x3c4552)
+        .stroke({ color: 0x141820, width: 2 });
+      body
+        .rect(plat.x + plat.width - 6 - pillarW, deckFrontY + faceH, pillarW, legH)
+        .fill(0x3c4552)
+        .stroke({ color: 0x141820, width: 2 });
+      // Concrete chamfer highlight on piers
+      body.rect(plat.x + 8, deckFrontY + faceH + 2, 3, legH - 4).fill({ color: 0x5c6878, alpha: 0.65 });
+      body.rect(plat.x + plat.width - 6 - pillarW + 2, deckFrontY + faceH + 2, 3, legH - 4).fill({ color: 0x5c6878, alpha: 0.65 });
+
+      // Top concrete slab deck with expansion joint seams
+      body
+        .rect(plat.x, deckBackY, plat.width, deckDepth)
+        .fill(0x636e7d)
+        .stroke({ color: 0x161b24, width: 2 });
+      for (let sx = plat.x + 48; sx < plat.x + plat.width - 24; sx += 56) {
+        body.rect(sx, deckBackY + 2, 2, deckDepth - 4).fill({ color: 0x3b4452, alpha: 0.6 });
+      }
+      // Front vertical slab lip with industrial caution dashes
+      body
+        .rect(plat.x, deckFrontY, plat.width, faceH)
+        .fill(0x454f5e)
+        .stroke({ color: 0x161b24, width: 2 });
+      for (let hx = plat.x + 10; hx < plat.x + plat.width - 14; hx += 22) {
+        body.rect(hx, deckFrontY + faceH - 6, 10, 3).fill({ color: 0xd9a13b, alpha: 0.72 });
+      }
+      // Snow/frost cap along top deck back edge
+      body
+        .rect(plat.x + 2, deckBackY + 1, plat.width - 4, 4)
+        .fill({ color: zone.zoneType === 'outdoor' ? 0xdcf0ff : 0x8d99aa, alpha: 0.88 });
+    }
+
+    return { shadow, body };
   }
 
   private rebuildZoneVisuals(world: GameWorld): void {
     const zone = world.getZone();
     this.builtZoneId = zone.id;
 
-    // Clear old containers
-    this.staticZoneContainer.removeChildren();
-    this.dynamicLootContainer.removeChildren();
+    // Detach persistent roots before clearing depthContainer
+    if (this.playerRoot.parent) this.playerRoot.parent.removeChild(this.playerRoot);
+    if (this.supplyBeaconRoot.parent) this.supplyBeaconRoot.parent.removeChild(this.supplyBeaconRoot);
+
+    this.groundContainer.removeChildren();
+    this.depthContainer.removeChildren();
     this.lootSprites.clear();
     this.barricadeSprites.clear();
 
-    // Clear monster & drop visual pools (re-synced automatically)
     for (const n of this.monsterNodes.values()) n.root.destroy({ children: true });
     this.monsterNodes.clear();
     for (const d of this.dropNodes.values()) d.root.destroy({ children: true });
     this.dropNodes.clear();
 
-    // Swap background texture
+    // 1. Align background vertically so wall/horizon base meets zone.zMin cleanly
     const bgTex = this.tex(this.bgKeyForZone(zone));
     this.bgTiling.texture = bgTex;
-    this.bgTiling.tileScale.set(VIEWPORT.HEIGHT / bgTex.height);
+    const bgScale = VIEWPORT.HEIGHT / bgTex.height;
+    this.bgTiling.tileScale.set(bgScale);
+    // Original 1280x720 backgrounds place wall-base near y≈565; shift up gently so zMin connects naturally
+    const bgShiftY = Math.max(-115, Math.min(0, zone.zMin - 565));
+    this.bgTiling.position.set(0, bgShiftY);
 
-    // Ground tiled floor + dark subterranean strata + crisp surface rim
-    const groundTile = new TilingSprite({
-      texture: this.tex(this.tileKeyForZone(zone)),
+    // 2. Render bespoke 2.5D Perspective Ground Plane spanning [zone.zMin .. zone.zMax + 14]
+    const gTex = this.tex(this.groundKeyForZone(zone));
+    const groundSpanH = Math.max(108, zone.zMax - zone.zMin + 22);
+    const groundSprite = new TilingSprite({
+      texture: gTex,
       width: zone.width,
-      height: VIEWPORT.HEIGHT - zone.floorY + 32,
+      height: groundSpanH,
     });
-    groundTile.position.set(0, zone.floorY);
-    this.staticZoneContainer.addChild(groundTile);
+    groundSprite.position.set(0, zone.zMin - 6);
+    groundSprite.tileScale.set(groundSpanH / gTex.height * 1.15, groundSpanH / gTex.height);
+    this.groundContainer.addChild(groundSprite);
 
-    const floorRim = new Graphics();
-    // Crisp top snow/concrete edge highlight so floor silhouette pops!
-    floorRim.rect(0, zone.floorY, zone.width, 4).fill({
-      color: zone.zoneType === 'outdoor' ? 0xcfe4f5 : 0x6e7d91,
-      alpha: 0.72,
+    // 3. Wall-to-floor AO seam + crisp foreground apron below zMax (protects bottom weapon HUD clarity!)
+    const trim = new Graphics();
+    // Soft multi-band wall-base contact shadow at zMin
+    trim.rect(0, zone.zMin - 10, zone.width, 10).fill({ color: 0x090d16, alpha: 0.48 });
+    trim.rect(0, zone.zMin, zone.width, 8).fill({ color: 0x090d16, alpha: 0.28 });
+    trim.rect(0, zone.zMin + 8, zone.width, 10).fill({ color: 0x090d16, alpha: 0.12 });
+    // Subtle frost/curb highlight right along the back boundary
+    trim.rect(0, zone.zMin - 2, zone.width, 2).fill({
+      color: zone.zoneType === 'outdoor' ? 0xd2e7f7 : 0x7b8b9e,
+      alpha: 0.42,
     });
-    // Subtle underside gradient shadow
-    floorRim.rect(0, zone.floorY + 64, zone.width, VIEWPORT.HEIGHT - zone.floorY).fill({
-      color: 0x090d16,
+
+    // Foreground curb + dark subterranean apron below zMax + 12 (leaves clean space for compact weapon HUD)
+    const frontEdgeY = zone.zMax + 12;
+    trim.rect(0, frontEdgeY - 3, zone.width, 3).fill({
+      color: zone.zoneType === 'outdoor' ? 0xa9c3d9 : 0x526072,
       alpha: 0.48,
     });
-    // Left & right zone edge boundary markers
-    floorRim.rect(0, 0, 12, VIEWPORT.HEIGHT).fill({ color: 0x0b1019, alpha: 0.85 });
-    floorRim.rect(zone.width - 12, 0, 12, VIEWPORT.HEIGHT).fill({ color: 0x0b1019, alpha: 0.85 });
-    this.staticZoneContainer.addChild(floorRim);
+    trim.rect(0, frontEdgeY, zone.width, Math.max(0, VIEWPORT.HEIGHT - frontEdgeY + 20)).fill({
+      color: 0x070a11,
+      alpha: 0.86,
+    });
 
-    // One-way elevated platforms (立体探索结构!)
+    // Left & right zone edge boundary strips
+    trim.rect(0, 0, 12, VIEWPORT.HEIGHT).fill({ color: 0x0b1019, alpha: 0.85 });
+    trim.rect(zone.width - 12, 0, 12, VIEWPORT.HEIGHT).fill({ color: 0x0b1019, alpha: 0.85 });
+    this.groundContainer.addChild(trim);
+
+    // 4. 2.5D Elevated Platforms (ground shadows in groundContainer, prisms in depthContainer)
     for (const plat of zone.platforms) {
-      const g = new Graphics();
-      if (plat.style === 'car') {
-        // Snow-dusted ruined vehicle body acting as tactical cover & jumpable roof!
-        g.roundRect(plat.x + 12, plat.y, plat.width - 24, 34, 6).fill(0x364454);
-        g.roundRect(plat.x, plat.y + 24, plat.width, 46, 5).fill(0x283240);
-        g.rect(plat.x + 22, plat.y + 6, plat.width - 44, 16).fill(0x52758f);
-        g.rect(plat.x + 8, plat.y - 2, plat.width - 16, 4).fill(0xdaf0ff); // snow cap
-        g.circle(plat.x + 34, plat.y + 70, 16).fill(0x141821);
-        g.circle(plat.x + plat.width - 34, plat.y + 70, 16).fill(0x141821);
-      } else if (plat.style === 'wood') {
-        // Timber catwalk + support struts
-        g.rect(plat.x + 10, plat.y + 12, 10, zone.floorY - plat.y - 12).fill({ color: 0x3b2a1f, alpha: 0.85 });
-        g.rect(plat.x + plat.width - 20, plat.y + 12, 10, zone.floorY - plat.y - 12).fill({ color: 0x3b2a1f, alpha: 0.85 });
-        g.roundRect(plat.x, plat.y, plat.width, 16, 2).fill(0x6b4b34).stroke({ color: 0x1e1612, width: 2 });
-        g.rect(plat.x + 2, plat.y + 1, plat.width - 4, 3).fill(zone.zoneType === 'outdoor' ? 0xd9ecfc : 0x9b7252);
-      } else if (plat.style === 'steel') {
-        // Tactical steel catwalk with cyan hazard rail
-        g.rect(plat.x + 14, plat.y + 12, 8, zone.floorY - plat.y - 12).fill({ color: 0x263140, alpha: 0.78 });
-        g.rect(plat.x + plat.width - 22, plat.y + 12, 8, zone.floorY - plat.y - 12).fill({ color: 0x263140, alpha: 0.78 });
-        g.rect(plat.x, plat.y, plat.width, 14).fill(0x3a4a5e).stroke({ color: 0x131924, width: 2 });
-        g.rect(plat.x + 4, plat.y + 2, plat.width - 8, 3).fill(0x52c8e8);
-      } else {
-        // Reinforced concrete slab
-        g.rect(plat.x, plat.y, plat.width, 20).fill(0x4b5563).stroke({ color: 0x161b24, width: 2 });
-        g.rect(plat.x + 2, plat.y + 1, plat.width - 4, 4).fill(0xd6e8f7);
-      }
-      this.staticZoneContainer.addChild(g);
+      const { shadow, body } = this.drawPlatformPrism(zone, plat);
+      this.groundContainer.addChild(shadow);
+      body.zIndex = plat.zMax;
+      this.depthContainer.addChild(body);
     }
 
-    // Exits & Doors
+    // 5. Exits & Doors
     for (const ex of zone.exits) {
-      const ey = ex.y ?? zone.floorY;
+      const ez = ex.z ?? zone.zMin + 12;
+      const eAlt = ex.alt ?? 0;
+      const dScale = world.getDepthScale(ez, zone);
       if (ex.kind === 'door') {
         const door = new Sprite(this.tex('prop_doorway_door'));
-        door.anchor.set(0.5, 1);
-        door.position.set(ex.x, ey);
-        door.width = 96;
-        door.height = 128;
-        this.staticZoneContainer.addChild(door);
+        door.anchor.set(0.5, PROP_ANCHOR_Y.prop_doorway_door ?? 0.9);
+        door.position.set(ex.x, ez - eAlt);
+        door.width = 96 * dScale;
+        door.height = 128 * dScale;
+        door.zIndex = ez - 4;
+        this.depthContainer.addChild(door);
 
         if (ex.barricadeMaxHp) {
           const bar = new Sprite(this.tex('prop_barricade_intact'));
-          bar.anchor.set(0.5, 1);
-          bar.position.set(ex.x, ey);
-          bar.width = 62;
-          bar.height = 114;
-          this.dynamicLootContainer.addChild(bar);
+          bar.anchor.set(0.5, PROP_ANCHOR_Y.prop_barricade_intact ?? 0.99);
+          bar.position.set(ex.x, ez - eAlt);
+          bar.width = 62 * dScale;
+          bar.height = 114 * dScale;
+          bar.zIndex = ez - 2;
+          this.depthContainer.addChild(bar);
           this.barricadeSprites.set(ex.id, bar);
         }
       } else if (ex.kind === 'hatch') {
         const g = new Graphics();
-        g.roundRect(ex.x - 42, ey - 14, 84, 18, 4).fill(0x3a4859).stroke({ color: 0x121822, width: 2 });
-        g.rect(ex.x - 32, ey - 10, 64, 6).fill(0xff5a52);
-        this.staticZoneContainer.addChild(g);
+        g.roundRect(ex.x - 44, ez - 10, 88, 22, 4).fill(0x3a4859).stroke({ color: 0x121822, width: 2 });
+        g.rect(ex.x - 32, ez - 5, 64, 7).fill(0xe6323e);
+        this.groundContainer.addChild(g);
       } else if (ex.kind === 'edge') {
-        // Subtle glowing directional signpost at zone edges
+        // Directional signpost anchored along the back lane edge so it never blocks players!
+        const sz = zone.zMin + 14;
         const sign = new Graphics();
-        sign.rect(ex.x - 3, ey - 68, 6, 68).fill(0x2d3847);
-        sign.roundRect(ex.x - 28, ey - 74, 56, 22, 3).fill(0x1b2636).stroke({ color: 0x5ad4ff, width: 1.5 });
-        this.staticZoneContainer.addChild(sign);
+        sign.ellipse(ex.x, sz + 2, 14, 4).fill({ color: 0x05080f, alpha: 0.4 });
+        sign.rect(ex.x - 3, sz - 66, 6, 66).fill(0x2d3847);
+        sign.roundRect(ex.x - 28, sz - 72, 56, 22, 3).fill(0x141923).stroke({ color: 0xe6323e, width: 1.5 });
+        sign.zIndex = sz;
+        this.depthContainer.addChild(sign);
       }
     }
 
-    // Static Props
+    // 6. Static Props (with pixel-flush ground shadow + depth scale + Z-sort!)
     for (const pr of zone.props) {
-      const sp = new Sprite(this.tex(`prop_${pr.type}`));
-      sp.anchor.set(0.5, 1);
-      sp.position.set(pr.x, pr.y ?? zone.floorY);
-      sp.width = pr.width;
-      sp.height = pr.height;
+      const pz = pr.z ?? zone.zMin + 16;
+      const pAlt = pr.alt ?? 0;
+      const dScale = world.getDepthScale(pz, zone);
+      const texKey = `prop_${pr.type}`;
+      const wrap = new Container();
+      wrap.position.set(pr.x, pz);
+      wrap.zIndex = this.computeEntityZIndex(zone, pr.x, pz, pAlt, 0);
+
+      const sh = new Graphics();
+      sh.ellipse(0, -pAlt + 1, Math.max(14, pr.width * 0.34 * dScale), Math.max(4, pr.width * 0.09 * dScale)).fill({
+        color: 0x05080f,
+        alpha: 0.38,
+      });
+
+      const sp = new Sprite(this.tex(texKey));
+      sp.anchor.set(0.5, PROP_ANCHOR_Y[texKey] ?? 0.9);
+      sp.position.set(0, -pAlt);
+      sp.width = pr.width * dScale;
+      sp.height = pr.height * dScale;
       if (pr.flip) sp.scale.x = -Math.abs(sp.scale.x);
-      this.staticZoneContainer.addChild(sp);
+
+      wrap.addChild(sh, sp);
+      this.depthContainer.addChild(wrap);
     }
 
-    // Interactive Base Stations
+    // 7. Interactive Base Stations (depth-sorted + flush anchored!)
     for (const st of zone.stations) {
-      const sp = new Sprite(this.tex(`prop_${st.prop}`));
-      sp.anchor.set(0.5, 1);
-      sp.position.set(st.x, st.y ?? zone.floorY);
-      sp.width = st.prop === 'service_counter' ? 142 : st.prop === 'workbench' ? 116 : 104;
-      sp.height = st.prop === 'quest_board' ? 96 : 74;
-      this.staticZoneContainer.addChild(sp);
+      const sz = st.z ?? zone.zMin + 14;
+      const sAlt = st.alt ?? 0;
+      const dScale = world.getDepthScale(sz, zone);
+      const texKey = `prop_${st.prop}`;
+      const w = (st.prop === 'service_counter' ? 142 : st.prop === 'workbench' ? 116 : 104) * dScale;
+      const h = (st.prop === 'quest_board' ? 96 : 74) * dScale;
+
+      const wrap = new Container();
+      wrap.position.set(st.x, sz);
+      wrap.zIndex = this.computeEntityZIndex(zone, st.x, sz, sAlt, 0.2);
+
+      const sh = new Graphics();
+      sh.ellipse(0, -sAlt + 1, w * 0.44, 7 * dScale).fill({ color: 0x05080f, alpha: 0.42 });
+
+      const sp = new Sprite(this.tex(texKey));
+      sp.anchor.set(0.5, PROP_ANCHOR_Y[texKey] ?? 0.85);
+      sp.position.set(0, -sAlt);
+      sp.width = w;
+      sp.height = h;
+
+      wrap.addChild(sh, sp);
+      this.depthContainer.addChild(wrap);
     }
 
-    // Loot Nodes (Crates, Safes, Loose Floorboards, Lore Terminals)
+    // 8. Loot Nodes (Crates, Safes, Loose Floorboards, Lore Terminals — pixel-flush on ground/platforms!)
     for (const node of zone.lootNodes) {
-      const ny = node.y ?? zone.floorY;
+      const nz = node.z ?? zone.floorY;
+      const nAlt = node.alt ?? 0;
+      const dScale = world.getDepthScale(nz, zone);
       let key = 'prop_scavenge_crate';
       let w = 56;
       let h = 54;
@@ -525,20 +802,39 @@ export class HD2DRenderer {
       } else if (node.kind === 'floorboard') {
         key = 'prop_floorboard_loose';
         w = 80;
-        h = 24;
+        h = 26;
       } else if (node.kind === 'lore') {
         key = 'prop_lore_note';
         w = 42;
         h = 42;
       }
+
       const sp = new Sprite(this.tex(key));
-      sp.anchor.set(0.5, 1);
-      sp.position.set(node.x, node.kind === 'floorboard' ? ny + 10 : ny);
-      sp.width = w;
-      sp.height = h;
-      this.dynamicLootContainer.addChild(sp);
+      sp.anchor.set(0.5, PROP_ANCHOR_Y[key] ?? 0.9);
+      sp.width = w * dScale;
+      sp.height = h * dScale;
+
+      if (node.kind === 'floorboard') {
+        sp.position.set(node.x, nz + 4);
+        this.groundContainer.addChild(sp);
+      } else {
+        const wrap = new Container();
+        wrap.position.set(node.x, nz);
+        wrap.zIndex = this.computeEntityZIndex(zone, node.x, nz, nAlt, 0.5);
+
+        const sh = new Graphics();
+        sh.ellipse(0, -nAlt + 1, w * 0.38 * dScale, 5.5 * dScale).fill({ color: 0x05080f, alpha: 0.42 });
+        sp.position.set(0, -nAlt);
+
+        wrap.addChild(sh, sp);
+        this.depthContainer.addChild(wrap);
+      }
       this.lootSprites.set(node.id, sp);
     }
+
+    // Re-attach persistent entity roots into depthContainer
+    this.depthContainer.addChild(this.playerRoot);
+    this.depthContainer.addChild(this.supplyBeaconRoot);
   }
 
   consumeEvents(events: GameEvent[]): void {
@@ -578,6 +874,7 @@ export class HD2DRenderer {
         this.particles.push({
           x: Number(p.x ?? 0),
           y: Number(p.y ?? 0),
+          z: Number(p.z ?? 580),
           vx: -facing * (55 + Math.random() * 45),
           vy: -115 - Math.random() * 55,
           life: 0.65,
@@ -632,6 +929,7 @@ export class HD2DRenderer {
         this.particles.push({
           x,
           y,
+          z: Number(p.z ?? y),
           vx: 0,
           vy: 0,
           life: 0.35,
@@ -671,8 +969,8 @@ export class HD2DRenderer {
         this.spawnFloatingText(Number(p.x ?? 0), Number(p.y ?? 0) - 18, String(p.text ?? ''), 0x72f0ff, 12);
       } else if (ev.type === 'level_up') {
         this.spawnFloatingText(
-          this.playerSprite.x,
-          this.playerSprite.y - 108,
+          this.playerRoot.x,
+          this.playerRoot.y - 118,
           `LEVEL UP! Lv.${p.level}`,
           0xffe670,
           20,
@@ -738,10 +1036,9 @@ export class HD2DRenderer {
           color: 0x081126,
           alpha: night * 0.45,
         });
-        // Subtle twinkling stars in upper sky
         for (let i = 0; i < 36; i++) {
-          const sx = ((i * 197 + 53) % VIEWPORT.WIDTH);
-          const sy = ((i * 89 + 17) % 210);
+          const sx = (i * 197 + 53) % VIEWPORT.WIDTH;
+          const sy = (i * 89 + 17) % 210;
           const tw = 0.45 + 0.55 * Math.sin(this.animClock * 2.5 + i * 1.7);
           this.skyOverlay.rect(sx, sy, 2, 2).fill({ color: 0xe6f2ff, alpha: night * tw * 0.85 });
         }
@@ -769,30 +1066,33 @@ export class HD2DRenderer {
       bar.texture = this.tex(hp > 0 ? 'prop_barricade_intact' : 'prop_barricade_broken');
     }
 
-    // Supply Drop Beacon
+    // Supply Drop Beacon (2.5D depth-sorted!)
     if (world.supplyDrop.active && !world.supplyDrop.looted && world.supplyDrop.zoneId === zone.id) {
-      this.supplyBeaconSprite.visible = true;
-      this.supplyBeaconSprite.position.set(world.supplyDrop.x, world.supplyDrop.y);
-      this.supplyBeaconSprite.width = 58;
-      this.supplyBeaconSprite.height = 68;
-      this.supplyBeaconGlow.visible = true;
+      const dScale = world.getDepthScale(world.supplyDrop.z, zone);
+      this.supplyBeaconRoot.visible = true;
+      this.supplyBeaconRoot.position.set(world.supplyDrop.x, world.supplyDrop.z);
+      this.supplyBeaconRoot.zIndex = world.supplyDrop.z + 0.6;
+      this.supplyBeaconSprite.width = 58 * dScale;
+      this.supplyBeaconSprite.height = 68 * dScale;
       this.supplyBeaconGlow.clear();
       const pulse = 0.25 + 0.2 * Math.sin(this.animClock * 6);
       this.supplyBeaconGlow
-        .rect(world.supplyDrop.x - 16, 0, 32, world.supplyDrop.y)
-        .fill({ color: 0x3ef0b4, alpha: pulse * 0.35 });
+        .ellipse(0, 2, 26 * dScale, 8 * dScale)
+        .fill({ color: 0x3ef0b4, alpha: pulse * 0.55 });
+      this.supplyBeaconGlow
+        .rect(-15 * dScale, -world.supplyDrop.z, 30 * dScale, world.supplyDrop.z)
+        .fill({ color: 0x3ef0b4, alpha: pulse * 0.32 });
     } else {
-      this.supplyBeaconSprite.visible = false;
-      this.supplyBeaconGlow.visible = false;
+      this.supplyBeaconRoot.visible = false;
     }
 
     // Render Player (Frostleaf)
     this.renderPlayer(world);
 
-    // Render Monsters & NPCs
+    // Render Monsters & Monster UI (2.5D depth-sorted!)
     this.renderMonsters(world);
 
-    // Render Drops
+    // Render Drops (2.5D depth-sorted!)
     this.renderDrops(world);
 
     // Render Projectiles, Particles, Breach Warnings & Floating Texts
@@ -808,11 +1108,13 @@ export class HD2DRenderer {
 
   private renderPlayer(world: GameWorld): void {
     const p = world.player;
+    const zone = world.getZone();
     const w = world.getEquippedWeapon();
 
-    this.playerSprite.visible = !p.dead;
-    this.playerShadow.visible = !p.dead;
+    this.playerRoot.visible = !p.dead;
     if (p.dead) return;
+
+    const dScale = world.getDepthScale(p.z, zone);
 
     // Pick crisp Frostleaf sprite frame
     let texKey = 'fl_idle_0';
@@ -821,10 +1123,10 @@ export class HD2DRenderer {
       const f = Math.min(3, Math.floor(prog * 4));
       texKey = `fl_axe_${f}`;
     } else if (!p.onGround) {
-      texKey = p.vy < 0 ? 'fl_jump_0' : 'fl_jump_1';
+      texKey = p.vAlt > 0 ? 'fl_jump_0' : 'fl_jump_1';
     } else if (p.aiming && w.type === 'ranged') {
       const gun = w.id === 'mp5' ? 'mp5' : 'pistol';
-      if (Math.abs(p.vx) > 8) {
+      if (Math.hypot(p.vx, p.vz) > 8) {
         const f = Math.floor(this.animClock * 7) % 4;
         texKey = `fl_aim_walk_${gun}_${f}`;
       } else {
@@ -842,35 +1144,43 @@ export class HD2DRenderer {
       texKey = `fl_idle_${f}`;
     }
 
+    this.playerRoot.position.set(p.x, p.z);
+    this.playerRoot.zIndex = this.computeEntityZIndex(zone, p.x, p.z, p.alt, 1);
+
     this.playerSprite.texture = this.tex(texKey);
-    this.playerSprite.position.set(p.x, p.y);
-    this.playerSprite.scale.set(p.facing * 1.0, 1.0);
+    this.playerSprite.position.set(0, -p.alt);
+    this.playerSprite.scale.set(p.facing * dScale, dScale);
     this.playerSprite.tint = p.hurtFlashTimer > 0 ? 0xff7070 : 0xffffff;
     this.playerSprite.alpha = p.invulnTimer > 0 && Math.floor(this.animClock * 20) % 2 === 0 ? 0.62 : 1;
 
-    // Ground shadow
+    // Ground/platform contact shadow (remains anchored on surface below Frostleaf during jumps!)
     this.playerShadow.clear();
-    const zone = world.getZone();
-    const heightAboveFloor = Math.max(0, zone.floorY - p.y);
-    const shadowScale = Math.max(0.4, 1 - heightAboveFloor / 260);
+    const supportAlt = world.getSupportHeight(p.x, p.z, p.alt, zone);
+    const heightAboveSupport = Math.max(0, p.alt - supportAlt);
+    const shadowScale = Math.max(0.38, 1 - heightAboveSupport / 240) * dScale;
     this.playerShadow
-      .ellipse(p.x, p.y + 1, 22 * shadowScale, 6 * shadowScale)
-      .fill({ color: 0x05080f, alpha: 0.45 * shadowScale });
+      .ellipse(0, -supportAlt + 1, 22 * shadowScale, 6.5 * shadowScale)
+      .fill({ color: 0x05080f, alpha: 0.48 * Math.max(0.45, 1 - heightAboveSupport / 260) });
 
-    // Overhead Reload Progress Ring (Scheme III: stark white ring on charcoal track)
+    // Overhead Reload Progress Ring (Scheme III: stark white ring on charcoal track, with safe moveTo!)
     this.reloadRing.clear();
     if (p.reloading) {
       const prog = Math.min(1, p.reloadTimer / p.reloadDuration);
-      const rx = p.x;
-      const ry = p.y - 108;
-      this.reloadRing.circle(rx, ry, 11).stroke({ color: 0x161920, width: 4 });
+      const rx = 0;
+      const ry = -p.alt - 108 * dScale;
+      const rad = 11;
+      const startA = -Math.PI / 2;
+      const endA = startA + prog * Math.PI * 2;
+      this.reloadRing.circle(rx, ry, rad).stroke({ color: 0x161920, width: 4 });
       this.reloadRing
-        .arc(rx, ry, 11, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2)
+        .moveTo(rx + Math.cos(startA) * rad, ry + Math.sin(startA) * rad)
+        .arc(rx, ry, rad, startA, endA)
         .stroke({ color: 0xf8fbff, width: 3.2 });
     }
   }
 
   private renderMonsters(world: GameWorld): void {
+    const zone = world.getZone();
     const rt = world.getRuntime();
     const activeIds = new Set<string>();
 
@@ -899,21 +1209,28 @@ export class HD2DRenderer {
         });
         badge.anchor.set(0.5, 1);
         root.addChild(shadow, sprite, hpBar, badge);
-        this.entitiesContainer.addChild(root);
+        this.depthContainer.addChild(root);
         node = { root, shadow, sprite, hpBar, badge };
         this.monsterNodes.set(m.uid, node);
       }
 
+      const dScale = world.getDepthScale(m.z, zone);
+      const baseScale = m.kind === 'hound' ? 0.92 : 0.96;
+      const finalScale = baseScale * dScale;
       const frame = this.pickMonsterFrame(m);
+
+      node.root.position.set(m.x, m.z);
+      node.root.zIndex = this.computeEntityZIndex(zone, m.x, m.z, m.alt, 1);
+
       node.sprite.texture = this.tex(`${m.kind}_${frame}`);
-      node.root.position.set(m.x, m.y);
-      const scale = m.kind === 'hound' ? 0.92 : 0.96;
-      node.sprite.scale.set(m.facing * scale, scale);
+      node.sprite.position.set(0, -m.alt);
+      node.sprite.scale.set(m.facing * finalScale, finalScale);
 
       if (m.state === 'dead') {
         node.sprite.alpha = Math.max(0, m.deathTimer / 0.7);
         node.sprite.tint = 0x884444;
         node.hpBar.clear();
+        node.shadow.clear();
         continue;
       }
 
@@ -921,35 +1238,45 @@ export class HD2DRenderer {
       if (m.flashTimer > 0) {
         node.sprite.tint = 0xffbbbb;
       } else if (m.state === 'windup') {
-        // Clear attack telegraph flash!
         node.sprite.tint = 0xffd080;
       } else {
         node.sprite.tint = 0xffffff;
       }
 
+      const supportAlt = world.getSupportHeight(m.x, m.z, m.alt, zone);
+      const lift = Math.max(0, m.alt - supportAlt);
+      const sScale = Math.max(0.4, 1 - lift / 220) * dScale;
       node.shadow.clear();
-      node.shadow.ellipse(0, 1, m.kind === 'hound' ? 28 : 20, 6).fill({ color: 0x06090f, alpha: 0.45 });
+      node.shadow
+        .ellipse(0, -supportAlt + 1, (m.kind === 'hound' ? 28 : 20) * sScale, 6.2 * sScale)
+        .fill({ color: 0x06090f, alpha: 0.45 });
 
-      // HP bar & windup telegraph exclamation
+      // 3rd-axis aware Monster UI: tracks depth scale, altitude, and Z-lane alignment!
       node.hpBar.clear();
+      const headY = -m.alt - m.height * dScale;
+      const dzPlayer = Math.abs(world.player.z - m.z);
+      const inCombatLane = dzPlayer <= 42;
+
       if (!m.neutral && m.hp < m.maxHp) {
-        const bw = 42;
-        const by = -m.height - 16;
+        const bw = Math.round(44 * Math.max(0.88, dScale));
+        const by = headY - 16;
         const ratio = Math.max(0, m.hp / m.maxHp);
-        node.hpBar.rect(-bw / 2, by, bw, 5).fill({ color: 0x0c111a, alpha: 0.8 });
+        const uiAlpha = inCombatLane ? 0.94 : 0.68;
+        node.hpBar.rect(-bw / 2, by, bw, 5).fill({ color: 0x0a0d12, alpha: uiAlpha });
         node.hpBar
           .rect(-bw / 2 + 1, by + 1, (bw - 2) * ratio, 3)
-          .fill(ratio > 0.5 ? 0xef5350 : ratio > 0.25 ? 0xffa726 : 0xff1744);
+          .fill({ color: ratio > 0.5 ? 0xe6323e : ratio > 0.25 ? 0xffa726 : 0xff1744, alpha: uiAlpha });
       }
       if (m.state === 'windup') {
-        const ey = -m.height - 26;
-        node.hpBar.circle(0, ey, 6).fill(0xff5252);
+        const ey = headY - 26;
+        node.hpBar.circle(0, ey, 6).fill(0xff4754);
         node.hpBar.rect(-1.5, ey - 4, 3, 5).fill(0xffffff);
       }
 
       if (m.neutral) {
         node.badge.visible = true;
-        node.badge.position.set(0, -m.height - 10);
+        node.badge.position.set(0, headY - 10);
+        node.badge.scale.set(Math.max(0.88, dScale));
       } else {
         node.badge.visible = false;
       }
@@ -973,6 +1300,7 @@ export class HD2DRenderer {
   }
 
   private renderDrops(world: GameWorld): void {
+    const zone = world.getZone();
     const rt = world.getRuntime();
     const active = new Set<string>();
     for (const d of rt.drops) {
@@ -980,20 +1308,34 @@ export class HD2DRenderer {
       let node = this.dropNodes.get(d.uid);
       if (!node) {
         const root = new Container();
+        const shadow = new Graphics();
         const glow = new Graphics();
         const sprite = new Sprite(this.tex(`item_${d.itemId}`));
         sprite.anchor.set(0.5);
         sprite.width = 28;
         sprite.height = 28;
-        root.addChild(glow, sprite);
-        this.entitiesContainer.addChild(root);
-        node = { root, glow, sprite };
+        root.addChild(shadow, glow, sprite);
+        this.depthContainer.addChild(root);
+        node = { root, shadow, glow, sprite };
         this.dropNodes.set(d.uid, node);
       }
+      const dScale = world.getDepthScale(d.z, zone);
       const bob = Math.sin(d.bobPhase) * 4;
-      node.root.position.set(d.x, d.y + bob);
+      node.root.position.set(d.x, d.z);
+      node.root.zIndex = this.computeEntityZIndex(zone, d.x, d.z, d.alt, 0.8);
+
+      node.shadow.clear();
+      node.shadow.ellipse(0, 1, 13 * dScale, 4 * dScale).fill({ color: 0x05080f, alpha: 0.42 });
+
+      const itemY = -d.alt - 14 * dScale + bob;
+      node.sprite.position.set(0, itemY);
+      node.sprite.width = 28 * dScale;
+      node.sprite.height = 28 * dScale;
+
       node.glow.clear();
-      node.glow.circle(0, 0, 17).fill({ color: 0x62e8ff, alpha: 0.22 + 0.1 * Math.sin(d.bobPhase) });
+      node.glow
+        .circle(0, itemY, 16 * dScale)
+        .fill({ color: 0x62e8ff, alpha: 0.2 + 0.1 * Math.sin(d.bobPhase) });
     }
 
     for (const [uid, node] of this.dropNodes.entries()) {
@@ -1014,7 +1356,9 @@ export class HD2DRenderer {
     const pulse = 0.35 + 0.35 * Math.sin(this.animClock * 4);
     for (const node of zone.lootNodes) {
       if (rt.lootedNodes[node.id] && node.kind !== 'lore') continue;
-      const ny = (node.y ?? zone.floorY) - (node.kind === 'floorboard' ? 6 : 28);
+      const nz = node.z ?? zone.floorY;
+      const nAlt = node.alt ?? 0;
+      const ny = nz - nAlt - (node.kind === 'floorboard' ? 6 : 28);
       const col = node.kind === 'safe' ? 0xffc857 : node.kind === 'lore' ? 0x52e0ff : 0x8ef5c8;
       g.circle(node.x, ny, 8 + pulse * 6).stroke({ color: col, width: 1.5, alpha: pulse * 0.7 });
     }
@@ -1024,31 +1368,37 @@ export class HD2DRenderer {
       if (b.targetZoneId !== zone.id) continue;
       const ex = zone.exits.find((e) => e.id === b.exitId);
       if (!ex) continue;
-      const ey = (ex.y ?? zone.floorY) - 134;
+      const ey = (ex.z ?? zone.zMin + 12) - (ex.alt ?? 0) - 134;
       const ratio = Math.max(0, b.remainingTime / b.maxTime);
       g.roundRect(ex.x - 42, ey, 84, 10, 3).fill(0x1a0b0e).stroke({ color: 0xff5252, width: 1.5 });
       g.rect(ex.x - 40, ey + 2, 80 * ratio, 6).fill(0xff5252);
     }
 
-    // Projectiles
+    // 2.5D Projectiles (bullets, grenades with ground shadow, thrown stones with ground shadow)
     for (const pr of world.projectiles) {
+      const py = pr.z - pr.alt;
       if (pr.kind === 'bullet') {
-        const spd = Math.hypot(pr.vx, pr.vy) || 1;
+        const screenVy = pr.vz - pr.vAlt;
+        const spd = Math.hypot(pr.vx, screenVy) || 1;
         const tx = pr.x - (pr.vx / spd) * 26;
-        const ty = pr.y - (pr.vy / spd) * 26;
-        g.moveTo(tx, ty).lineTo(pr.x, pr.y).stroke({ color: 0xffe482, width: 2.5, alpha: 0.92 });
-        g.circle(pr.x, pr.y, 3).fill(0xffffff);
+        const ty = py - (screenVy / spd) * 26;
+        g.moveTo(tx, ty).lineTo(pr.x, py).stroke({ color: 0xffe482, width: 2.5, alpha: 0.92 });
+        g.circle(pr.x, py, 3).fill(0xffffff);
       } else if (pr.kind === 'grenade') {
-        g.circle(pr.x, pr.y, 6).fill(0x4a6644).stroke({ color: 0x11171a, width: 1.5 });
+        const sScale = Math.max(0.35, 1 - pr.alt / 220);
+        g.ellipse(pr.x, pr.z + 1, 9 * sScale, 3.2 * sScale).fill({ color: 0x05080f, alpha: 0.45 });
+        g.circle(pr.x, py, 6).fill(0x4a6644).stroke({ color: 0x11171a, width: 1.5 });
         if (Math.floor(this.animClock * 16) % 2 === 0) {
-          g.circle(pr.x, pr.y - 3, 2.5).fill(0xff3b30);
+          g.circle(pr.x, py - 3, 2.5).fill(0xff3b30);
         }
       } else {
-        g.circle(pr.x, pr.y, 5).fill(0x9ca3af).stroke({ color: 0x1b2029, width: 1.5 });
+        const sScale = Math.max(0.35, 1 - pr.alt / 220);
+        g.ellipse(pr.x, pr.z + 1, 7 * sScale, 2.6 * sScale).fill({ color: 0x05080f, alpha: 0.4 });
+        g.circle(pr.x, py, 5).fill(0x9ca3af).stroke({ color: 0x1b2029, width: 1.5 });
       }
     }
 
-    // Combat particles (sparks, shell casings, slashes, explosions)
+    // Combat particles (sparks, shell casings, slashes, 2.5D explosions)
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       if (pt.kind === 'snow' || pt.kind === 'dust') continue;
@@ -1059,24 +1409,32 @@ export class HD2DRenderer {
       }
       const ratio = pt.life / pt.maxLife;
       if (pt.kind === 'slash') {
+        // Explicit moveTo before arc prevents stray diagonal connector lines (fixes GitHub Issue #1!)
         const dir = pt.facing ?? 1;
         const startA = dir > 0 ? -1.1 : Math.PI - 1.1;
         const endA = dir > 0 ? 1.05 : Math.PI + 1.05;
-        g.arc(pt.x, pt.y, pt.size * (1.2 - ratio * 0.25), startA, endA).stroke({
-          color: pt.color,
-          width: 7 * ratio,
-          alpha: ratio * 0.88,
-        });
+        const rad = pt.size * (1.2 - ratio * 0.25);
+        g.moveTo(pt.x + Math.cos(startA) * rad, pt.y + Math.sin(startA) * rad)
+          .arc(pt.x, pt.y, rad, startA, endA)
+          .stroke({
+            color: pt.color,
+            width: 7 * ratio,
+            alpha: ratio * 0.88,
+          });
       } else if (pt.kind === 'explosion') {
         const r = pt.size * (1 - ratio * 0.55);
-        g.circle(pt.x, pt.y, r).fill({ color: 0xff8c32, alpha: ratio * 0.42 });
-        g.circle(pt.x, pt.y, r).stroke({ color: 0xffe28a, width: 5 * ratio, alpha: ratio });
+        const gz = pt.z ?? pt.y;
+        // 2.5D elliptical ground shockwave + blast sphere
+        g.ellipse(pt.x, gz, r, r * 0.45).stroke({ color: 0xffd166, width: 3.5 * ratio, alpha: ratio * 0.85 });
+        g.circle(pt.x, pt.y, r * 0.72).fill({ color: 0xff8c32, alpha: ratio * 0.42 });
+        g.circle(pt.x, pt.y, r * 0.72).stroke({ color: 0xffe28a, width: 5 * ratio, alpha: ratio });
       } else {
         pt.vy += pt.gravity * dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
-        if (pt.kind === 'casing' && pt.y > zone.floorY - 2) {
-          pt.y = zone.floorY - 2;
+        const floorLine = pt.z ?? zone.floorY;
+        if (pt.kind === 'casing' && pt.y > floorLine - 2) {
+          pt.y = floorLine - 2;
           pt.vy *= -0.35;
           pt.vx *= 0.6;
         }
@@ -1132,7 +1490,6 @@ export class HD2DRenderer {
         }
         wg.circle(pt.x, pt.y, pt.size).fill({ color: 0xeaf6ff, alpha: pt.alpha });
       } else {
-        // Gentle indoor floating dust motes
         pt.x += Math.sin(this.animClock + pt.y * 0.02) * 12 * dt;
         pt.y -= 8 * dt;
         if (pt.y < 0) pt.y = VIEWPORT.HEIGHT;
@@ -1145,13 +1502,11 @@ export class HD2DRenderer {
     const zone = world.getZone();
     const darkness = world.getZoneDarkness();
 
-    // Update transient lights
     for (let i = this.transientLights.length - 1; i >= 0; i--) {
       this.transientLights[i].life -= dt;
       if (this.transientLights[i].life <= 0) this.transientLights.splice(i, 1);
     }
 
-    // Smooth volumetric additive bloom sprites for lamps/campfires/eyes (zero hard edges!)
     let usedGlows = 0;
     const placeGlow = (sx: number, sy: number, diameter: number, tint: number, alpha: number) => {
       let sp = this.glowPool[usedGlows];
@@ -1181,13 +1536,14 @@ export class HD2DRenderer {
       placeGlow(sx, l.y, l.radius * 1.15, l.color, a);
     }
 
-    // Subtle enemy eye glint in deep darkness, aligned accurately to each creature's head!
+    // Subtle enemy eye glint in deep darkness, aligned accurately to each creature's 2.5D scaled head!
     if (darkness > 0.3) {
       for (const m of world.getRuntime().monsters) {
         if (m.state === 'dead' || m.neutral) continue;
-        const ex = m.x - camX + m.facing * (m.kind === 'hound' ? 24 : 9);
-        const ey = m.y - (m.kind === 'hound' ? 36 : 74);
-        placeGlow(ex, ey, 14, 0xffaa38, darkness * 0.58);
+        const dScale = world.getDepthScale(m.z, zone);
+        const ex = m.x - camX + m.facing * (m.kind === 'hound' ? 24 : 9) * dScale;
+        const ey = m.y - (m.kind === 'hound' ? 36 : 74) * dScale;
+        placeGlow(ex, ey, 14 * dScale, 0xffaa38, darkness * 0.58);
       }
     }
 
@@ -1195,7 +1551,6 @@ export class HD2DRenderer {
       this.glowPool[i].visible = false;
     }
 
-    // Multiply darkness lightmap canvas
     if (darkness <= 0.03 && this.transientLights.length === 0) {
       this.lightSprite.visible = false;
       return;
@@ -1208,14 +1563,12 @@ export class HD2DRenderer {
     const S = 0.5;
 
     ctx.globalCompositeOperation = 'source-over';
-    // Ambient tint: cold twilight blue outdoors, deep charcoal-teal indoors
     const baseR = Math.round(255 * (1 - darkness * 0.92));
     const baseG = Math.round(255 * (1 - darkness * 0.87));
     const baseB = Math.round(255 * (1 - darkness * 0.76));
     ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
     ctx.fillRect(0, 0, w, h);
 
-    // Cut out warm/cyan light pools using 'lighter' additive light on the multiply map!
     ctx.globalCompositeOperation = 'lighter';
 
     const drawRadial = (wx: number, wy: number, radius: number, r: number, g: number, b: number, intensity: number) => {
@@ -1233,7 +1586,6 @@ export class HD2DRenderer {
       ctx.fill();
     };
 
-    // Zone light sources
     for (const l of zone.lights) {
       if (l.nightOnly && night < 0.15) continue;
       const flick = l.flicker ? 0.8 + 0.2 * Math.sin(this.animClock * 15 + l.x * 0.3) : 1;
@@ -1244,12 +1596,10 @@ export class HD2DRenderer {
       drawRadial(l.x, l.y, l.radius, r, g, b, l.intensity * flick * mult);
     }
 
-    // Player subtle personal rim light (so Frostleaf is ALWAYS crisp & readable in darkest bunker!)
     const p = world.player;
     if (!p.dead) {
       drawRadial(p.x, p.y - 46, 130, 185, 220, 245, 0.75);
 
-      // Tactical Flashlight Cone [F]!
       if (p.flashlightOn && darkness > 0.18) {
         const angle = p.aiming ? p.aimAngle : p.facing > 0 ? 0 : Math.PI;
         const ox = (p.x + p.facing * 12 - camX) * S;
@@ -1274,12 +1624,10 @@ export class HD2DRenderer {
       }
     }
 
-    // Supply beacon light
     if (world.supplyDrop.active && world.supplyDrop.zoneId === zone.id) {
-      drawRadial(world.supplyDrop.x, world.supplyDrop.y - 40, 220, 80, 255, 195, 0.9);
+      drawRadial(world.supplyDrop.x, world.supplyDrop.z - 40, 220, 80, 255, 195, 0.9);
     }
 
-    // Muzzle flash & explosions
     for (const tl of this.transientLights) {
       const k = tl.life / tl.maxLife;
       drawRadial(tl.x, tl.y, tl.radius, 255, 200, 110, k);

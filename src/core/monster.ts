@@ -96,20 +96,29 @@ export const MONSTER_SPECS: Record<MonsterKind, MonsterSpec> = {
 export function createMonster(
   kind: MonsterKind,
   x: number,
-  y: number,
+  z: number,
   threatLevel = 1,
-  opts?: { neutral?: boolean; dialogue?: string },
+  opts?: { neutral?: boolean; dialogue?: string; alt?: number },
 ): MonsterEntity {
   const spec = MONSTER_SPECS[kind];
   const scale = 1 + Math.max(0, threatLevel - 1) * 0.16;
   const maxHp = Math.round(spec.maxHp * scale);
+  const alt = opts?.alt ?? 0;
+  // Deterministic slight lane offset so enemy packs fan out naturally across Z depth
+  const uidNum = monsterUidCounter++;
+  const laneOffset = ((uidNum % 3) - 1) * 18;
   return {
-    uid: `m_${monsterUidCounter++}`,
+    uid: `m_${uidNum}`,
     kind,
     x,
-    y,
+    y: z - alt,
+    z,
+    alt,
     vx: 0,
     vy: 0,
+    vz: 0,
+    vAlt: 0,
+    laneOffset,
     facing: -1,
     hp: maxHp,
     maxHp,
@@ -132,7 +141,9 @@ export function createMonster(
     flashTimer: 0,
     animTime: Math.random() * 5,
     targetX: null,
+    targetZ: null,
     patrolOriginX: x,
+    patrolOriginZ: z,
     deathTimer: 0,
     rangedCooldown: 1.4,
   };

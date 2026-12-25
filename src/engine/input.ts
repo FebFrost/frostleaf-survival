@@ -3,6 +3,7 @@ import type { InputSnapshot } from '../core/world';
 export class InputManager {
   private keysDown = new Set<string>();
   private lastHorizDir: -1 | 1 = 1;
+  private lastDepthDir: -1 | 1 = 1;
 
   private sprintJustPressed = false;
   private jumpJustPressed = false;
@@ -72,10 +73,12 @@ export class InputManager {
 
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.lastHorizDir = -1;
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.lastHorizDir = 1;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') this.lastDepthDir = -1;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') this.lastDepthDir = 1;
 
       if (!wasDown) {
         if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.sprintJustPressed = true;
-        if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') this.jumpJustPressed = true;
+        if (e.code === 'Space') this.jumpJustPressed = true;
         if (e.code === 'KeyR') this.reloadJustPressed = true;
         if (e.code === 'KeyQ') this.grenadeJustPressed = true;
         if (e.code === 'KeyE') this.interactJustPressed = true;
@@ -140,14 +143,22 @@ export class InputManager {
   sampleAndReset(): InputSnapshot {
     const left = this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft');
     const right = this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight');
+    const up = this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp');
+    const down = this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown');
     let moveX = 0;
     if (left && right) moveX = this.lastHorizDir;
     else if (left) moveX = -1;
     else if (right) moveX = 1;
 
+    let moveZ = 0;
+    if (up && down) moveZ = this.lastDepthDir;
+    else if (up) moveZ = -1;
+    else if (down) moveZ = 1;
+
     const snap: InputSnapshot = {
       moveX: this.uiBlocked ? 0 : moveX,
-      downHeld: !this.uiBlocked && (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')),
+      moveZ: this.uiBlocked ? 0 : moveZ,
+      downHeld: !this.uiBlocked && (this.keysDown.has('KeyC') || this.keysDown.has('ControlLeft')),
       sprintHeld: !this.uiBlocked && (this.keysDown.has('ShiftLeft') || this.keysDown.has('ShiftRight')),
       sprintJustPressed: this.sprintJustPressed,
       jumpJustPressed: this.jumpJustPressed,

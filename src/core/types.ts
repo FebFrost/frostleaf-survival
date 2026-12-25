@@ -95,14 +95,17 @@ export interface QuestProgress {
 
 export interface PlatformDef {
   x: number;
-  y: number; // top surface y
   width: number;
+  zMin: number;
+  zMax: number;
+  height: number; // elevation above ground plane (alt)
   style: 'concrete' | 'wood' | 'steel' | 'car';
 }
 
 export interface LightDef {
   x: number;
   y: number;
+  z?: number;
   radius: number;
   color: number;
   intensity: number;
@@ -113,11 +116,13 @@ export interface LightDef {
 export interface ExitDef {
   id: string;
   x: number;
-  y?: number; // defaults to zone floorY
+  z?: number; // defaults to zMin + 10 for wall doors/stairs, full depth for edge exits
+  alt?: number;
   width: number;
   targetZone: string;
   targetX: number;
-  targetY?: number;
+  targetZ?: number;
+  targetAlt?: number;
   label: string;
   kind: 'edge' | 'door' | 'stairs_up' | 'stairs_down' | 'hatch';
   barricadeMaxHp?: number;
@@ -126,7 +131,8 @@ export interface ExitDef {
 export interface LootNodeDef {
   id: string;
   x: number;
-  y?: number;
+  z?: number;
+  alt?: number;
   kind: 'crate' | 'medical_crate' | 'safe' | 'floorboard' | 'lore';
   label: string;
   passcode?: string;
@@ -141,7 +147,8 @@ export interface LootNodeDef {
 export interface StationDef {
   id: string;
   x: number;
-  y?: number;
+  z?: number;
+  alt?: number;
   kind: 'workbench' | 'merchant' | 'medbay' | 'quest_board';
   label: string;
   prop: string;
@@ -149,7 +156,8 @@ export interface StationDef {
 
 export interface PropDef {
   x: number;
-  y?: number;
+  z?: number;
+  alt?: number;
   type: string;
   width: number;
   height: number;
@@ -163,9 +171,12 @@ export interface ZoneDef {
   zoneType: ZoneType;
   biome: BiomeId;
   background: string;
+  groundPlane: string;
   groundTile: string;
   width: number;
-  floorY: number;
+  floorY: number; // default spawn depth (mid-lane)
+  zMin: number;   // back walkable boundary (wall base / horizon curb)
+  zMax: number;   // front walkable boundary (foreground edge)
   threatLevel: number; // 0-5
   resourceTier: string;
   isSafe: boolean;
@@ -178,15 +189,19 @@ export interface ZoneDef {
   lootNodes: LootNodeDef[];
   stations: StationDef[];
   props: PropDef[];
-  initialSpawns: Array<{ kind: MonsterKind; x: number; y?: number; neutral?: boolean; dialogue?: string }>;
+  initialSpawns: Array<{ kind: MonsterKind; x: number; z?: number; alt?: number; neutral?: boolean; dialogue?: string }>;
   nightSpawnKinds?: MonsterKind[];
 }
 
 export interface PlayerState {
   x: number;
-  y: number;
+  y: number;   // derived screen-space feet Y = z - alt
+  z: number;   // ground-plane depth axis (zone.zMin .. zone.zMax)
+  alt: number; // height above ground plane (>= 0)
   vx: number;
-  vy: number;
+  vy: number;  // derived vertical screen velocity = -vAlt
+  vz: number;
+  vAlt: number;
   facing: 1 | -1;
   onGround: boolean;
   locomotion: LocomotionState;
@@ -223,9 +238,14 @@ export interface MonsterEntity {
   uid: string;
   kind: MonsterKind;
   x: number;
-  y: number;
+  y: number;   // derived screen-space feet Y = z - alt
+  z: number;
+  alt: number;
   vx: number;
   vy: number;
+  vz: number;
+  vAlt: number;
+  laneOffset: number;
   facing: 1 | -1;
   hp: number;
   maxHp: number;
@@ -248,7 +268,9 @@ export interface MonsterEntity {
   flashTimer: number;
   animTime: number;
   targetX: number | null;
+  targetZ: number | null;
   patrolOriginX: number;
+  patrolOriginZ: number;
   deathTimer: number;
   rangedCooldown: number;
 }
@@ -258,9 +280,13 @@ export interface ProjectileEntity {
   kind: 'bullet' | 'stone' | 'grenade';
   fromPlayer: boolean;
   x: number;
-  y: number;
+  y: number;   // derived screen Y = z - alt
+  z: number;
+  alt: number;
   vx: number;
   vy: number;
+  vz: number;
+  vAlt: number;
   damage: number;
   knockback: number;
   life: number;
@@ -274,8 +300,10 @@ export interface WorldDropEntity {
   itemId: string;
   count: number;
   x: number;
-  y: number;
-  vy: number;
+  y: number;   // derived screen Y = z - alt
+  z: number;
+  alt: number;
+  vAlt: number;
   bobPhase: number;
   age: number;
 }
@@ -294,6 +322,7 @@ export interface SupplyDropState {
   zoneId: string;
   x: number;
   y: number;
+  z: number;
   timeRemaining: number;
   looted: boolean;
 }
@@ -342,6 +371,8 @@ export interface SaveSlotPayload {
   player: {
     x: number;
     y: number;
+    z?: number;
+    alt?: number;
     hp: number;
     maxHp: number;
     xp: number;

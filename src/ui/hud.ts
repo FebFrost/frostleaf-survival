@@ -130,7 +130,7 @@ export class HudController {
           <div class="title-controls-drawer" id="title-controls-drawer">
             <div class="drawer-kicker">// FIELD MANUAL · CONTROLS</div>
             <ul class="title-feature-list">
-              <li>WASD 移动 · Shift 疾跑 · Space 跳 / S+Space 下落</li>
+              <li>WASD 平面走位 · Shift 疾跑 · Space 跳 / C+Space 下落</li>
               <li>滚轮 / 1-4 切武器 · 左/右键瞄准并开火 · R 装弹</li>
               <li>E 交互（门/撬地板/密码箱/制作/交易）· F 手电</li>
               <li>Q 手榴弹 · H 急救包 · I 背包存档 · M 地图 · F1 调试</li>
@@ -1118,7 +1118,7 @@ export class HudController {
       btn.addEventListener('click', () => {
         const zid = (btn as HTMLElement).dataset.zone!;
         const z = ZONE_DEFS[zid];
-        this.world.enterZoneImmediate(zid, Math.min(360, z.width * 0.3), z.floorY);
+        this.world.enterZoneImmediate(zid, Math.min(360, z.width * 0.3), z.floorY, 0);
         this.closeModal();
       });
     });

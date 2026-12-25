@@ -25,6 +25,7 @@ import type {
 
 export interface InputSnapshot {
   moveX: number; // -1, 0, 1
+  moveZ?: number; // -1 (deeper/back), 0, 1 (closer/front)
   downHeld: boolean;
   sprintHeld: boolean;
   sprintJustPressed: boolean;
@@ -46,7 +47,9 @@ export interface InputSnapshot {
 export interface InteractPrompt {
   kind: 'exit' | 'loot' | 'station' | 'supply' | 'npc';
   x: number;
-  y: number;
+  y: number; // screen-space anchor Y (= z - alt)
+  z: number;
+  alt: number;
   label: string;
   sublabel?: string;
   id: string;
@@ -75,6 +78,7 @@ export class GameWorld {
     zoneId: '',
     x: 0,
     y: 0,
+    z: 0,
     timeRemaining: 0,
     looted: false,
   };
@@ -86,7 +90,7 @@ export class GameWorld {
 
   transitionAlpha = 0;
   transitionState: 'none' | 'fade_out' | 'fade_in' = 'none';
-  private pendingTransition: { targetZone: string; targetX: number; targetY?: number } | null = null;
+  private pendingTransition: { targetZone: string; targetX: number; targetZ?: number; targetAlt?: number } | null = null;
   cameraX = 0;
   hitstopTimer = 0;
 
@@ -102,8 +106,12 @@ export class GameWorld {
     return {
       x: 680,
       y: startZone.floorY,
+      z: startZone.floorY,
+      alt: 0,
       vx: 0,
       vy: 0,
+      vz: 0,
+      vAlt: 0,
       facing: 1,
       onGround: true,
       locomotion: 'IDLE',
@@ -161,7 +169,7 @@ export class GameWorld {
     this.transitionAlpha = 0;
     this.transitionState = 'none';
     this.pendingTransition = null;
-    this.supplyDrop = { active: false, zoneId: '', x: 0, y: 0, timeRemaining: 0, looted: false };
+    this.supplyDrop = { active: false, zoneId: '', x: 0, y: 0, z: 0, timeRemaining: 0, looted: false };
 
     for (const q of QUEST_DEFS) {
       this.quests[q.id] = {
@@ -185,9 +193,9 @@ export class GameWorld {
       };
     }
 
-    this.enterZoneImmediate('base_exterior', 680, ZONE_DEFS.base_exterior.floorY);
+    this.enterZoneImmediate('base_exterior', 680, ZONE_DEFS.base_exterior.floorY, 0);
     this.emit('quest_received', { questId: 'main_blackbox' });
-    this.emit('toast', { text: '欢迎回到罗德岛北境前哨！按 [E] 交互，滚轮或 [1-4] 切换武器' });
+    this.emit('toast', { text: '欢迎回到罗德岛北境前哨！WASD 平面走位 · Space 跳跃 · [E] 交互' });
   }
 
   emit(type: GameEvent['type'], payload?: Record<string, unknown>): void {
@@ -214,6 +222,24 @@ export class GameWorld {
 
   getXpForNextLevel(level = this.player.level): number {
     return Math.round(CONFIG.XP_BASE * Math.pow(CONFIG.XP_GROWTH, level - 1));
+  }
+
+  getDepthScale(z: number, zone = this.getZone()): number {
+    const span = Math.max(1, zone.zMax - zone.zMin);
+    const t = Math.max(0, Math.min(1, (z - zone.zMin) / span));
+    return CONFIG.DEPTH_SCALE_MIN + t * (CONFIG.DEPTH_SCALE_MAX - CONFIG.DEPTH_SCALE_MIN);
+  }
+
+  getSupportHeight(x: number, z: number, curAlt: number, zone = this.getZone()): number {
+    let support = 0;
+    for (const plat of zone.platforms) {
+      if (x >= plat.x - 10 && x <= plat.x + plat.width + 10 && z >= plat.zMin && z <= plat.zMax) {
+        if (curAlt >= plat.height - 6 && plat.height > support) {
+          support = plat.height;
+        }
+      }
+    }
+    return support;
   }
 
   getNightFactor(): number {
@@ -248,13 +274,18 @@ export class GameWorld {
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   }
 
-  enterZoneImmediate(zoneId: string, spawnX: number, spawnY?: number): void {
+  enterZoneImmediate(zoneId: string, spawnX: number, spawnZ?: number, spawnAlt = 0): void {
     const zone = this.getZone(zoneId);
     this.currentZoneId = zone.id;
     this.projectiles = [];
     this.player.x = Math.max(40, Math.min(zone.width - 40, spawnX));
-    this.player.y = spawnY ?? zone.floorY;
+    const zVal = spawnZ ?? zone.floorY;
+    this.player.z = Math.max(zone.zMin, Math.min(zone.zMax, zVal));
+    this.player.alt = Math.max(0, spawnAlt);
+    this.player.y = this.player.z - this.player.alt;
     this.player.vx = 0;
+    this.player.vz = 0;
+    this.player.vAlt = 0;
     this.player.vy = 0;
     this.player.onGround = true;
     this.player.aiming = false;
@@ -265,10 +296,12 @@ export class GameWorld {
     if (!rt.spawned) {
       rt.spawned = true;
       for (const s of zone.initialSpawns) {
+        const mz = Math.max(zone.zMin, Math.min(zone.zMax, s.z ?? zone.floorY));
         rt.monsters.push(
-          createMonster(s.kind, s.x, s.y ?? zone.floorY, zone.threatLevel, {
+          createMonster(s.kind, s.x, mz, zone.threatLevel, {
             neutral: s.neutral,
             dialogue: s.dialogue,
+            alt: s.alt ?? 0,
           }),
         );
       }
@@ -279,7 +312,13 @@ export class GameWorld {
     this.cameraX = Math.max(0, Math.min(maxCam, this.player.x - VIEWPORT.WIDTH * 0.5));
   }
 
-  beginTransition(targetZone: string, targetX: number, targetY?: number, sourceExit?: ExitDef): void {
+  beginTransition(
+    targetZone: string,
+    targetX: number,
+    targetZ?: number,
+    sourceExit?: ExitDef,
+    targetAlt = 0,
+  ): void {
     if (this.transitionState !== 'none') return;
 
     // Indoor-outdoor pursuit check! If fleeing an outdoor zone into an indoor zone while hostile monsters are chasing nearby, schedule a door breach!
@@ -290,7 +329,7 @@ export class GameWorld {
         (m) =>
           m.state !== 'dead' &&
           !m.neutral &&
-          Math.abs(m.x - this.player.x) < 340 &&
+          Math.hypot(m.x - this.player.x, m.z - this.player.z) < 380 &&
           (m.state === 'chase' || m.state === 'windup' || m.state === 'attack'),
       );
       if (chasers.length > 0) {
@@ -304,14 +343,13 @@ export class GameWorld {
             remainingTime: 5.5,
             maxTime: 5.5,
           });
-          // Remove one chaser from outside since they are now hammering on the door!
           chasers[0].state = 'dead';
           chasers[0].deathTimer = 0;
         }
       }
     }
 
-    this.pendingTransition = { targetZone, targetX, targetY };
+    this.pendingTransition = { targetZone, targetX, targetZ, targetAlt };
     this.transitionState = 'fade_out';
     const isStairs = sourceExit?.kind === 'stairs_up' || sourceExit?.kind === 'stairs_down';
     this.emit('sfx', { name: isStairs ? 'stairs_step' : 'door_transition', volume: 0.65 });
@@ -332,7 +370,7 @@ export class GameWorld {
       if (this.transitionAlpha >= 1 && this.pendingTransition) {
         const pt = this.pendingTransition;
         this.pendingTransition = null;
-        this.enterZoneImmediate(pt.targetZone, pt.targetX, pt.targetY);
+        this.enterZoneImmediate(pt.targetZone, pt.targetX, pt.targetZ, pt.targetAlt ?? 0);
         this.transitionState = 'fade_in';
         this.emit('toast', { text: `进入区域：${this.getZone().name}` });
       }
@@ -386,7 +424,9 @@ export class GameWorld {
 
     // Smooth camera follow clamped to zone bounds
     const maxCam = Math.max(0, zone.width - VIEWPORT.WIDTH);
-    const lookAhead = this.player.aiming ? Math.max(-130, Math.min(130, this.player.aimOffsetX * 0.35)) : this.player.facing * 45;
+    const lookAhead = this.player.aiming
+      ? Math.max(-130, Math.min(130, this.player.aimOffsetX * 0.35))
+      : this.player.facing * 45;
     const targetCamX = Math.max(0, Math.min(maxCam, this.player.x + lookAhead - VIEWPORT.WIDTH * 0.5));
     this.cameraX += (targetCamX - this.cameraX) * Math.min(1, safeDt * 9.5);
   }
@@ -394,6 +434,7 @@ export class GameWorld {
   private updatePlayer(dt: number, input: InputSnapshot): void {
     const p = this.player;
     const zone = this.getZone();
+    const moveZ = input.moveZ ?? 0;
 
     // Timers
     if (p.attackCooldown > 0) p.attackCooldown = Math.max(0, p.attackCooldown - dt);
@@ -421,7 +462,7 @@ export class GameWorld {
     let switchDir = 0;
     if (!targetSlot && input.weaponWheelDelta && input.weaponWheelDelta !== 0) {
       switchDir = input.weaponWheelDelta > 0 ? 1 : -1;
-      const next = (((p.weaponSlot - 1 + switchDir) % 4) + 4) % 4 + 1;
+      const next = ((((p.weaponSlot - 1 + switchDir) % 4) + 4) % 4) + 1;
       targetSlot = next as 1 | 2 | 3 | 4;
     }
     if (targetSlot && targetSlot !== p.weaponSlot) {
@@ -441,7 +482,7 @@ export class GameWorld {
 
     const weapon = this.getEquippedWeapon();
 
-    // Shift pressed during aim cancels aim immediately and enters sprint if moving (per init.md!)
+    // Shift pressed during aim cancels aim immediately and enters sprint if moving
     if (p.aiming && input.sprintJustPressed) {
       p.aiming = false;
     }
@@ -457,7 +498,7 @@ export class GameWorld {
       }
     }
 
-    // Aim toggle & firing logic (per init.md!)
+    // Aim toggle & firing logic
     if (weapon.type === 'ranged') {
       if (input.rightClickJustPressed) {
         if (p.aiming) {
@@ -468,42 +509,38 @@ export class GameWorld {
       }
 
       if (p.aiming) {
-        // Update virtual crosshair offset with 2.0x sensitivity
         p.aimOffsetX += input.aimDeltaX * CONFIG.AIM_MOUSE_SENS;
         p.aimOffsetY += input.aimDeltaY * CONFIG.AIM_MOUSE_SENS;
 
-        // Clamp crosshair to current visible viewport with edge padding
-        const shoulderY = p.y - 52;
+        const shoulderY = p.z - p.alt - 52;
         const minWorldX = this.cameraX + CONFIG.AIM_EDGE_PADDING;
         const maxWorldX = this.cameraX + VIEWPORT.WIDTH - CONFIG.AIM_EDGE_PADDING;
         const worldCrossX = Math.max(minWorldX, Math.min(maxWorldX, p.x + p.aimOffsetX));
-        const worldCrossY = Math.max(CONFIG.AIM_EDGE_PADDING, Math.min(VIEWPORT.HEIGHT - CONFIG.AIM_EDGE_PADDING, shoulderY + p.aimOffsetY));
+        const worldCrossY = Math.max(
+          CONFIG.AIM_EDGE_PADDING,
+          Math.min(VIEWPORT.HEIGHT - CONFIG.AIM_EDGE_PADDING, shoulderY + p.aimOffsetY),
+        );
         p.aimOffsetX = worldCrossX - p.x;
         p.aimOffsetY = worldCrossY - shoulderY;
 
-        // Flip player facing seamlessly across centerline without clamping min distance!
         if (p.aimOffsetX > CONFIG.AIM_FLIP_EPSILON) p.facing = 1;
         else if (p.aimOffsetX < -CONFIG.AIM_FLIP_EPSILON) p.facing = -1;
 
         p.aimAngle = Math.atan2(p.aimOffsetY, p.aimOffsetX);
 
-        // Shrink crosshair spread over time toward spreadMin
         const spreadMin = weapon.spreadMin ?? 0.03;
         const shrinkRate = weapon.shrinkRate ?? 0.36;
         p.crosshairSpread = Math.max(spreadMin, p.crosshairSpread - shrinkRate * dt);
 
-        // Shoot: single click for pistol, hold for MP5
         if (!p.reloading && p.attackCooldown <= 0) {
           if ((weapon.auto && input.leftHeld) || (!weapon.auto && input.leftClickJustPressed)) {
             this.fireRangedWeapon();
           }
         }
       } else if (input.leftClickJustPressed) {
-        // First left-click enters aim stance without firing (prevents accidental shot!)
         this.enterAim();
       }
     } else {
-      // Melee weapon: left click swings immediately in current facing direction, preserving sprint momentum!
       if (input.leftClickJustPressed && p.attackCooldown <= 0) {
         this.performMeleeAttack();
       }
@@ -511,7 +548,7 @@ export class GameWorld {
 
     // Grenade [Q]
     if (input.grenadeJustPressed) {
-      this.throwGrenade();
+      this.throwGrenade(moveZ);
     }
 
     // Interact [E]
@@ -519,21 +556,27 @@ export class GameWorld {
       this.tryInteract();
     }
 
-    // Movement horizontal physics
-    const wantsSprint = input.sprintHeld && input.moveX !== 0 && !p.aiming && !p.reloading;
+    // 2.5D Plane movement (X horizontal + Z depth, normalized diagonally!)
+    const isMovingInput = input.moveX !== 0 || moveZ !== 0;
+    const wantsSprint = input.sprintHeld && isMovingInput && !p.aiming && !p.reloading;
     let maxSpeed: number = wantsSprint ? CONFIG.RUN_SPEED : CONFIG.WALK_SPEED;
     if (p.aiming) maxSpeed = CONFIG.WALK_SPEED * CONFIG.AIM_WALK_MULTIPLIER;
     else if (p.reloading) maxSpeed = CONFIG.WALK_SPEED * CONFIG.RELOAD_WALK_MULTIPLIER;
 
-    const heldMove = p.movementHoldTimer > 0 ? 0 : input.moveX;
-    const targetVx = heldMove * maxSpeed;
+    const heldX = p.movementHoldTimer > 0 ? 0 : input.moveX;
+    const heldZ = p.movementHoldTimer > 0 ? 0 : moveZ;
+    const diagNorm = heldX !== 0 && heldZ !== 0 ? Math.SQRT1_2 : 1;
+    const targetVx = heldX * diagNorm * maxSpeed;
+    const targetVz = heldZ * diagNorm * maxSpeed * CONFIG.Z_SPEED_RATIO;
 
-    if (heldMove !== 0 && !p.aiming) {
-      p.facing = heldMove > 0 ? 1 : -1;
+    if (heldX !== 0 && !p.aiming) {
+      p.facing = heldX > 0 ? 1 : -1;
     }
 
     const accel = p.onGround ? CONFIG.GROUND_ACCEL : CONFIG.AIR_ACCEL;
     const decel = p.onGround ? CONFIG.GROUND_DECEL : CONFIG.AIR_DECEL;
+
+    // X velocity approach
     if (Math.abs(targetVx) > 0.1) {
       const rate = Math.sign(targetVx) === Math.sign(p.vx) || Math.abs(p.vx) < 1 ? accel : decel * 1.4;
       if (p.vx < targetVx) p.vx = Math.min(targetVx, p.vx + rate * dt);
@@ -543,12 +586,24 @@ export class GameWorld {
       else if (p.vx < 0) p.vx = Math.min(0, p.vx + decel * dt);
     }
 
-    // Drop down through one-way platforms (S + Jump)
+    // Z depth velocity approach
+    const zAccel = accel * 0.85;
+    const zDecel = decel * 0.9;
+    if (Math.abs(targetVz) > 0.1) {
+      const rate = Math.sign(targetVz) === Math.sign(p.vz) || Math.abs(p.vz) < 1 ? zAccel : zDecel * 1.4;
+      if (p.vz < targetVz) p.vz = Math.min(targetVz, p.vz + rate * dt);
+      else if (p.vz > targetVz) p.vz = Math.max(targetVz, p.vz - rate * dt);
+    } else {
+      if (p.vz > 0) p.vz = Math.max(0, p.vz - zDecel * dt);
+      else if (p.vz < 0) p.vz = Math.min(0, p.vz + zDecel * dt);
+    }
+
+    // Drop down from elevated platform (C/Ctrl + Space) or Jump (Space)
     if (input.jumpJustPressed) {
-      if (input.downHeld && p.onGround && p.y < zone.floorY - 4) {
+      if (input.downHeld && p.onGround && p.alt > 4) {
         p.dropThroughTimer = 0.22;
         p.onGround = false;
-        p.y += 4;
+        p.alt = Math.max(0, p.alt - 4);
       } else {
         p.jumpBufferTimer = CONFIG.JUMP_BUFFER_TIME;
       }
@@ -558,10 +613,12 @@ export class GameWorld {
       p.coyoteTimer = CONFIG.COYOTE_TIME;
     }
 
-    // Execute jump
+    const planarSpeed = Math.hypot(p.vx, p.vz / CONFIG.Z_SPEED_RATIO);
+
+    // Execute jump along altitude axis!
     if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
-      const isRunJump = wantsSprint || Math.abs(p.vx) > CONFIG.WALK_SPEED * 1.35;
-      p.vy = isRunJump ? CONFIG.RUN_JUMP_VELOCITY : CONFIG.JUMP_VELOCITY;
+      const isRunJump = wantsSprint || planarSpeed > CONFIG.WALK_SPEED * 1.35;
+      p.vAlt = isRunJump ? CONFIG.RUN_JUMP_VELOCITY : CONFIG.JUMP_VELOCITY;
       p.onGround = false;
       p.coyoteTimer = 0;
       p.jumpBufferTimer = 0;
@@ -569,43 +626,51 @@ export class GameWorld {
       this.emit('sfx', { name: 'jump', volume: 0.5 });
     }
 
-    // Vertical gravity & platform landing
-    const prevY = p.y;
-    p.vy += CONFIG.GRAVITY * dt;
+    // Integrate 3 axes: X, Z, Alt
+    const prevAlt = p.alt;
+    p.vAlt -= CONFIG.GRAVITY * dt;
     p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    p.alt += p.vAlt * dt;
 
-    // Zone horizontal boundaries
+    // Clamp to walkable 2.5D ground plane
     p.x = Math.max(28, Math.min(zone.width - 28, p.x));
+    p.z = Math.max(zone.zMin, Math.min(zone.zMax, p.z));
 
-    // Check one-way platform landing first (only when falling and not dropping through)
+    // Check 3D platform support landing (must match X AND Z footprint AND cross height while falling!)
     let landed = false;
-    if (p.vy >= 0 && p.dropThroughTimer <= 0) {
+    if (p.vAlt <= 0 && p.dropThroughTimer <= 0) {
+      let bestPlatH = -1;
       for (const plat of zone.platforms) {
-        if (p.x >= plat.x - 10 && p.x <= plat.x + plat.width + 10) {
-          if (prevY <= plat.y + 6 && p.y >= plat.y) {
-            p.y = plat.y;
-            p.vy = 0;
-            landed = true;
-            break;
-          }
+        const inX = p.x >= plat.x - 10 && p.x <= plat.x + plat.width + 10;
+        const inZ = p.z >= plat.zMin && p.z <= plat.zMax;
+        if (inX && inZ && prevAlt >= plat.height - 6 && p.alt <= plat.height) {
+          if (plat.height > bestPlatH) bestPlatH = plat.height;
         }
+      }
+      if (bestPlatH >= 0) {
+        p.alt = bestPlatH;
+        p.vAlt = 0;
+        landed = true;
       }
     }
 
-    // Main floor collision
-    if (!landed && p.y >= zone.floorY) {
-      p.y = zone.floorY;
-      p.vy = 0;
+    // Ground plane floor collision (alt = 0)
+    if (!landed && p.alt <= 0) {
+      p.alt = 0;
+      p.vAlt = 0;
       landed = true;
     }
+
+    // Sync screen-space compat fields
+    p.y = p.z - p.alt;
+    p.vy = -p.vAlt;
 
     const wasInAir = !p.onGround;
     p.onGround = landed;
 
     const isSnowSurface = zone.zoneType === 'outdoor' && zone.biome !== 'highway' && zone.biome !== 'base_roof';
     if (wasInAir && landed) {
-      // RUN_JUMP preserves full sprint momentum with zero landing stagger!
       if (p.locomotion !== 'RUN_JUMP') {
         p.movementHoldTimer = Math.max(p.movementHoldTimer, CONFIG.LAND_HOLD_TIME);
       }
@@ -613,18 +678,19 @@ export class GameWorld {
     }
 
     // Update locomotion state
+    const moveMag = Math.hypot(p.vx, p.vz / CONFIG.Z_SPEED_RATIO);
     if (!p.onGround) {
       if (p.locomotion !== 'RUN_JUMP') p.locomotion = 'AIRBORNE';
-    } else if (Math.abs(p.vx) > CONFIG.WALK_SPEED * 1.35) {
+    } else if (moveMag > CONFIG.WALK_SPEED * 1.35) {
       p.locomotion = 'RUN';
-    } else if (Math.abs(p.vx) > 10) {
+    } else if (moveMag > 10) {
       p.locomotion = 'WALK';
     } else {
       p.locomotion = 'IDLE';
     }
 
     // Surface-aware footsteps!
-    if (p.onGround && Math.abs(p.vx) > 25) {
+    if (p.onGround && moveMag > 25) {
       p.stepTimer -= dt * (p.locomotion === 'RUN' ? 1.72 : 1.0);
       if (p.stepTimer <= 0) {
         p.stepTimer = 0.37;
@@ -693,17 +759,20 @@ export class GameWorld {
     p.attackCooldown = w.cooldown;
     p.meleeAnimTimer = p.meleeAnimDuration;
     this.emit('sfx', { name: 'swing' });
-    this.emit('slash', { x: p.x + p.facing * 36, y: p.y - 46, facing: p.facing, weaponId: w.id });
+    this.emit('slash', { x: p.x + p.facing * 36, y: p.z - p.alt - 46, z: p.z, facing: p.facing, weaponId: w.id });
 
     const zone = this.getZone();
     const rt = this.getRuntime();
+    const zRange = w.id === 'axe' ? CONFIG.MELEE_Z_RANGE_AXE : CONFIG.MELEE_Z_RANGE_CROWBAR;
     let hitAny = false;
+
     for (const m of rt.monsters) {
       if (m.state === 'dead' || (zone.isSafe && m.neutral)) continue;
       const dx = m.x - p.x;
-      const dy = m.y - p.y;
-      if (Math.abs(dy) > 78) continue;
-      // Melee hits in front + close-up core zone so point-blank enemies never slip through
+      const dz = Math.abs(m.z - p.z);
+      const dAlt = Math.abs(m.alt - p.alt);
+      // 3rd-axis Z-lane & altitude checks!
+      if (dz > zRange || dAlt > 64) continue;
       const inFront = Math.sign(dx) === p.facing && Math.abs(dx) <= w.range + m.width * 0.5;
       const inCore = Math.abs(dx) <= 34;
       if (inFront || inCore) {
@@ -726,6 +795,7 @@ export class GameWorld {
   private fireRangedWeapon(): void {
     const p = this.player;
     const w = this.getEquippedWeapon();
+    const zone = this.getZone();
     if (!w.ammoId || !w.magSize) return;
 
     if (p.mags[w.id] <= 0) {
@@ -745,16 +815,35 @@ export class GameWorld {
     const angle = p.aimAngle + spreadOffset;
 
     const muzzleX = p.x + Math.cos(p.aimAngle) * 34;
-    const muzzleY = p.y - 52 + Math.sin(p.aimAngle) * 26;
+    const muzzleAlt = Math.max(10, p.alt + 52 - Math.sin(p.aimAngle) * 26);
+    const muzzleZ = p.z;
+    const muzzleScreenY = muzzleZ - muzzleAlt;
+
+    // Derive gentle 2.5D depth aim velocity if crosshair points toward another lane on the ground band
+    const crossScreenY = p.z - p.alt - 52 + p.aimOffsetY;
+    let vz = 0;
+    let vAlt = -Math.sin(angle) * speed;
+    const aimedGroundZ = crossScreenY + 46;
+    if (aimedGroundZ >= zone.zMin - 18 && aimedGroundZ <= zone.zMax + 18 && Math.abs(p.aimOffsetX) > 40) {
+      const clampedTargetZ = Math.max(zone.zMin, Math.min(zone.zMax, aimedGroundZ));
+      const horizTime = Math.max(0.08, Math.abs(p.aimOffsetX) / Math.max(200, Math.abs(Math.cos(angle) * speed)));
+      vz = Math.max(-speed * 0.42, Math.min(speed * 0.42, (clampedTargetZ - muzzleZ) / horizTime));
+      // Keep bullet flying level along chest height when aiming across Z lanes on the floor!
+      vAlt = Math.sin(spreadOffset) * speed * 0.35;
+    }
 
     this.projectiles.push({
       uid: `b_${uidCounter++}`,
       kind: 'bullet',
       fromPlayer: true,
       x: muzzleX,
-      y: muzzleY,
+      z: muzzleZ,
+      alt: muzzleAlt,
+      y: muzzleScreenY,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
+      vz,
+      vAlt,
+      vy: vz - vAlt,
       damage,
       knockback: w.knockback,
       life: 1.5,
@@ -764,17 +853,16 @@ export class GameWorld {
 
     p.crosshairSpread = Math.min(w.spreadMax ?? 0.25, p.crosshairSpread + (w.shotBloom ?? 0.06));
     this.emit('sfx', { name: w.id === 'mp5' ? 'smg' : 'pistol' });
-    this.emit('muzzle_flash', { x: muzzleX, y: muzzleY, angle: p.aimAngle });
-    this.emit('shell_casing', { x: p.x + p.facing * 10, y: p.y - 52, facing: p.facing });
+    this.emit('muzzle_flash', { x: muzzleX, y: muzzleScreenY, angle: p.aimAngle });
+    this.emit('shell_casing', { x: p.x + p.facing * 10, y: p.z - p.alt - 52, z: p.z, facing: p.facing });
     this.emit('shake', { intensity: w.id === 'pistol' ? 4.2 : 2.6, duration: 0.09 });
 
-    // Auto-reload when magazine runs empty!
     if (p.mags[w.id] === 0 && this.inventory.getCount(w.ammoId) > 0) {
       this.startReload();
     }
   }
 
-  throwGrenade(): boolean {
+  throwGrenade(moveZ = 0): boolean {
     if (!this.inventory.consumeItem('grenade', 1)) {
       this.emit('sfx', { name: 'error' });
       this.emit('toast', { text: '没有手榴弹了！可在 2F 制作台制造' });
@@ -782,14 +870,22 @@ export class GameWorld {
     }
     const p = this.player;
     const dir = p.aiming ? Math.cos(p.aimAngle) : p.facing;
+    const gZ = p.z;
+    const gAlt = p.alt + 56;
+    const vz = moveZ * 95 + p.vz * 0.4;
+    const vAlt = -CONFIG.GRENADE_THROW_VY; // positive upward launch (+290)
     this.projectiles.push({
       uid: `g_${uidCounter++}`,
       kind: 'grenade',
       fromPlayer: true,
       x: p.x + p.facing * 18,
-      y: p.y - 56,
+      z: gZ,
+      alt: gAlt,
+      y: gZ - gAlt,
       vx: (dir >= 0 ? 1 : -1) * CONFIG.GRENADE_THROW_VX + p.vx * 0.35,
-      vy: CONFIG.GRENADE_THROW_VY,
+      vz,
+      vAlt,
+      vy: vz - vAlt,
       damage: CONFIG.GRENADE_DAMAGE,
       knockback: 310,
       life: CONFIG.GRENADE_FUSE,
@@ -891,15 +987,22 @@ export class GameWorld {
       }
     };
 
+    const dist25D = (tx: number, tz: number, tAlt: number): number => {
+      if (Math.abs(p.alt - tAlt) > 64) return 9999;
+      return Math.hypot(p.x - tx, (p.z - tz) * CONFIG.INTERACT_Z_SCALE);
+    };
+
     // 1. Supply Drop
     if (this.supplyDrop.active && !this.supplyDrop.looted && this.supplyDrop.zoneId === zone.id) {
-      const d = Math.hypot(p.x - this.supplyDrop.x, p.y - this.supplyDrop.y);
+      const d = dist25D(this.supplyDrop.x, this.supplyDrop.z, 0);
       consider(
         {
           kind: 'supply',
           id: 'supply_drop',
           x: this.supplyDrop.x,
-          y: this.supplyDrop.y,
+          y: this.supplyDrop.z,
+          z: this.supplyDrop.z,
+          alt: 0,
           label: '空投补给信标',
           sublabel: '[E] 开启空投补给',
         },
@@ -910,13 +1013,15 @@ export class GameWorld {
     // 2. Neutral Survivor NPCs
     for (const m of rt.monsters) {
       if (m.state !== 'dead' && m.neutral) {
-        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        const d = dist25D(m.x, m.z, m.alt);
         consider(
           {
             kind: 'npc',
             id: m.uid,
             x: m.x,
             y: m.y,
+            z: m.z,
+            alt: m.alt,
             label: MONSTER_SPECS[m.kind].name,
             sublabel: '[E] 对话交流',
           },
@@ -927,14 +1032,17 @@ export class GameWorld {
 
     // 3. Base Stations
     for (const st of zone.stations) {
-      const sy = st.y ?? zone.floorY;
-      const d = Math.hypot(p.x - st.x, p.y - sy);
+      const sz = st.z ?? zone.zMin + 14;
+      const sAlt = st.alt ?? 0;
+      const d = dist25D(st.x, sz, sAlt);
       consider(
         {
           kind: 'station',
           id: st.id,
           x: st.x,
-          y: sy,
+          y: sz - sAlt,
+          z: sz,
+          alt: sAlt,
           label: st.label,
           sublabel: '[E] 使用设施',
         },
@@ -945,8 +1053,9 @@ export class GameWorld {
     // 4. Loot Nodes (crates, safes, floorboards, lore terminals)
     for (const node of zone.lootNodes) {
       if (rt.lootedNodes[node.id] && node.kind !== 'lore') continue;
-      const ny = node.y ?? zone.floorY;
-      const d = Math.hypot(p.x - node.x, p.y - ny);
+      const nz = node.z ?? zone.floorY;
+      const nAlt = node.alt ?? 0;
+      const d = dist25D(node.x, nz, nAlt);
       let sub = '[E] 搜刮';
       if (node.kind === 'safe') sub = '[E] 输入密码解锁';
       else if (node.kind === 'floorboard') sub = '[E] 用撬棍 [4] 撬开';
@@ -956,7 +1065,9 @@ export class GameWorld {
           kind: 'loot',
           id: node.id,
           x: node.x,
-          y: ny,
+          y: nz - nAlt,
+          z: nz,
+          alt: nAlt,
           label: node.label,
           sublabel: sub,
         },
@@ -964,23 +1075,45 @@ export class GameWorld {
       );
     }
 
-    // 5. Exits
+    // 5. Exits (edge exits span full depth plane; wall doors/stairs/hatches check 2.5D Z proximity!)
     for (const ex of zone.exits) {
-      const ey = ex.y ?? zone.floorY;
       const dx = Math.abs(p.x - ex.x);
-      const dy = Math.abs(p.y - ey);
-      if (dx <= ex.width * 0.65 && dy < 75) {
-        consider(
-          {
-            kind: 'exit',
-            id: ex.id,
-            x: ex.x,
-            y: ey,
-            label: ex.label,
-            sublabel: '[E] 前往',
-          },
-          dx * 0.6,
-        );
+      const eAlt = ex.alt ?? 0;
+      if (Math.abs(p.alt - eAlt) > 68) continue;
+      if (ex.kind === 'edge') {
+        if (dx <= ex.width * 0.72) {
+          consider(
+            {
+              kind: 'exit',
+              id: ex.id,
+              x: ex.x,
+              y: p.z,
+              z: p.z,
+              alt: 0,
+              label: ex.label,
+              sublabel: '[E] 前往',
+            },
+            dx * 0.55,
+          );
+        }
+      } else {
+        const ez = ex.z ?? zone.zMin + 12;
+        const dz = Math.abs(p.z - ez);
+        if (dx <= ex.width * 0.68 && dz <= 58) {
+          consider(
+            {
+              kind: 'exit',
+              id: ex.id,
+              x: ex.x,
+              y: ez - eAlt,
+              z: ez,
+              alt: eAlt,
+              label: ex.label,
+              sublabel: '[E] 前往',
+            },
+            Math.hypot(dx, dz) * 0.65,
+          );
+        }
       }
     }
 
@@ -996,7 +1129,7 @@ export class GameWorld {
     if (prompt.kind === 'exit') {
       const ex = zone.exits.find((e) => e.id === prompt.id);
       if (ex) {
-        this.beginTransition(ex.targetZone, ex.targetX, ex.targetY, ex);
+        this.beginTransition(ex.targetZone, ex.targetX, ex.targetZ, ex, ex.targetAlt ?? 0);
         return true;
       }
     }
@@ -1162,7 +1295,8 @@ export class GameWorld {
         const ex = zone.exits.find((e) => e.id === b.exitId);
         if (ex) {
           rt.barricadeHp[ex.id] = 0;
-          const intruder = createMonster(b.monsterKind, ex.x + 24, ex.y ?? zone.floorY, zone.threatLevel);
+          const ez = Math.max(zone.zMin, Math.min(zone.zMax, (ex.z ?? zone.zMin + 12) + 18));
+          const intruder = createMonster(b.monsterKind, ex.x + 24, ez, zone.threatLevel);
           intruder.state = 'chase';
           rt.monsters.push(intruder);
           this.emit('sfx', { name: 'breach_break', volume: 0.55 });
@@ -1198,55 +1332,73 @@ export class GameWorld {
         m.x += m.vx * dt;
         m.vx *= Math.pow(0.08, dt);
         m.x = Math.max(36, Math.min(zone.width - 36, m.x));
+        m.y = m.z - m.alt;
         if (m.stunTimer <= 0) m.state = m.neutral ? 'idle' : 'chase';
         continue;
       }
 
-      // Neutral survivor gentle patrol
+      // Neutral survivor gentle 2.5D patrol
       if (m.neutral) {
-        const drift = Math.sin(this.time * 0.7 + i) * 55;
-        const goal = m.patrolOriginX + drift;
-        const diff = goal - m.x;
-        if (Math.abs(diff) > 6) {
-          m.facing = diff > 0 ? 1 : -1;
-          m.vx = m.facing * 32;
+        const driftX = Math.sin(this.time * 0.7 + i) * 55;
+        const driftZ = Math.cos(this.time * 0.5 + i) * 14;
+        const goalX = m.patrolOriginX + driftX;
+        const goalZ = Math.max(zone.zMin + 8, Math.min(zone.zMax - 8, m.patrolOriginZ + driftZ));
+        const diffX = goalX - m.x;
+        const diffZ = goalZ - m.z;
+        if (Math.hypot(diffX, diffZ) > 6) {
+          m.facing = diffX >= 0 ? 1 : -1;
+          const len = Math.hypot(diffX, diffZ);
+          m.vx = (diffX / len) * 32;
+          m.vz = (diffZ / len) * 20;
           m.x += m.vx * dt;
+          m.z += m.vz * dt;
           m.state = 'patrol';
         } else {
           m.vx = 0;
+          m.vz = 0;
           m.state = 'idle';
         }
+        m.y = m.z - m.alt;
         continue;
       }
 
       const dx = p.x - m.x;
-      const dy = p.y - m.y;
+      const dz = p.z - m.z;
+      const dAlt = Math.abs(p.alt - m.alt);
       const distX = Math.abs(dx);
-      const dist = Math.hypot(dx, dy);
+      const distZ = Math.abs(dz);
+      const dist = Math.hypot(dx, dz * 1.25);
 
-      // Windup telegraph before melee hit
+      // Windup telegraph before 3-axis melee hit
       if (m.state === 'windup') {
         m.vx = 0;
+        m.vz = 0;
         m.windupTimer -= dt;
         if (m.windupTimer <= 0) {
           m.state = 'attack';
           m.attackCooldown = MONSTER_SPECS[m.kind].attackCooldown;
-          if (Math.abs(p.x - m.x) <= m.attackRange + 14 && Math.abs(p.y - m.y) < 58) {
+          if (
+            Math.abs(p.x - m.x) <= m.attackRange + 14 &&
+            Math.abs(p.z - m.z) <= CONFIG.MONSTER_ATTACK_Z_RANGE + 8 &&
+            Math.abs(p.alt - m.alt) <= 58
+          ) {
             this.damagePlayer(m.damage, Math.sign(dx) || m.facing);
           }
         }
+        m.y = m.z - m.alt;
         continue;
       }
 
       if (m.state === 'attack') {
         m.vx = 0;
+        m.vz = 0;
         if (m.attackCooldown <= MONSTER_SPECS[m.kind].attackCooldown * 0.65) {
           m.state = 'chase';
         }
+        m.y = m.z - m.alt;
         continue;
       }
 
-      // Detection: raiders & hounds detect further
       const activeDetect = m.state === 'chase' ? m.detectRange * 1.45 : m.detectRange;
       if (dist <= activeDetect) {
         if (m.state !== 'chase' && m.kind !== 'survivor') {
@@ -1255,18 +1407,27 @@ export class GameWorld {
         m.state = 'chase';
         m.facing = dx >= 0 ? 1 : -1;
 
-        // Raider ranged stone/scrap throw when at medium distance
-        if (m.kind === 'raider' && distX > 130 && distX < 390 && m.rangedCooldown <= 0) {
+        // Raider ranged stone throw in 3D (x, z, alt)
+        if (m.kind === 'raider' && distX > 130 && distX < 390 && distZ < 120 && m.rangedCooldown <= 0) {
           m.rangedCooldown = 2.5;
-          const angle = Math.atan2(p.y - 46 - (m.y - 52), p.x - m.x);
+          const flightT = Math.max(0.35, distX / 310);
+          const svx = dx / flightT;
+          const svz = dz / flightT;
+          const startAlt = m.alt + 52;
+          const targetAlt = p.alt + 46;
+          const svAlt = (targetAlt - startAlt) / flightT + 0.5 * CONFIG.GRAVITY * 0.32 * flightT;
           this.projectiles.push({
             uid: `st_${uidCounter++}`,
             kind: 'stone',
             fromPlayer: false,
             x: m.x + m.facing * 18,
-            y: m.y - 52,
-            vx: Math.cos(angle) * 320,
-            vy: Math.sin(angle) * 320 - 50,
+            z: m.z,
+            alt: startAlt,
+            y: m.z - startAlt,
+            vx: svx,
+            vz: svz,
+            vAlt: svAlt,
+            vy: svz - svAlt,
             damage: Math.round(m.damage * 0.75),
             knockback: 120,
             life: 1.8,
@@ -1276,41 +1437,80 @@ export class GameWorld {
           this.emit('sfx', { name: 'swing', volume: 0.45 });
         }
 
-        // Melee windup trigger
-        if (distX <= m.attackRange && Math.abs(dy) < 55 && m.attackCooldown <= 0) {
+        // Melee windup trigger requires ALL 3 AXES alignment!
+        if (distX <= m.attackRange && distZ <= CONFIG.MONSTER_ATTACK_Z_RANGE && dAlt <= 56 && m.attackCooldown <= 0) {
           m.state = 'windup';
           m.windupTimer = MONSTER_SPECS[m.kind].windupDuration;
           m.vx = 0;
+          m.vz = 0;
+          m.y = m.z - m.alt;
           continue;
         }
 
-        // Approach player without overlapping player body
+        // Approach player on 2.5D plane: fan out slightly when far, converge onto player's Z-lane when close!
         const minStandOff = (m.width + CONFIG.PLAYER_WIDTH) * 0.45;
-        if (distX > minStandOff) {
-          m.vx = m.facing * m.speed;
+        const desiredZ =
+          distX > m.attackRange * 2.2
+            ? Math.max(zone.zMin + 6, Math.min(zone.zMax - 6, p.z + m.laneOffset))
+            : p.z;
+        const goalDz = desiredZ - m.z;
+        const needX = distX > minStandOff ? Math.sign(dx) : 0;
+        const needZ = Math.abs(goalDz) > 8 ? Math.sign(goalDz) : 0;
+
+        if (needX !== 0 || needZ !== 0) {
+          const norm = needX !== 0 && needZ !== 0 ? Math.SQRT1_2 : 1;
+          m.vx = needX * norm * m.speed;
+          m.vz = needZ * norm * m.speed * CONFIG.Z_SPEED_RATIO;
           m.x += m.vx * dt;
+          m.z += m.vz * dt;
         } else {
           m.vx = 0;
+          m.vz = 0;
         }
       } else {
-        // Gentle idle/patrol
+        // Gentle 2.5D idle/patrol
         m.aiTimer -= dt;
         if (m.aiTimer <= 0) {
           m.aiTimer = 1.6 + Math.random() * 2.2;
           m.targetX = m.patrolOriginX + (Math.random() * 2 - 1) * 140;
+          m.targetZ = Math.max(
+            zone.zMin + 8,
+            Math.min(zone.zMax - 8, m.patrolOriginZ + (Math.random() * 2 - 1) * 42),
+          );
         }
-        if (m.targetX !== null && Math.abs(m.targetX - m.x) > 10) {
-          m.facing = m.targetX > m.x ? 1 : -1;
-          m.vx = m.facing * m.speed * 0.38;
+        const tx = m.targetX ?? m.x;
+        const tz = m.targetZ ?? m.z;
+        const pdx = tx - m.x;
+        const pdz = tz - m.z;
+        if (Math.hypot(pdx, pdz) > 12) {
+          m.facing = pdx >= 0 ? 1 : -1;
+          const len = Math.hypot(pdx, pdz);
+          m.vx = (pdx / len) * m.speed * 0.38;
+          m.vz = (pdz / len) * m.speed * 0.25;
           m.x += m.vx * dt;
+          m.z += m.vz * dt;
           m.state = 'patrol';
         } else {
           m.vx = 0;
+          m.vz = 0;
           m.state = 'idle';
         }
       }
 
       m.x = Math.max(36, Math.min(zone.width - 36, m.x));
+      m.z = Math.max(zone.zMin, Math.min(zone.zMax, m.z));
+
+      // Keep elevated monsters anchored to platform if standing on one, or drop cleanly if knocked off!
+      if (m.alt > 0) {
+        const sup = this.getSupportHeight(m.x, m.z, m.alt, zone);
+        if (sup < m.alt) {
+          m.vAlt -= CONFIG.GRAVITY * dt;
+          m.alt = Math.max(sup, m.alt + m.vAlt * dt);
+          if (m.alt <= sup) m.vAlt = 0;
+        }
+      }
+      m.y = m.z - m.alt;
+      m.vy = -m.vAlt;
     }
   }
 
@@ -1342,7 +1542,7 @@ export class GameWorld {
     p.dead = false;
     p.hp = p.maxHp;
     p.invulnTimer = 1.2;
-    this.enterZoneImmediate('base_exterior', 680, ZONE_DEFS.base_exterior.floorY);
+    this.enterZoneImmediate('base_exterior', 680, ZONE_DEFS.base_exterior.floorY, 0);
     this.emit('sfx', { name: 'heal' });
     this.emit('toast', { text: '已在罗德岛前沿驻地满血复苏' });
   }
@@ -1352,16 +1552,21 @@ export class GameWorld {
     this.recordQuestKill(m.kind);
     this.grantXp(m.xpReward);
 
+    const zone = this.getZone();
     const drops = rollMonsterDrops(m.kind);
     const rt = this.getRuntime();
     for (let i = 0; i < drops.length; i++) {
+      const dz = Math.max(zone.zMin + 6, Math.min(zone.zMax - 6, m.z + (i % 2 === 0 ? -6 : 6)));
+      const dAlt = m.alt + 16;
       rt.drops.push({
         uid: `d_${uidCounter++}`,
         itemId: drops[i].id,
         count: drops[i].count,
         x: m.x + (i - (drops.length - 1) * 0.5) * 24,
-        y: m.y - 16,
-        vy: -140 - Math.random() * 50,
+        z: dz,
+        alt: dAlt,
+        y: dz - dAlt,
+        vAlt: 140 + Math.random() * 50,
         bobPhase: Math.random() * Math.PI * 2,
         age: 0,
       });
@@ -1394,18 +1599,24 @@ export class GameWorld {
       pr.life -= dt;
 
       if (pr.kind === 'grenade') {
-        pr.vy += CONFIG.GRAVITY * 0.85 * dt;
+        pr.vAlt -= CONFIG.GRAVITY * 0.85 * dt;
         pr.x += pr.vx * dt;
-        pr.y += pr.vy * dt;
-        if (pr.y >= zone.floorY - 6) {
-          pr.y = zone.floorY - 6;
-          if (pr.vy > 145 && pr.life > 0) {
-            this.emit('sfx', { name: 'grenade_bounce', volume: Math.min(0.5, pr.vy / 1100) });
+        pr.z += pr.vz * dt;
+        pr.alt += pr.vAlt * dt;
+        pr.z = Math.max(zone.zMin, Math.min(zone.zMax, pr.z));
+        if (pr.alt <= 6) {
+          pr.alt = 6;
+          const impactDown = -pr.vAlt;
+          if (impactDown > 145 && pr.life > 0) {
+            this.emit('sfx', { name: 'grenade_bounce', volume: Math.min(0.5, impactDown / 1100) });
           }
-          pr.vy *= -0.42;
+          pr.vAlt = -pr.vAlt * 0.42;
           pr.vx *= 0.62;
+          pr.vz *= 0.62;
         }
         pr.x = Math.max(24, Math.min(zone.width - 24, pr.x));
+        pr.y = pr.z - pr.alt;
+        pr.vy = pr.vz - pr.vAlt;
         if (pr.life <= 0) {
           this.explodeGrenade(pr);
           this.projectiles.splice(i, 1);
@@ -1414,13 +1625,24 @@ export class GameWorld {
       }
 
       if (pr.kind === 'stone') {
-        pr.vy += CONFIG.GRAVITY * 0.32 * dt;
+        pr.vAlt -= CONFIG.GRAVITY * 0.32 * dt;
       }
 
       pr.x += pr.vx * dt;
-      pr.y += pr.vy * dt;
+      pr.z += pr.vz * dt;
+      pr.alt += pr.vAlt * dt;
+      pr.y = pr.z - pr.alt;
+      pr.vy = pr.vz - pr.vAlt;
 
-      if (pr.life <= 0 || pr.x < 0 || pr.x > zone.width || pr.y > zone.floorY + 20 || pr.y < -100) {
+      if (
+        pr.life <= 0 ||
+        pr.x < 0 ||
+        pr.x > zone.width ||
+        pr.alt < -12 ||
+        pr.alt > 620 ||
+        pr.z < zone.zMin - 40 ||
+        pr.z > zone.zMax + 40
+      ) {
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -1430,11 +1652,13 @@ export class GameWorld {
         for (const m of rt.monsters) {
           if (m.state === 'dead' || (zone.isSafe && m.neutral)) continue;
           const halfW = m.width * 0.55;
+          // 3-axis bullet collision: X body + Z depth lane + Altitude height!
           if (
             pr.x >= m.x - halfW &&
             pr.x <= m.x + halfW &&
-            pr.y >= m.y - m.height &&
-            pr.y <= m.y
+            Math.abs(pr.z - m.z) <= CONFIG.BULLET_Z_TOLERANCE &&
+            pr.alt >= m.alt - 8 &&
+            pr.alt <= m.alt + m.height + 10
           ) {
             const killed = applyDamageToMonster(m, pr.damage, Math.sign(pr.vx) || 1, pr.knockback);
             this.emit('sfx', { name: 'bullet_hit' });
@@ -1447,11 +1671,12 @@ export class GameWorld {
         }
         if (hit) this.projectiles.splice(i, 1);
       } else {
-        // Enemy projectile vs player
+        // Enemy projectile vs player (3-axis!)
         if (
           Math.abs(pr.x - p.x) <= CONFIG.PLAYER_WIDTH * 0.55 &&
-          pr.y >= p.y - CONFIG.PLAYER_HEIGHT &&
-          pr.y <= p.y
+          Math.abs(pr.z - p.z) <= CONFIG.MONSTER_ATTACK_Z_RANGE &&
+          pr.alt >= p.alt - 6 &&
+          pr.alt <= p.alt + CONFIG.PLAYER_HEIGHT + 8
         ) {
           this.damagePlayer(pr.damage, Math.sign(pr.vx) || 1);
           this.projectiles.splice(i, 1);
@@ -1463,13 +1688,14 @@ export class GameWorld {
   private explodeGrenade(pr: ProjectileEntity): void {
     const rt = this.getRuntime();
     this.emit('sfx', { name: 'explosion' });
-    this.emit('explosion', { x: pr.x, y: pr.y, radius: CONFIG.GRENADE_RADIUS });
+    this.emit('explosion', { x: pr.x, y: pr.z - pr.alt, z: pr.z, radius: CONFIG.GRENADE_RADIUS });
     this.emit('shake', { intensity: 11, duration: 0.34 });
 
     for (const m of rt.monsters) {
       if (m.state === 'dead') continue;
-      const dist = Math.hypot(m.x - pr.x, m.y - 36 - pr.y);
-      if (dist <= CONFIG.GRENADE_RADIUS) {
+      // 2.5D elliptical ground blast check + vertical altitude check!
+      const dist = Math.hypot(m.x - pr.x, (m.z - pr.z) * CONFIG.GRENADE_Z_SCALE);
+      if (dist <= CONFIG.GRENADE_RADIUS && Math.abs(m.alt - pr.alt) <= 130) {
         const falloff = 1 - (dist / CONFIG.GRENADE_RADIUS) * 0.45;
         const dmg = Math.round(pr.damage * falloff);
         const dir = m.x >= pr.x ? 1 : -1;
@@ -1489,23 +1715,27 @@ export class GameWorld {
       const d = rt.drops[i];
       d.age += dt;
       d.bobPhase += dt * 4;
-      d.vy += CONFIG.GRAVITY * 0.7 * dt;
-      d.y += d.vy * dt;
-      if (d.y >= zone.floorY - 12) {
-        d.y = zone.floorY - 12;
-        d.vy = 0;
+      d.vAlt -= CONFIG.GRAVITY * 0.7 * dt;
+      d.alt += d.vAlt * dt;
+      const sup = this.getSupportHeight(d.x, d.z, d.alt + 4, zone);
+      if (d.alt <= sup) {
+        d.alt = sup;
+        d.vAlt = 0;
       }
+      d.y = d.z - d.alt;
 
       if (d.age > CONFIG.DROP_LIFETIME) {
         rt.drops.splice(i, 1);
         continue;
       }
 
-      if (Math.hypot(p.x - d.x, p.y - 24 - d.y) <= CONFIG.PICKUP_RADIUS) {
+      // 3-axis pickup check: X + scaled Z ellipse + Altitude!
+      const dist25 = Math.hypot(p.x - d.x, (p.z - d.z) * CONFIG.PICKUP_Z_SCALE);
+      if (dist25 <= CONFIG.PICKUP_RADIUS && Math.abs(p.alt - d.alt) <= 56) {
         const added = this.inventory.addItem(d.itemId, d.count);
         if (added > 0) {
           this.emit('sfx', { name: 'pickup' });
-          this.emit('pickup', { x: d.x, y: d.y, text: `+${added} ${ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
+          this.emit('pickup', { x: d.x, y: d.y - 12, text: `+${added} ${ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
           if (added >= d.count) {
             rt.drops.splice(i, 1);
           } else {
@@ -1530,7 +1760,6 @@ export class GameWorld {
     if (alive >= CONFIG.MAX_ZONE_MONSTERS) return;
 
     const kind = zone.nightSpawnKinds[Math.floor(Math.random() * zone.nightSpawnKinds.length)];
-    // Spawn outside current viewport
     const spawnLeft = this.cameraX - 80;
     const spawnRight = this.cameraX + VIEWPORT.WIDTH + 80;
     const x =
@@ -1539,7 +1768,8 @@ export class GameWorld {
         : spawnRight < zone.width - 60
           ? spawnRight
           : Math.max(80, Math.min(zone.width - 80, this.player.x + (Math.random() < 0.5 ? -480 : 480)));
-    rt.monsters.push(createMonster(kind, x, zone.floorY, zone.threatLevel));
+    const z = zone.zMin + 16 + Math.random() * Math.max(10, zone.zMax - zone.zMin - 32);
+    rt.monsters.push(createMonster(kind, x, z, zone.threatLevel));
   }
 
   private updateSupplyDrop(dt: number): void {
@@ -1558,11 +1788,13 @@ export class GameWorld {
       const outdoorDangerZones = ['frost_forest', 'desolate_highway', 'ruined_village'];
       const targetId = outdoorDangerZones[Math.floor(Math.random() * outdoorDangerZones.length)];
       const z = ZONE_DEFS[targetId];
+      const dropZ = Math.round((z.zMin + z.zMax) * 0.52);
       this.supplyDrop = {
         active: true,
         zoneId: targetId,
         x: Math.round(z.width * (0.28 + Math.random() * 0.44)),
-        y: z.floorY,
+        y: dropZ,
+        z: dropZ,
         timeRemaining: CONFIG.SUPPLY_DROP_LIFETIME,
         looted: false,
       };
@@ -1677,6 +1909,8 @@ export class GameWorld {
       player: {
         x: this.player.x,
         y: this.player.y,
+        z: this.player.z,
+        alt: this.player.alt,
         hp: this.player.hp,
         maxHp: this.player.maxHp,
         xp: this.player.xp,
@@ -1732,7 +1966,9 @@ export class GameWorld {
       }
     }
 
-    this.enterZoneImmediate(data.zoneId, data.player.x, data.player.y);
+    const loadZ = data.player.z ?? data.player.y;
+    const loadAlt = data.player.alt ?? 0;
+    this.enterZoneImmediate(data.zoneId, data.player.x, loadZ, loadAlt);
     this.emit('sfx', { name: 'loot_open' });
     this.emit('toast', { text: `已读取存档槽位 #${slot}（${data.zoneName}）` });
     return true;
@@ -1742,7 +1978,8 @@ export class GameWorld {
   debugSpawnMonster(kind: MonsterKind): void {
     const zone = this.getZone();
     const x = Math.max(80, Math.min(zone.width - 80, this.player.x + this.player.facing * 260));
-    this.getRuntime().monsters.push(createMonster(kind, x, zone.floorY, Math.max(1, zone.threatLevel)));
+    const z = Math.max(zone.zMin + 10, Math.min(zone.zMax - 10, this.player.z));
+    this.getRuntime().monsters.push(createMonster(kind, x, z, Math.max(1, zone.threatLevel)));
     this.emit('toast', { text: `[F1] 已生成 ${MONSTER_SPECS[kind].name}` });
   }
 

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/data/config';
 import { MemoryStorage } from '../src/core/save';
+import { createMonster } from '../src/core/monster';
 import { GameWorld, type InputSnapshot } from '../src/core/world';
 
 function emptyInput(overrides: Partial<InputSnapshot> = {}): InputSnapshot {
   return {
     moveX: 0,
+    moveZ: 0,
     downHeld: false,
     sprintHeld: false,
     sprintJustPressed: false,
@@ -45,6 +47,7 @@ describe('Frostleaf Survival Core Simulation', () => {
       world.step(1 / 60, emptyInput({ moveX: 1, sprintHeld: true }));
     }
     expect(world.player.onGround).toBe(true);
+    expect(world.player.alt).toBe(0);
     expect(world.player.movementHoldTimer).toBe(0);
   });
 
@@ -105,27 +108,28 @@ describe('Frostleaf Survival Core Simulation', () => {
 
   it('supports crowbar loose floorboards, passcode safes, and door-breach pursuit', () => {
     const world = new GameWorld(new MemoryStorage());
-    // Teleport to base_roof where a loose floorboard requires Crowbar [4]
-    world.enterZoneImmediate('base_roof', 965, 392);
+    // Teleport onto base_roof elevated platform (x=965, z=542, alt=148) where loose floorboard requires Crowbar [4]
+    world.enterZoneImmediate('base_roof', 965, 542, 148);
     world.player.weaponSlot = 1; // Axe equipped -> rejected
     expect(world.tryInteract()).toBe(false);
     world.player.weaponSlot = 4; // Crowbar equipped -> succeeds!
     expect(world.tryInteract()).toBe(true);
     expect(world.getRuntime('base_roof').lootedNodes['roof_floorboard']).toBe(true);
 
-    // Teleport to village_house safe -> wrong code fails, 0417 succeeds
-    world.enterZoneImmediate('village_house', 1230, 432);
+    // Teleport to village_house loft safe (x=1230, z=556, alt=152) -> wrong code fails, 0417 succeeds
+    world.enterZoneImmediate('village_house', 1230, 556, 152);
     expect(world.tryUnlockSafe('house_safe', '9999')).toBe(false);
     expect(world.tryUnlockSafe('house_safe', '0417')).toBe(true);
     expect(world.inventory.getCount('protective_vest')).toBeGreaterThanOrEqual(1);
 
     // Door-breach pursuit: monster chasing player outside triggers breach inside!
-    world.enterZoneImmediate('ruined_village', 1140);
+    world.enterZoneImmediate('ruined_village', 1140, 520, 0);
     const chaser = world.getRuntime('ruined_village').monsters[0];
     chaser.x = 1220;
+    chaser.z = 528;
     chaser.state = 'chase';
     chaser.neutral = false;
-    world.beginTransition('village_house', 185);
+    world.beginTransition('village_house', 185, 575);
     expect(world.pendingBreaches.length).toBe(1);
     // Complete fade transition into village_house
     for (let i = 0; i < 60; i++) world.step(1 / 30, emptyInput());
@@ -134,9 +138,9 @@ describe('Frostleaf Survival Core Simulation', () => {
     // Wait out breach timer (5.5s)
     for (let i = 0; i < 200; i++) world.step(1 / 30, emptyInput());
     expect(world.pendingBreaches.length).toBe(0);
-    const sounds = world.drainEvents().filter(e => e.type === 'sfx').map(e => e.payload?.name);
+    const sounds = world.drainEvents().filter((e) => e.type === 'sfx').map((e) => e.payload?.name);
     expect(sounds).toContain('breach_bang');
-    expect(sounds.filter(n => n === 'breach_break')).toHaveLength(1);
+    expect(sounds.filter((n) => n === 'breach_break')).toHaveLength(1);
     expect(world.getRuntime('village_house').monsters.length).toBeGreaterThan(beforeCount);
   });
 
@@ -144,17 +148,17 @@ describe('Frostleaf Survival Core Simulation', () => {
     const world = new GameWorld(new MemoryStorage());
     expect(world.throwGrenade()).toBe(true);
     for (let i = 0; i < 120; i++) world.step(1 / 60, emptyInput());
-    const sounds = world.drainEvents().filter(e => e.type === 'sfx').map(e => e.payload?.name);
-    const bounces = sounds.filter(n => n === 'grenade_bounce');
+    const sounds = world.drainEvents().filter((e) => e.type === 'sfx').map((e) => e.payload?.name);
+    const bounces = sounds.filter((n) => n === 'grenade_bounce');
     expect(bounces.length).toBeGreaterThan(0);
     expect(bounces.length).toBeLessThanOrEqual(3);
     expect(sounds.indexOf('explosion')).toBeGreaterThan(sounds.lastIndexOf('grenade_bounce'));
   });
 
-  it('persists full state cleanly across 18-slot Save/Load round-trip', () => {
+  it('persists full 2.5D state cleanly across 18-slot Save/Load round-trip', () => {
     const storage = new MemoryStorage();
     const w1 = new GameWorld(storage);
-    w1.enterZoneImmediate('frost_forest', 880);
+    w1.enterZoneImmediate('frost_forest', 880, 612, 0);
     w1.grantXp(120); // Level up to Lv.2
     w1.discoveredCodes['base_2f_lore'] = '0417';
     expect(w1.saveToSlot(5)).toBe(true);
@@ -162,6 +166,7 @@ describe('Frostleaf Survival Core Simulation', () => {
     const w2 = new GameWorld(storage);
     expect(w2.loadFromSlot(5)).toBe(true);
     expect(w2.currentZoneId).toBe('frost_forest');
+    expect(w2.player.z).toBe(612);
     expect(w2.player.level).toBe(2);
     expect(w2.discoveredCodes['base_2f_lore']).toBe('0417');
     expect(w2.saveManager.listSlots()[4].empty).toBe(false);
@@ -204,5 +209,133 @@ describe('Frostleaf Survival Core Simulation', () => {
     const events2 = world.drainEvents();
     expect(events2.some((e) => e.type === 'sfx' && e.payload?.name === 'jump')).toBe(true);
     expect(events2.some((e) => e.type === 'sfx' && e.payload?.name === 'flashlight_click')).toBe(true);
+  });
+
+  // ===== 2.5D Pseudo-3D Third-Axis (Z-Plane) Suite =====
+
+  it('clamps W/S depth plane movement strictly to each zone custom zMin..zMax span', () => {
+    const world = new GameWorld(new MemoryStorage());
+    // Wide highway (span 192px)
+    world.enterZoneImmediate('desolate_highway', 500, 560, 0);
+    const hw = world.getZone();
+    expect(hw.zMax - hw.zMin).toBeGreaterThanOrEqual(180);
+
+    // Walk deeply into back lane (W / moveZ = -1)
+    for (let i = 0; i < 120; i++) world.step(1 / 60, emptyInput({ moveZ: -1 }));
+    expect(world.player.z).toBeCloseTo(hw.zMin, 1);
+
+    // Walk forward to front curb (S / moveZ = +1)
+    for (let i = 0; i < 160; i++) world.step(1 / 60, emptyInput({ moveZ: 1 }));
+    expect(world.player.z).toBeCloseTo(hw.zMax, 1);
+
+    // Narrow underground bunker (span 108px)
+    world.enterZoneImmediate('underground_bunker', 400);
+    const bk = world.getZone();
+    expect(bk.zMax - bk.zMin).toBeLessThanOrEqual(116);
+    for (let i = 0; i < 120; i++) world.step(1 / 60, emptyInput({ moveZ: -1 }));
+    expect(world.player.z).toBeCloseTo(bk.zMin, 1);
+  });
+
+  it('enforces 3rd-axis Z-footprint on elevated 2.5D platforms (miss off-lane, land in-lane, walk off Z edge)', () => {
+    const world = new GameWorld(new MemoryStorage());
+    // base_exterior platform[0]: x=460..630, zMin=512..562, height=84
+    const plat = world.getZone('base_exterior').platforms[0];
+    const midX = plat.x + plat.width * 0.5;
+
+    // 1. Jump in front of platform (z = 620 > plat.zMax) -> must NOT land on platform!
+    world.enterZoneImmediate('base_exterior', midX, 620, 0);
+    world.step(1 / 60, emptyInput({ jumpJustPressed: true }));
+    for (let i = 0; i < 70; i++) world.step(1 / 60, emptyInput());
+    expect(world.player.onGround).toBe(true);
+    expect(world.player.alt).toBe(0);
+
+    // 2. Jump inside platform Z footprint (z = 538 inside 512..562) -> MUST land at alt = plat.height!
+    world.enterZoneImmediate('base_exterior', midX, 538, 0);
+    world.step(1 / 60, emptyInput({ jumpJustPressed: true }));
+    for (let i = 0; i < 70; i++) world.step(1 / 60, emptyInput());
+    expect(world.player.onGround).toBe(true);
+    expect(world.player.alt).toBe(plat.height);
+
+    // 3. Walk forward past plat.zMax -> MUST walk off platform and fall cleanly back to alt = 0!
+    for (let i = 0; i < 70; i++) world.step(1 / 60, emptyInput({ moveZ: 1 }));
+    expect(world.player.z).toBeGreaterThan(plat.zMax);
+    expect(world.player.alt).toBe(0);
+    expect(world.player.onGround).toBe(true);
+  });
+
+  it('isolates melee and ranged hits along the 3rd (Z) depth axis', () => {
+    const world = new GameWorld(new MemoryStorage());
+    world.enterZoneImmediate('desolate_highway', 500, 620, 0);
+    const rt = world.getRuntime();
+    rt.monsters = [];
+
+    // Place a zombie right in front on X (+55px), but far behind on Z (z = 500 -> |dz| = 120px)
+    const farZ = createMonster('zombie', 555, 500, 1);
+    rt.monsters.push(farZ);
+    const hpBefore = farZ.hp;
+
+    // Melee axe swing must MISS because |dz| = 120 > MELEE_Z_RANGE_AXE (38)
+    world.player.facing = 1;
+    world.player.weaponSlot = 1;
+    world.step(1 / 60, emptyInput({ leftClickJustPressed: true }));
+    expect(farZ.hp).toBe(hpBefore);
+
+    // Now move Frostleaf to the same Z lane (z = 505 -> |dz| = 5) and swing again -> MUST HIT!
+    world.player.z = 505;
+    world.player.y = 505;
+    world.player.attackCooldown = 0;
+    world.step(1 / 60, emptyInput({ leftClickJustPressed: true }));
+    expect(farZ.hp).toBeLessThan(hpBefore);
+
+    // Ranged bullet Z-lane check: move Frostleaf back to z = 630, aim horizontally right, fire pistol -> must MISS zombie at z = 500
+    const hpAfterAxe = farZ.hp;
+    farZ.x = 660;
+    farZ.z = 500;
+    farZ.y = 500;
+    world.player.x = 500;
+    world.player.z = 630;
+    world.player.y = 630;
+    world.player.weaponSlot = 2;
+    world.player.aiming = true;
+    world.player.aimOffsetX = 160;
+    world.player.aimOffsetY = 0;
+    world.player.aimAngle = 0;
+    world.player.attackCooldown = 0;
+    world.step(1 / 60, emptyInput({ leftClickJustPressed: true }));
+    for (let i = 0; i < 30; i++) world.step(1 / 60, emptyInput());
+    expect(farZ.hp).toBe(hpAfterAxe);
+  });
+
+  it('enforces 3rd-axis Z proximity for world item pickups and loot crate interactions', () => {
+    const world = new GameWorld(new MemoryStorage());
+    world.enterZoneImmediate('desolate_highway', 500, 630, 0);
+    const rt = world.getRuntime();
+    rt.monsters = [];
+    const matBefore = world.inventory.getCount('material');
+
+    // Drop a material scrap at same X (500) but far back on Z (490 -> |dz| = 140)
+    rt.drops.push({
+      uid: 'test_drop_z',
+      itemId: 'material',
+      count: 3,
+      x: 500,
+      y: 490,
+      z: 490,
+      alt: 0,
+      vAlt: 0,
+      age: 0,
+      bobPhase: 0,
+    });
+    world.step(1 / 60, emptyInput());
+    // Must NOT pick up across depth lanes!
+    expect(world.inventory.getCount('material')).toBe(matBefore);
+    expect(rt.drops.length).toBe(1);
+
+    // Move Frostleaf onto the same Z depth lane (z = 496) -> immediate pickup!
+    world.player.z = 496;
+    world.player.y = 496;
+    world.step(1 / 60, emptyInput());
+    expect(world.inventory.getCount('material')).toBe(matBefore + 3);
+    expect(rt.drops.length).toBe(0);
   });
 });

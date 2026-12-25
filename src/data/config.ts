@@ -4,17 +4,18 @@ export const VIEWPORT = {
 } as const;
 
 export const CONFIG = {
-  // Movement (faithful to init.md & product.md)
+  // Movement (2.5D Belt-Scroller: X horizontal + Z depth plane + Alt jump elevation)
   WALK_SPEED: 135,
   RUN_SPEED: 255,
+  Z_SPEED_RATIO: 0.62,
   AIM_WALK_MULTIPLIER: 0.48,
   RELOAD_WALK_MULTIPLIER: 0.45,
   GROUND_ACCEL: 1450,
   GROUND_DECEL: 1650,
   AIR_ACCEL: 950,
   AIR_DECEL: 350,
-  JUMP_VELOCITY: -435,
-  RUN_JUMP_VELOCITY: -450,
+  JUMP_VELOCITY: 445,
+  RUN_JUMP_VELOCITY: 465,
   GRAVITY: 1120,
   COYOTE_TIME: 0.1,
   JUMP_BUFFER_TIME: 0.1,
@@ -22,6 +23,17 @@ export const CONFIG = {
   SHOT_HOLD_TIME: 0.055,
   PLAYER_WIDTH: 34,
   PLAYER_HEIGHT: 84,
+
+  // 2.5D Third-Axis (Z-Depth) Hitbox & Interaction Thresholds
+  MELEE_Z_RANGE_AXE: 38,
+  MELEE_Z_RANGE_CROWBAR: 30,
+  BULLET_Z_TOLERANCE: 36,
+  MONSTER_ATTACK_Z_RANGE: 32,
+  PICKUP_Z_SCALE: 1.35,
+  INTERACT_Z_SCALE: 1.28,
+  GRENADE_Z_SCALE: 1.45,
+  DEPTH_SCALE_MIN: 0.88,
+  DEPTH_SCALE_MAX: 1.04,
 
   // Aiming
   AIM_INITIAL_DIST: 185,

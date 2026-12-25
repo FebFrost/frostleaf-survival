@@ -14,6 +14,10 @@ declare global {
       zoneName: string;
       playerX: number;
       playerY: number;
+      playerZ: number;
+      playerAlt: number;
+      zoneZMin: number;
+      zoneZMax: number;
       hp: number;
       maxHp: number;
       level: number;
@@ -59,6 +63,10 @@ async function bootstrap() {
     zoneName: world.getZone().name,
     playerX: Math.round(world.player.x),
     playerY: Math.round(world.player.y),
+    playerZ: Math.round(world.player.z),
+    playerAlt: Math.round(world.player.alt),
+    zoneZMin: world.getZone().zMin,
+    zoneZMax: world.getZone().zMax,
     hp: world.player.hp,
     maxHp: world.player.maxHp,
     level: world.player.level,
