@@ -24,11 +24,14 @@ export const CONFIG = {
   PLAYER_WIDTH: 34,
   PLAYER_HEIGHT: 84,
 
-  // 2.5D Third-Axis (Z-Depth) Hitbox & Interaction Thresholds
+  // 2.5D Third-Axis (Z-Depth & Altitude) Hitbox, AI & Interaction Thresholds
   MELEE_Z_RANGE_AXE: 38,
   MELEE_Z_RANGE_CROWBAR: 30,
   BULLET_Z_TOLERANCE: 36,
   MONSTER_ATTACK_Z_RANGE: 32,
+  MONSTER_ATTACK_ALT_RANGE: 56,
+  MONSTER_DETECT_ALT_RANGE: 120,
+  MONSTER_LOSE_ALT_RANGE: 138,
   PICKUP_Z_SCALE: 1.35,
   INTERACT_Z_SCALE: 1.28,
   GRENADE_Z_SCALE: 1.45,

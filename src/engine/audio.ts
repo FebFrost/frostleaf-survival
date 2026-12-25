@@ -102,6 +102,12 @@ export class SoundEngine {
   private ctx: AudioContext | null = null;
   private buffers = new Map<string, AudioBuffer[]>();
   private nextTake = new Map<string, number>();
+  private lastPlayedAt = new Map<string, number>();
+  private static readonly MIN_SFX_INTERVAL: Partial<Record<string, number>> = {
+    monster_hound: 1.6,
+    monster_zombie: 1.8,
+    monster_raider: 1.8,
+  };
   private loading = false;
   private windGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
@@ -361,6 +367,13 @@ export class SoundEngine {
   play(name: string, volume = 0.65): void {
     if (this.muted || !this.ctx) return;
     if (name === 'breach_break' && !this.buffers.has(name)) name = 'explosion';
+    const minInterval = SoundEngine.MIN_SFX_INTERVAL[name];
+    if (minInterval !== undefined) {
+      const now = this.ctx.currentTime;
+      const last = this.lastPlayedAt.get(name) ?? -Infinity;
+      if (now - last < minInterval) return;
+      this.lastPlayedAt.set(name, now);
+    }
     const takes = this.buffers.get(name);
     if (!takes) return;
     if (/^(monster_|breach_|pistol$|smg$|explosion$|player_)/.test(name)) {

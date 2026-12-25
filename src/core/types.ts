@@ -275,6 +275,7 @@ export interface MonsterEntity {
   patrolOriginZ: number;
   deathTimer: number;
   rangedCooldown: number;
+  voiceCooldown?: number;
 }
 
 export interface ProjectileEntity {

@@ -1346,6 +1346,7 @@ export class GameWorld {
       if (m.flashTimer > 0) m.flashTimer = Math.max(0, m.flashTimer - dt);
       if (m.attackCooldown > 0) m.attackCooldown = Math.max(0, m.attackCooldown - dt);
       if (m.rangedCooldown > 0) m.rangedCooldown = Math.max(0, m.rangedCooldown - dt);
+      if ((m.voiceCooldown ?? 0) > 0) m.voiceCooldown = Math.max(0, (m.voiceCooldown ?? 0) - dt);
 
       if (m.state === 'dead') {
         m.deathTimer -= dt;
@@ -1426,11 +1427,23 @@ export class GameWorld {
       }
 
       const activeDetect = m.state === 'chase' ? m.detectRange * 1.45 : m.detectRange;
-      if (dist <= activeDetect) {
-        if (m.state !== 'chase' && m.kind !== 'survivor') {
-          this.emit('sfx', { name: `monster_${m.kind}`, volume: 0.42 });
-        }
-        m.state = 'chase';
+      const activeAltDetect =
+        m.state === 'chase' ? CONFIG.MONSTER_LOSE_ALT_RANGE : CONFIG.MONSTER_DETECT_ALT_RANGE;
+
+      if (dist <= activeDetect && dAlt <= activeAltDetect) {
+        const minStandOff = (m.width + CONFIG.PLAYER_WIDTH) * 0.45;
+        const desiredZ =
+          distX > m.attackRange * 2.2
+            ? Math.max(zone.zMin + 6, Math.min(zone.zMax - 6, p.z + m.laneOffset))
+            : p.z;
+        const goalDz = desiredZ - m.z;
+        // Hysteresis deadzone when waiting underneath an elevated platform to prevent idle<->chase jitter!
+        const underPlatformIdle = m.state === 'idle' && dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE;
+        const xThreshold = underPlatformIdle ? minStandOff + 26 : minStandOff;
+        const zThreshold = underPlatformIdle ? 20 : 8;
+        const needX = distX > xThreshold ? Math.sign(dx) : 0;
+        const needZ = Math.abs(goalDz) > zThreshold ? Math.sign(goalDz) : 0;
+
         m.facing = dx >= 0 ? 1 : -1;
 
         // Raider ranged stone throw in 3D (x, z, alt)
@@ -1464,26 +1477,36 @@ export class GameWorld {
         }
 
         // Melee windup trigger requires ALL 3 AXES alignment!
-        if (distX <= m.attackRange && distZ <= CONFIG.MONSTER_ATTACK_Z_RANGE && dAlt <= 56 && m.attackCooldown <= 0) {
+        if (
+          distX <= m.attackRange &&
+          distZ <= CONFIG.MONSTER_ATTACK_Z_RANGE &&
+          dAlt <= CONFIG.MONSTER_ATTACK_ALT_RANGE &&
+          m.attackCooldown <= 0
+        ) {
           m.state = 'windup';
           m.windupTimer = MONSTER_SPECS[m.kind].windupDuration;
+          if (m.kind !== 'survivor' && (m.voiceCooldown ?? 0) <= 0) {
+            this.emit('sfx', { name: `monster_${m.kind}`, volume: 0.45 });
+            m.voiceCooldown = m.kind === 'hound' ? 2.8 + Math.random() * 1.4 : 3.5 + Math.random() * 1.8;
+          }
           m.vx = 0;
           m.vz = 0;
           m.y = m.z - m.alt;
           continue;
         }
 
-        // Approach player on 2.5D plane: fan out slightly when far, converge onto player's Z-lane when close!
-        const minStandOff = (m.width + CONFIG.PLAYER_WIDTH) * 0.45;
-        const desiredZ =
-          distX > m.attackRange * 2.2
-            ? Math.max(zone.zMin + 6, Math.min(zone.zMax - 6, p.z + m.laneOffset))
-            : p.z;
-        const goalDz = desiredZ - m.z;
-        const needX = distX > minStandOff ? Math.sign(dx) : 0;
-        const needZ = Math.abs(goalDz) > 8 ? Math.sign(goalDz) : 0;
-
+        // Approach player on 2.5D plane; if (x, z) is already closed in but altitude is unreachable, stand idle instead of running in place!
         if (needX !== 0 || needZ !== 0) {
+          if (m.state !== 'chase' && m.kind !== 'survivor' && (m.voiceCooldown ?? 0) <= 0) {
+            this.emit('sfx', { name: `monster_${m.kind}`, volume: 0.42 });
+            const unreachableAbove = dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE;
+            m.voiceCooldown = unreachableAbove
+              ? 5.0 + Math.random() * 2.5
+              : m.kind === 'hound'
+                ? 3.5 + Math.random() * 2.0
+                : 4.5 + Math.random() * 2.5;
+          }
+          m.state = 'chase';
           const norm = needX !== 0 && needZ !== 0 ? Math.SQRT1_2 : 1;
           m.vx = needX * norm * m.speed;
           m.vz = needZ * norm * m.speed * CONFIG.Z_SPEED_RATIO;
@@ -1492,6 +1515,7 @@ export class GameWorld {
         } else {
           m.vx = 0;
           m.vz = 0;
+          m.state = dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE ? 'idle' : 'chase';
         }
       } else {
         // Gentle 2.5D idle/patrol

@@ -338,4 +338,59 @@ describe('Frostleaf Survival Core Simulation', () => {
     expect(world.inventory.getCount('material')).toBe(matBefore + 3);
     expect(rt.drops.length).toBe(0);
   });
+
+  it('switches monsters to idle when (x, z) closes in beneath an elevated platform and loses aggro beyond altitude cap', () => {
+    const world = new GameWorld(new MemoryStorage());
+    // village_house platforms: [0] low platform alt=84 (x=460..610, z=528..584), [1] high loft alt=152 (x=670..1350, z=528..586)
+    world.enterZoneImmediate('village_house', 530, 556, 84);
+    const rt = world.getRuntime();
+    rt.monsters = [];
+
+    // 1. Monster on ground (alt=0) close to player's (x, z) while player stands on alt=84 platform (56 < dAlt <= 120)
+    const zmb = createMonster('zombie', 535, 558, 2);
+    rt.monsters.push(zmb);
+    world.step(1 / 60, emptyInput());
+    expect(zmb.vx).toBe(0);
+    expect(zmb.vz).toBe(0);
+    expect(zmb.state).toBe('idle');
+
+    // 2. Monster chasing player loses target once player's altitude exceeds MONSTER_LOSE_ALT_RANGE (e.g. 2F loft alt=152)
+    zmb.state = 'chase';
+    zmb.x = 760;
+    zmb.z = 556;
+    world.enterZoneImmediate('village_house', 780, 556, 152);
+    // Keep same zombie instance to verify aggro loss
+    rt.monsters = [zmb];
+    for (let i = 0; i < 10; i++) world.step(1 / 60, emptyInput());
+    expect(zmb.state).not.toBe('chase');
+    expect(zmb.state).not.toBe('windup');
+  });
+
+  it('throttles hound bark SFX with cooldown & platform hysteresis instead of spamming under elevated platforms', () => {
+    const world = new GameWorld(new MemoryStorage());
+    // Player stands and paces on village_house low platform (alt=84, x=460..610, z=528..584)
+    world.enterZoneImmediate('village_house', 520, 556, 84);
+    const rt = world.getRuntime();
+    rt.monsters = [];
+
+    const hound = createMonster('hound', 480, 556, 1);
+    rt.monsters.push(hound);
+    world.drainEvents();
+
+    // Simulate 3 full seconds (180 ticks) of player pacing back and forth on the platform above the hound
+    let barkCount = 0;
+    for (let i = 0; i < 180; i++) {
+      const moveX = Math.floor(i / 20) % 2 === 0 ? 1 : -1;
+      world.step(1 / 60, emptyInput({ moveX }));
+      for (const ev of world.drainEvents()) {
+        if (ev.type === 'sfx' && ev.payload?.name === 'monster_hound') {
+          barkCount += 1;
+        }
+      }
+    }
+
+    // Previously oscillated idle<->chase and spammed 15+ barks/sec; now at most 1 alert bark in 3s!
+    expect(barkCount).toBeGreaterThanOrEqual(1);
+    expect(barkCount).toBeLessThanOrEqual(1);
+  });
 });
