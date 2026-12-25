@@ -3,6 +3,7 @@ dist/
 assets_raw/
 public/compare/
 public/compare.html
+public/actions.html
 public/props_compare/
 public/props-compare.html
 __pycache__/
