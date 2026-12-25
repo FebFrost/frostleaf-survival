@@ -1,6 +1,7 @@
 # Frostleaf Survival · 霜叶北境求生 (HD-2D Remake V2.0)
 
-> 基于 **TypeScript + Vite + PixiJS v8 (WebGL)** 的 2D 横版二次元末日生存射击探索游戏重构版。
+> 基于 **TypeScript + Vite + PixiJS v8 (WebGL)** 的 2D 横版二次元末日生存射击探索游戏重构版。  
+> 详细变更记录与当前重制进度请见根目录 [REMAKE_PROGRESS.md](./REMAKE_PROGRESS.md)。
 
 ## 相较旧版 Demo 的核心升级
 
