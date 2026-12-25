@@ -24,6 +24,7 @@ declare global {
       weaponSlot: number;
       aiming: boolean;
       flashlightOn: boolean;
+      activeSkin: 'base' | 'coat';
       monsterCount: number;
       fps: number;
       nightFactor: number;
@@ -73,6 +74,7 @@ async function bootstrap() {
     weaponSlot: world.player.weaponSlot,
     aiming: world.player.aiming,
     flashlightOn: world.player.flashlightOn,
+    activeSkin: world.getActiveSkin(),
     monsterCount: world.getRuntime().monsters.filter((m) => m.state !== 'dead').length,
     fps: Math.round(fps),
     nightFactor: Number(world.getNightFactor().toFixed(2)),

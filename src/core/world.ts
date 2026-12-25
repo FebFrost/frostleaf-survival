@@ -11,6 +11,8 @@ import type {
   LootNodeDef,
   MonsterEntity,
   MonsterKind,
+  OutfitMode,
+  OutfitSkin,
   PendingBreach,
   PlayerState,
   ProjectileEntity,
@@ -40,6 +42,7 @@ export interface InputSnapshot {
   interactJustPressed: boolean;
   healJustPressed: boolean;
   flashlightJustPressed: boolean;
+  toggleOutfitJustPressed?: boolean;
   weaponSlotJustPressed: 1 | 2 | 3 | 4 | null;
   weaponWheelDelta?: number;
 }
@@ -93,6 +96,23 @@ export class GameWorld {
   private pendingTransition: { targetZone: string; targetX: number; targetZ?: number; targetAlt?: number } | null = null;
   cameraX = 0;
   hitstopTimer = 0;
+  outfitMode: OutfitMode = 'auto';
+
+  getActiveSkin(): OutfitSkin {
+    if (this.outfitMode === 'base') return 'base';
+    if (this.outfitMode === 'coat') return 'coat';
+    return this.inventory.getArmorReduction() > 0 ? 'coat' : 'base';
+  }
+
+  toggleOutfit(): OutfitSkin {
+    const next: OutfitSkin = this.getActiveSkin() === 'base' ? 'coat' : 'base';
+    this.outfitMode = next;
+    this.emit('sfx', { name: 'ui_click', volume: 0.5 });
+    this.emit('toast', {
+      text: next === 'coat' ? '外观切换：红黑外套皮肤（#02）' : '外观切换：原始无袖皮肤（#04）',
+    });
+    return next;
+  }
 
   constructor(storage?: StorageBackend) {
     this.inventory = new InventorySystem();
@@ -450,6 +470,11 @@ export class GameWorld {
     if (input.flashlightJustPressed) {
       p.flashlightOn = !p.flashlightOn;
       this.emit('sfx', { name: 'flashlight_click', volume: 0.6 });
+    }
+
+    // Outfit skin toggle [V] (Base sleeveless #04 <-> Red-black winter coat #02)
+    if (input.toggleOutfitJustPressed) {
+      this.toggleOutfit();
     }
 
     // Quick heal [H]
@@ -934,8 +959,9 @@ export class GameWorld {
     }
     if (def.category === 'armor') {
       if (this.inventory.equipArmorFromSlot(slotIdx)) {
+        this.outfitMode = 'auto';
         this.emit('sfx', { name: 'pickup' });
-        this.emit('toast', { text: `已装备 ${def.name}（总减伤 ${Math.round(this.inventory.getArmorReduction() * 100)}%）` });
+        this.emit('toast', { text: `已装备 ${def.name} · 切换红黑外套（总减伤 ${Math.round(this.inventory.getArmorReduction() * 100)}%）` });
         return true;
       }
       this.emit('sfx', { name: 'error' });

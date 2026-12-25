@@ -775,6 +775,12 @@ body {
   color: #ff707b;
 }
 
+.icon-key-btn.active-skin {
+  border-bottom-color: var(--signal-red-bright);
+  color: #ff7a84;
+  background: rgba(230, 50, 62, 0.16);
+}
+
 .icon-key-btn .keycap {
   font-family: var(--font-mono);
   font-size: 10px;

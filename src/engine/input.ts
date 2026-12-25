@@ -15,6 +15,7 @@ export class InputManager {
   private interactJustPressed = false;
   private healJustPressed = false;
   private flashlightJustPressed = false;
+  private toggleOutfitJustPressed = false;
   private weaponSlotJustPressed: 1 | 2 | 3 | 4 | null = null;
   private weaponWheelDelta = 0;
 
@@ -84,6 +85,7 @@ export class InputManager {
         if (e.code === 'KeyE') this.interactJustPressed = true;
         if (e.code === 'KeyH') this.healJustPressed = true;
         if (e.code === 'KeyF') this.flashlightJustPressed = true;
+        if (e.code === 'KeyV') this.toggleOutfitJustPressed = true;
         if (e.code === 'Digit1') this.weaponSlotJustPressed = 1;
         if (e.code === 'Digit2') this.weaponSlotJustPressed = 2;
         if (e.code === 'Digit3') this.weaponSlotJustPressed = 3;
@@ -172,6 +174,7 @@ export class InputManager {
       interactJustPressed: this.interactJustPressed,
       healJustPressed: this.healJustPressed,
       flashlightJustPressed: this.flashlightJustPressed,
+      toggleOutfitJustPressed: this.toggleOutfitJustPressed,
       weaponSlotJustPressed: this.weaponSlotJustPressed,
       weaponWheelDelta: this.weaponWheelDelta,
     };
@@ -187,6 +190,7 @@ export class InputManager {
     this.interactJustPressed = false;
     this.healJustPressed = false;
     this.flashlightJustPressed = false;
+    this.toggleOutfitJustPressed = false;
     this.weaponSlotJustPressed = null;
     this.weaponWheelDelta = 0;
 

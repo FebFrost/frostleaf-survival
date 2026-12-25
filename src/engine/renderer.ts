@@ -51,7 +51,34 @@ interface TransientLight {
   maxLife: number;
 }
 
+const FROSTLEAF_V2_ACTIONS: Record<string, number> = {
+  idle: 4,
+  walk: 8,
+  run: 8,
+  jump: 4,
+  axe: 6,
+  aim_pistol: 4,
+  aim_walk_pistol: 8,
+  aim_mp5: 4,
+  aim_walk_mp5: 8,
+};
+
+function buildFrostleafV2Manifest(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const skin of ['base', 'coat'] as const) {
+    for (const [act, count] of Object.entries(FROSTLEAF_V2_ACTIONS)) {
+      for (let i = 0; i < count; i++) {
+        out[`fl_${skin}_${act}_${i}`] = `./assets/characters/frostleaf_v2/${skin}/${act}/${act}_${i}.png`;
+      }
+    }
+  }
+  return out;
+}
+
+const PLAYER_SPRITE_SCALE = 0.51;
+
 const TEXTURE_MANIFEST: Record<string, string> = {
+  ...buildFrostleafV2Manifest(),
   // Backgrounds
   bg_outpost: './assets/backgrounds/bg_outpost.png',
   bg_village: './assets/backgrounds/bg_village.png',
@@ -271,7 +298,7 @@ export class HD2DRenderer {
       entries.map(async ([key, url]) => {
         try {
           const tex = await Assets.load<Texture>(url);
-          if (key.startsWith('bg_') || key.startsWith('ground_')) {
+          if (key.startsWith('bg_') || key.startsWith('ground_') || key.startsWith('fl_base_') || key.startsWith('fl_coat_')) {
             tex.source.scaleMode = 'linear';
           } else {
             tex.source.scaleMode = 'nearest';
@@ -299,8 +326,8 @@ export class HD2DRenderer {
     this.worldContainer.addChild(this.floatingTextContainer);
 
     // Player root (added inside depthContainer on every zone build)
-    this.playerSprite = new Sprite(this.tex('fl_idle_0'));
-    this.playerSprite.anchor.set(0.5, 112 / 128);
+    this.playerSprite = new Sprite(this.tex('fl_base_idle_0'));
+    this.playerSprite.anchor.set(124 / 256, 242 / 256);
     this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.reloadRing);
 
     // Supply beacon root
@@ -1115,33 +1142,41 @@ export class HD2DRenderer {
     if (p.dead) return;
 
     const dScale = world.getDepthScale(p.z, zone);
+    const skin = world.getActiveSkin(); // 'base' (#04 sleeveless) or 'coat' (#02 red-black jacket)
 
-    // Pick crisp Frostleaf sprite frame
-    let texKey = 'fl_idle_0';
+    // Pick crisp Frostleaf v2 dual-skin sprite frame (8F walk/run/aim_walk, 6F axe, 4F jump/idle/aim)
+    let texKey = `fl_${skin}_idle_0`;
     if (p.meleeAnimTimer > 0) {
       const prog = 1 - p.meleeAnimTimer / p.meleeAnimDuration;
-      const f = Math.min(3, Math.floor(prog * 4));
-      texKey = `fl_axe_${f}`;
+      const f = Math.min(5, Math.floor(prog * 6));
+      texKey = `fl_${skin}_axe_${f}`;
     } else if (!p.onGround) {
-      texKey = p.vAlt > 0 ? 'fl_jump_0' : 'fl_jump_1';
+      let jf = 1;
+      if (p.vAlt > 150) jf = 1;
+      else if (p.vAlt > -130) jf = 2;
+      else jf = 3;
+      texKey = `fl_${skin}_jump_${jf}`;
     } else if (p.aiming && w.type === 'ranged') {
       const gun = w.id === 'mp5' ? 'mp5' : 'pistol';
       if (Math.hypot(p.vx, p.vz) > 8) {
-        const f = Math.floor(this.animClock * 7) % 4;
-        texKey = `fl_aim_walk_${gun}_${f}`;
+        const f = Math.floor(this.animClock * 9.5) % 8;
+        texKey = `fl_${skin}_aim_walk_${gun}_${f}`;
       } else {
-        const f = Math.floor(this.animClock * 3) % 2;
-        texKey = `fl_aim_${gun}_${f}`;
+        // Responsive recoil frame right after shot, subtle breathing otherwise
+        let af = Math.floor(this.animClock * 3.2) % 2;
+        if (w.cooldown > 0 && p.attackCooldown > w.cooldown * 0.52) af = 2;
+        else if (w.cooldown > 0 && p.attackCooldown > w.cooldown * 0.24) af = 3;
+        texKey = `fl_${skin}_aim_${gun}_${af}`;
       }
     } else if (p.locomotion === 'RUN') {
-      const f = Math.floor(this.animClock * 11) % 4;
-      texKey = `fl_run_${f}`;
+      const f = Math.floor(this.animClock * 13) % 8;
+      texKey = `fl_${skin}_run_${f}`;
     } else if (p.locomotion === 'WALK') {
-      const f = Math.floor(this.animClock * 7.5) % 4;
-      texKey = `fl_walk_${f}`;
+      const f = Math.floor(this.animClock * 10) % 8;
+      texKey = `fl_${skin}_walk_${f}`;
     } else {
       const f = Math.floor(this.animClock * 4.5) % 4;
-      texKey = `fl_idle_${f}`;
+      texKey = `fl_${skin}_idle_${f}`;
     }
 
     this.playerRoot.position.set(p.x, p.z);
@@ -1149,7 +1184,7 @@ export class HD2DRenderer {
 
     this.playerSprite.texture = this.tex(texKey);
     this.playerSprite.position.set(0, -p.alt);
-    this.playerSprite.scale.set(p.facing * dScale, dScale);
+    this.playerSprite.scale.set(p.facing * dScale * PLAYER_SPRITE_SCALE, dScale * PLAYER_SPRITE_SCALE);
     this.playerSprite.tint = p.hurtFlashTimer > 0 ? 0xff7070 : 0xffffff;
     this.playerSprite.alpha = p.invulnTimer > 0 && Math.floor(this.animClock * 20) % 2 === 0 ? 0.62 : 1;
 
@@ -1292,7 +1327,7 @@ export class HD2DRenderer {
 
   private pickMonsterFrame(m: MonsterEntity): number {
     if (m.state === 'attack' || m.state === 'windup') return 3;
-    if (m.state === 'chase' || m.state === 'patrol') {
+    if ((m.state === 'chase' || m.state === 'patrol') && Math.hypot(m.vx, m.vz) > 4) {
       const rate = m.kind === 'hound' ? 10 : 6;
       return 1 + (Math.floor(m.animTime * rate) % 2);
     }

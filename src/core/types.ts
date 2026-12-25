@@ -1,4 +1,6 @@
 export type WeaponId = 'axe' | 'pistol' | 'mp5' | 'crowbar';
+export type OutfitSkin = 'base' | 'coat';
+export type OutfitMode = 'auto' | 'base' | 'coat';
 export type AmmoId = 'ammo_45' | 'ammo_9mm';
 export type ItemCategory = 'material' | 'ammo' | 'consumable' | 'throwable' | 'armor' | 'quest';
 export type LocomotionState = 'IDLE' | 'WALK' | 'RUN' | 'AIRBORNE' | 'RUN_JUMP';

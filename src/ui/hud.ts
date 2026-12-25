@@ -37,6 +37,7 @@ const ICONS = {
   sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>`,
   moon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`,
   indoor: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21H3V10.5z"/><path d="M9.5 21v-6h5v6"/></svg>`,
+  coat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 4l4 2.5L16 4l4 3-2 4.5-2-1V20H8v-9.5l-2 1L4 7l4-3z"/><path d="M12 6.5V20" stroke-opacity="0.55"/></svg>`,
   closeX: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
 };
 
@@ -133,7 +134,7 @@ export class HudController {
               <li>WASD 平面走位 · Shift 疾跑 · Space 跳 / C+Space 下落</li>
               <li>滚轮 / 1-4 切武器 · 左/右键瞄准并开火 · R 装弹</li>
               <li>E 交互（门/撬地板/密码箱/制作/交易）· F 手电</li>
-              <li>Q 手榴弹 · H 急救包 · I 背包存档 · M 地图 · F1 调试</li>
+              <li>Q 手榴弹 · H 急救包 · V 切换外套皮肤 · I 背包存档 · M 地图 · F1 调试</li>
             </ul>
           </div>
         </div>
@@ -372,6 +373,7 @@ export class HudController {
       medCnt,
       grenCnt,
       dr,
+      this.world.getActiveSkin(),
       zone.id,
       this.world.dayCount,
       clock,
@@ -495,6 +497,9 @@ export class HudController {
           ${mapSvg}
         </div>
         <div class="hud-quick-btns">
+          <button class="icon-key-btn ${this.world.getActiveSkin() === 'coat' ? 'active-skin' : ''}" id="btn-hud-outfit" title="切换皮肤 [V]（当前：${this.world.getActiveSkin() === 'coat' ? '红黑外套' : '原始无袖'}）">
+            <span class="keycap">V</span>${ICONS.coat}
+          </button>
           <button class="icon-key-btn" id="btn-hud-inv" title="背包与存档 [I]">
             <span class="keycap">I</span>${ICONS.bag}
           </button>
@@ -556,6 +561,10 @@ export class HudController {
     });
 
     // Bind top-right icon buttons & consumables
+    this.hudRoot.querySelector('#btn-hud-outfit')?.addEventListener('click', () => {
+      this.world.toggleOutfit();
+      this.forceHudRefresh();
+    });
     this.hudRoot.querySelector('#btn-hud-inv')?.addEventListener('click', () => this.toggleInventory('bag'));
     this.hudRoot.querySelector('#btn-hud-map')?.addEventListener('click', () => this.toggleMap());
     this.hudRoot.querySelector('#hud-minimap-btn')?.addEventListener('click', () => this.toggleMap());
