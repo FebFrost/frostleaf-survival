@@ -39,6 +39,15 @@ const SFX_NAMES = [
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
+// Number of takes for each replacement. Unlisted events retain the original WAV.
+const FOLEY_V1: Partial<Record<SfxName, number>> = {
+  step_snow: 3, step_concrete: 3, land_snow: 1, land_concrete: 1, jump: 1,
+  swing: 1, melee_hit: 1, bullet_hit: 1, pistol: 1, smg: 1, gun_empty: 1,
+  reload_start: 1, reload_end: 1, weapon_switch: 1, aim_enter: 1,
+  grenade_throw: 1, explosion: 1, monster_hound: 1, flashlight_click: 1,
+  loot_open: 1, pickup: 1,
+};
+
 type BgmMood = 'safe' | 'explore_day' | 'explore_night' | 'tension_dark';
 
 // Subtle post-apocalyptic winter motifs (MIDI note numbers)
@@ -83,7 +92,8 @@ function midiToHz(midi: number): number {
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private buffers = new Map<string, AudioBuffer>();
+  private buffers = new Map<string, AudioBuffer[]>();
+  private nextTake = new Map<string, number>();
   private loading = false;
   private windGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
@@ -112,19 +122,29 @@ export class SoundEngine {
   private async preloadAll(): Promise<void> {
     if (this.loading || !this.ctx) return;
     this.loading = true;
-    await Promise.all(
-      SFX_NAMES.map(async (name) => {
-        try {
-          const resp = await fetch(`./assets/audio/${name}.wav`);
-          if (!resp.ok || !this.ctx) return;
-          const ab = await resp.arrayBuffer();
-          const buf = await this.ctx.decodeAudioData(ab);
-          this.buffers.set(name, buf);
-        } catch {
-          // Ignore missing/unplayable audio in headless environments
-        }
-      }),
-    );
+    const legacy = new URLSearchParams(window.location.search).get('sfx') === 'legacy';
+    await Promise.all(SFX_NAMES.map(async (name) => {
+      const count = legacy ? 0 : FOLEY_V1[name] ?? 0;
+      const takes = await Promise.all(Array.from({ length: count }, (_, i) =>
+        this.loadSample(`foley-v1/${name}${i ? '_' + (i + 1) : ''}`),
+      ));
+      const ready = takes.filter((buf): buf is AudioBuffer => buf !== null);
+      if (!ready.length) {
+        const original = await this.loadSample(name);
+        if (original) ready.push(original);
+      }
+      if (ready.length) this.buffers.set(name, ready);
+    }));
+  }
+
+  private async loadSample(path: string): Promise<AudioBuffer | null> {
+    try {
+      const resp = await fetch(`./assets/audio/${path}.wav`);
+      if (!resp.ok || !this.ctx) return null;
+      return await this.ctx.decodeAudioData(await resp.arrayBuffer());
+    } catch {
+      return null;
+    }
   }
 
   private initBgmBus(): void {
@@ -272,8 +292,11 @@ export class SoundEngine {
 
   play(name: string, volume = 0.65): void {
     if (this.muted || !this.ctx) return;
-    const buf = this.buffers.get(name);
-    if (!buf) return;
+    const takes = this.buffers.get(name);
+    if (!takes) return;
+    const index = this.nextTake.get(name) ?? 0;
+    const buf = takes[index];
+    if (takes.length > 1) this.nextTake.set(name, (index + 1) % takes.length);
     try {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
