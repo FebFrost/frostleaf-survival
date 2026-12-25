@@ -1,0 +1,71 @@
+export const VIEWPORT = {
+  WIDTH: 1280,
+  HEIGHT: 720,
+} as const;
+
+export const CONFIG = {
+  // Movement (faithful to init.md & product.md)
+  WALK_SPEED: 135,
+  RUN_SPEED: 255,
+  AIM_WALK_MULTIPLIER: 0.48,
+  RELOAD_WALK_MULTIPLIER: 0.45,
+  GROUND_ACCEL: 1450,
+  GROUND_DECEL: 1650,
+  AIR_ACCEL: 950,
+  AIR_DECEL: 350,
+  JUMP_VELOCITY: -435,
+  RUN_JUMP_VELOCITY: -450,
+  GRAVITY: 1120,
+  COYOTE_TIME: 0.1,
+  JUMP_BUFFER_TIME: 0.1,
+  LAND_HOLD_TIME: 0.075,
+  SHOT_HOLD_TIME: 0.055,
+  PLAYER_WIDTH: 34,
+  PLAYER_HEIGHT: 84,
+
+  // Aiming
+  AIM_INITIAL_DIST: 185,
+  AIM_MOUSE_SENS: 2.0,
+  AIM_FLIP_EPSILON: 4,
+  AIM_EDGE_PADDING: 16,
+
+  // Player progression
+  PLAYER_BASE_HP: 100,
+  HP_PER_LEVEL: 15,
+  XP_BASE: 100,
+  XP_GROWTH: 1.4,
+  RESPAWN_DELAY: 1.5,
+  INVULN_TIME: 0.55,
+
+  // Inventory
+  INVENTORY_SIZE: 16,
+  ARMOR_SLOTS: 4,
+  ARMOR_REDUCTION_CAP: 0.65,
+
+  // Day/Night (90s full cycle for engaging demo pacing; outdoor only, indoor freezes clock)
+  DAY_NIGHT_DURATION: 90,
+  NIGHT_START: 0.52,
+  DAWN_START: 0.92,
+
+  // Spawning & Events
+  NIGHT_SPAWN_INTERVAL: 11,
+  MAX_ZONE_MONSTERS: 6,
+  SUPPLY_DROP_INTERVAL: 75,
+  SUPPLY_DROP_LIFETIME: 65,
+
+  // Grenade
+  GRENADE_FUSE: 1.35,
+  GRENADE_RADIUS: 145,
+  GRENADE_DAMAGE: 78,
+  GRENADE_THROW_VX: 340,
+  GRENADE_THROW_VY: -290,
+
+  // Drops & Interaction
+  PICKUP_RADIUS: 44,
+  INTERACT_RADIUS: 78,
+  DROP_LIFETIME: 120,
+
+  // Save
+  MAX_SAVE_SLOTS: 18,
+  AUTO_SAVE_INTERVAL: 300, // 5 min
+} as const;

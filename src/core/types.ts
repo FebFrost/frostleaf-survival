@@ -1,0 +1,367 @@
+export type WeaponId = 'axe' | 'pistol' | 'mp5' | 'crowbar';
+export type AmmoId = 'ammo_45' | 'ammo_9mm';
+export type ItemCategory = 'material' | 'ammo' | 'consumable' | 'throwable' | 'armor' | 'quest';
+export type LocomotionState = 'IDLE' | 'WALK' | 'RUN' | 'AIRBORNE' | 'RUN_JUMP';
+export type MonsterKind = 'zombie' | 'hound' | 'raider' | 'survivor';
+export type ZoneType = 'outdoor' | 'indoor';
+export type BiomeId =
+  | 'outpost'
+  | 'base_1f'
+  | 'base_2f'
+  | 'base_roof'
+  | 'forest'
+  | 'highway'
+  | 'village'
+  | 'house'
+  | 'hospital'
+  | 'bunker';
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  category: ItemCategory;
+  stackMax: number;
+  icon: string;
+  description: string;
+  value: number;
+  heal?: number;
+  defense?: number;
+  damage?: number;
+  speed?: number;
+}
+
+export interface InventoryItem {
+  id: string;
+  count: number;
+}
+
+export interface WeaponDef {
+  id: WeaponId;
+  slot: 1 | 2 | 3 | 4;
+  name: string;
+  type: 'melee' | 'ranged';
+  damage: number;
+  range: number;
+  arc?: number;
+  cooldown: number;
+  knockback: number;
+  auto?: boolean;
+  ammoId?: AmmoId;
+  magSize?: number;
+  reloadTime?: number;
+  spreadMax?: number;
+  spreadMin?: number;
+  shrinkRate?: number;
+  shotBloom?: number;
+  icon: string;
+  description: string;
+}
+
+export interface CostEntry {
+  id: string;
+  count: number;
+}
+
+export interface RecipeDef {
+  id: string;
+  name: string;
+  description: string;
+  costs: CostEntry[];
+  outputs: CostEntry[];
+}
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  isMain: boolean;
+  level: number;
+  location: string;
+  description: string;
+  objectiveType: 'kill' | 'deliver' | 'explore';
+  targetId: string;
+  targetCount: number;
+  rewards: {
+    xp: number;
+    items: CostEntry[];
+  };
+}
+
+export type QuestStatus = 'available' | 'active' | 'done' | 'claimed';
+
+export interface QuestProgress {
+  status: QuestStatus;
+  count: number;
+}
+
+export interface PlatformDef {
+  x: number;
+  y: number; // top surface y
+  width: number;
+  style: 'concrete' | 'wood' | 'steel' | 'car';
+}
+
+export interface LightDef {
+  x: number;
+  y: number;
+  radius: number;
+  color: number;
+  intensity: number;
+  flicker?: boolean;
+  nightOnly?: boolean;
+}
+
+export interface ExitDef {
+  id: string;
+  x: number;
+  y?: number; // defaults to zone floorY
+  width: number;
+  targetZone: string;
+  targetX: number;
+  targetY?: number;
+  label: string;
+  kind: 'edge' | 'door' | 'stairs_up' | 'stairs_down' | 'hatch';
+  barricadeMaxHp?: number;
+}
+
+export interface LootNodeDef {
+  id: string;
+  x: number;
+  y?: number;
+  kind: 'crate' | 'medical_crate' | 'safe' | 'floorboard' | 'lore';
+  label: string;
+  passcode?: string;
+  codeHint?: string;
+  loreTitle?: string;
+  loreText?: string;
+  requiresCrowbar?: boolean;
+  guaranteedItems?: CostEntry[];
+  lootTable?: Array<{ id: string; min: number; max: number; weight: number }>;
+}
+
+export interface StationDef {
+  id: string;
+  x: number;
+  y?: number;
+  kind: 'workbench' | 'merchant' | 'medbay' | 'quest_board';
+  label: string;
+  prop: string;
+}
+
+export interface PropDef {
+  x: number;
+  y?: number;
+  type: string;
+  width: number;
+  height: number;
+  flip?: boolean;
+}
+
+export interface ZoneDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  zoneType: ZoneType;
+  biome: BiomeId;
+  background: string;
+  groundTile: string;
+  width: number;
+  floorY: number;
+  threatLevel: number; // 0-5
+  resourceTier: string;
+  isSafe: boolean;
+  ambientDarkness: number; // base indoor darkness 0..0.92
+  weather: 'snow' | 'blizzard' | 'dust' | 'none';
+  mapPos: { x: number; y: number }; // minimap / world map coordinates
+  platforms: PlatformDef[];
+  lights: LightDef[];
+  exits: ExitDef[];
+  lootNodes: LootNodeDef[];
+  stations: StationDef[];
+  props: PropDef[];
+  initialSpawns: Array<{ kind: MonsterKind; x: number; y?: number; neutral?: boolean; dialogue?: string }>;
+  nightSpawnKinds?: MonsterKind[];
+}
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  onGround: boolean;
+  locomotion: LocomotionState;
+  hp: number;
+  maxHp: number;
+  xp: number;
+  level: number;
+  weaponSlot: 1 | 2 | 3 | 4;
+  mags: Record<WeaponId, number>;
+  aiming: boolean;
+  aimOffsetX: number;
+  aimOffsetY: number;
+  aimAngle: number;
+  crosshairSpread: number;
+  attackCooldown: number;
+  meleeAnimTimer: number;
+  meleeAnimDuration: number;
+  reloading: boolean;
+  reloadTimer: number;
+  reloadDuration: number;
+  movementHoldTimer: number;
+  invulnTimer: number;
+  hurtFlashTimer: number;
+  dropThroughTimer: number;
+  dead: boolean;
+  respawnTimer: number;
+  flashlightOn: boolean;
+  coyoteTimer: number;
+  jumpBufferTimer: number;
+  stepTimer: number;
+}
+
+export interface MonsterEntity {
+  uid: string;
+  kind: MonsterKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  damage: number;
+  attackRange: number;
+  detectRange: number;
+  width: number;
+  height: number;
+  knockbackTaken: number;
+  xpReward: number;
+  state: 'idle' | 'patrol' | 'chase' | 'windup' | 'attack' | 'stun' | 'dead';
+  neutral: boolean;
+  dialogue?: string;
+  gifted?: boolean;
+  aiTimer: number;
+  attackCooldown: number;
+  windupTimer: number;
+  stunTimer: number;
+  flashTimer: number;
+  animTime: number;
+  targetX: number | null;
+  patrolOriginX: number;
+  deathTimer: number;
+  rangedCooldown: number;
+}
+
+export interface ProjectileEntity {
+  uid: string;
+  kind: 'bullet' | 'stone' | 'grenade';
+  fromPlayer: boolean;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  damage: number;
+  knockback: number;
+  life: number;
+  maxLife: number;
+  radius: number;
+  exploded?: boolean;
+}
+
+export interface WorldDropEntity {
+  uid: string;
+  itemId: string;
+  count: number;
+  x: number;
+  y: number;
+  vy: number;
+  bobPhase: number;
+  age: number;
+}
+
+export interface PendingBreach {
+  exitId: string;
+  sourceZoneId: string;
+  targetZoneId: string;
+  monsterKind: MonsterKind;
+  remainingTime: number;
+  maxTime: number;
+}
+
+export interface SupplyDropState {
+  active: boolean;
+  zoneId: string;
+  x: number;
+  y: number;
+  timeRemaining: number;
+  looted: boolean;
+}
+
+export interface ZoneRuntime {
+  visited: boolean;
+  spawned: boolean;
+  monsters: MonsterEntity[];
+  drops: WorldDropEntity[];
+  lootedNodes: Record<string, boolean>;
+  barricadeHp: Record<string, number>;
+}
+
+export interface GameEvent {
+  type:
+    | 'sfx'
+    | 'toast'
+    | 'damage_number'
+    | 'muzzle_flash'
+    | 'slash'
+    | 'explosion'
+    | 'hit_spark'
+    | 'pickup'
+    | 'level_up'
+    | 'shake'
+    | 'hitstop'
+    | 'shell_casing'
+    | 'breach_warning'
+    | 'breach_broken'
+    | 'lore_open'
+    | 'passcode_prompt'
+    | 'station_open'
+    | 'dialogue';
+  payload?: Record<string, unknown>;
+}
+
+export interface SaveSlotPayload {
+  version: number;
+  savedAt: string;
+  zoneId: string;
+  zoneName: string;
+  dayCount: number;
+  dayNightCycle: number;
+  player: {
+    x: number;
+    y: number;
+    hp: number;
+    maxHp: number;
+    xp: number;
+    level: number;
+    weaponSlot: 1 | 2 | 3 | 4;
+    mags: Record<WeaponId, number>;
+    flashlightOn: boolean;
+  };
+  inventory: {
+    slots: Array<InventoryItem | null>;
+    armor: Array<InventoryItem | null>;
+  };
+  zones: Record<
+    string,
+    {
+      visited: boolean;
+      spawned: boolean;
+      lootedNodes: Record<string, boolean>;
+      barricadeHp: Record<string, number>;
+    }
+  >;
+  quests: Record<string, QuestProgress>;
+  discoveredCodes: Record<string, string>;
+  killCounts: Record<string, number>;
+}
