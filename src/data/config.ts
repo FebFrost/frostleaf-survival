@@ -42,8 +42,9 @@ export const CONFIG = {
   ARMOR_SLOTS: 4,
   ARMOR_REDUCTION_CAP: 0.65,
 
-  // Day/Night (90s full cycle for engaging demo pacing; outdoor only, indoor freezes clock)
-  DAY_NIGHT_DURATION: 90,
+  // Day/Night: 10 real seconds = 1 in-game minute => 1440 min * 10s = 14400s per 24h cycle!
+  // Indoor zones pause the outdoor clock cleanly.
+  DAY_NIGHT_DURATION: 14400,
   NIGHT_START: 0.52,
   DAWN_START: 0.92,
 

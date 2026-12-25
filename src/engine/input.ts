@@ -15,6 +15,7 @@ export class InputManager {
   private healJustPressed = false;
   private flashlightJustPressed = false;
   private weaponSlotJustPressed: 1 | 2 | 3 | 4 | null = null;
+  private weaponWheelDelta = 0;
 
   private aimDeltaX = 0;
   private aimDeltaY = 0;
@@ -108,6 +109,17 @@ export class InputManager {
       }
     });
 
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.uiBlocked) return;
+        e.preventDefault();
+        if (e.deltaY > 0) this.weaponWheelDelta += 1;
+        else if (e.deltaY < 0) this.weaponWheelDelta -= 1;
+      },
+      { passive: false },
+    );
+
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.leftHeld = false;
     });
@@ -150,6 +162,7 @@ export class InputManager {
       healJustPressed: this.healJustPressed,
       flashlightJustPressed: this.flashlightJustPressed,
       weaponSlotJustPressed: this.weaponSlotJustPressed,
+      weaponWheelDelta: this.weaponWheelDelta,
     };
 
     this.sprintJustPressed = false;
@@ -164,6 +177,7 @@ export class InputManager {
     this.healJustPressed = false;
     this.flashlightJustPressed = false;
     this.weaponSlotJustPressed = null;
+    this.weaponWheelDelta = 0;
 
     return snap;
   }

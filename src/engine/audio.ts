@@ -1,3 +1,5 @@
+import type { BiomeId, ZoneType } from '../core/types';
+
 const SFX_NAMES = [
   'bullet_hit',
   'error',
@@ -16,9 +18,68 @@ const SFX_NAMES = [
   'reload_start',
   'smg',
   'swing',
+  // New character action & scene SFX
+  'step_snow',
+  'step_concrete',
+  'jump',
+  'land_snow',
+  'land_concrete',
+  'flashlight_click',
+  'aim_enter',
+  'weapon_switch',
+  'crowbar_pry',
+  'door_transition',
+  'stairs_step',
+  'safe_unlock',
+  'breach_bang',
+  'monster_zombie',
+  'monster_hound',
+  'monster_raider',
+  'ui_click',
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
+type BgmMood = 'safe' | 'explore_day' | 'explore_night' | 'tension_dark';
+
+// Subtle post-apocalyptic winter motifs (MIDI note numbers)
+const BGM_SCALES: Record<BgmMood, { tempoMs: number; notes: number[]; bass: number[]; wave: OscillatorType; vol: number }> = {
+  // Warm melancholic D-minor Rhodes outpost arpeggio
+  safe: {
+    tempoMs: 920,
+    notes: [62, 65, 69, 72, 69, 65, 64, 67, 62, 69, 74, 72, 69, 65, 64, 62],
+    bass: [38, 38, 41, 41, 45, 45, 43, 43],
+    wave: 'triangle',
+    vol: 0.055,
+  },
+  // Spacious Nordic frostfield exploration
+  explore_day: {
+    tempoMs: 780,
+    notes: [57, 60, 64, 67, 64, 0, 62, 64, 57, 60, 69, 67, 64, 62, 60, 0],
+    bass: [33, 33, 36, 36, 38, 38, 40, 36],
+    wave: 'sine',
+    vol: 0.048,
+  },
+  // Tense midnight blizzard pulse
+  explore_night: {
+    tempoMs: 560,
+    notes: [52, 0, 55, 59, 58, 0, 55, 52, 50, 0, 53, 57, 55, 52, 0, 47],
+    bass: [28, 28, 31, 28, 26, 26, 29, 28],
+    wave: 'sawtooth',
+    vol: 0.032,
+  },
+  // Dark hospital & underground bunker industrial drone
+  tension_dark: {
+    tempoMs: 1150,
+    notes: [45, 0, 46, 0, 52, 0, 45, 0, 44, 0, 48, 0, 45, 0, 0, 40],
+    bass: [26, 26, 25, 25, 28, 28, 25, 24],
+    wave: 'triangle',
+    vol: 0.045,
+  },
+};
+
+function midiToHz(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -26,14 +87,21 @@ export class SoundEngine {
   private loading = false;
   private windGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
+  private bgmGain: GainNode | null = null;
+  private bgmFilter: BiquadFilterNode | null = null;
+  private currentMood: BgmMood = 'safe';
+  private bgmStep = 0;
+  private bgmAccMs = 0;
   muted = false;
 
   unlock(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.startAmbientWind();
+      this.initBgmBus();
       void this.preloadAll();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -57,6 +125,26 @@ export class SoundEngine {
         }
       }),
     );
+  }
+
+  private initBgmBus(): void {
+    if (!this.ctx) return;
+    try {
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 950;
+      filter.Q.value = 0.8;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.85;
+
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      this.bgmFilter = filter;
+      this.bgmGain = gain;
+    } catch {
+      // ignore
+    }
   }
 
   private startAmbientWind(): void {
@@ -95,17 +183,91 @@ export class SoundEngine {
       this.windFilter = filter;
       this.windGain = gain;
     } catch {
-      // Ignore audio synth error in restricted environments
+      // ignore
     }
   }
 
-  updateAmbient(isOutdoor: boolean, isBlizzard: boolean): void {
-    if (!this.ctx || !this.windGain || !this.windFilter) return;
-    const targetGain = this.muted ? 0 : isOutdoor ? (isBlizzard ? 0.085 : 0.045) : 0.015;
-    const targetFreq = isOutdoor ? (isBlizzard ? 520 : 340) : 160;
+  updateSceneAudio(dt: number, zoneType: ZoneType, biome: BiomeId, isSafe: boolean, isBlizzard: boolean, nightFactor: number): void {
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.windGain.gain.setTargetAtTime(targetGain, now, 0.25);
-    this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.3);
+
+    // 1. Adaptive wind / room hum
+    if (this.windGain && this.windFilter) {
+      let targetGain = 0;
+      let targetFreq = 260;
+      if (!this.muted) {
+        if (zoneType === 'outdoor') {
+          targetGain = isBlizzard ? 0.075 : 0.038;
+          targetFreq = isBlizzard ? 510 : 320;
+        } else if (biome === 'bunker' || biome === 'hospital') {
+          // Low industrial ventilation / fluorescent hum
+          targetGain = 0.022;
+          targetFreq = 125;
+        } else {
+          targetGain = 0.012;
+          targetFreq = 180;
+        }
+      }
+      this.windGain.gain.setTargetAtTime(targetGain, now, 0.25);
+      this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.3);
+    }
+
+    // 2. Adaptive BGM mood & gentle sequencer step
+    let mood: BgmMood = 'explore_day';
+    if (isSafe) mood = 'safe';
+    else if (zoneType === 'indoor') mood = 'tension_dark';
+    else if (nightFactor >= 0.45) mood = 'explore_night';
+
+    if (mood !== this.currentMood) {
+      this.currentMood = mood;
+      this.bgmStep = 0;
+      this.bgmAccMs = 0;
+      if (this.bgmFilter) {
+        const cutoff = mood === 'tension_dark' ? 420 : mood === 'explore_night' ? 680 : 1050;
+        this.bgmFilter.frequency.setTargetAtTime(cutoff, now, 0.4);
+      }
+    }
+
+    if (this.muted || !this.bgmFilter || !this.bgmGain || this.ctx.state !== 'running') return;
+
+    const cfg = BGM_SCALES[this.currentMood];
+    this.bgmAccMs += dt * 1000;
+    if (this.bgmAccMs >= cfg.tempoMs) {
+      this.bgmAccMs -= cfg.tempoMs;
+      const note = cfg.notes[this.bgmStep % cfg.notes.length];
+      if (note > 0) {
+        this.triggerNote(midiToHz(note), cfg.wave, cfg.vol, (cfg.tempoMs / 1000) * 1.65);
+      }
+      if (this.bgmStep % 2 === 0) {
+        const bassNote = cfg.bass[Math.floor(this.bgmStep / 2) % cfg.bass.length];
+        if (bassNote > 0) {
+          this.triggerNote(midiToHz(bassNote), 'sine', cfg.vol * 0.9, (cfg.tempoMs / 1000) * 2.4);
+        }
+      }
+      this.bgmStep += 1;
+    }
+  }
+
+  private triggerNote(freq: number, wave: OscillatorType, peakGain: number, durationSec: number): void {
+    if (!this.ctx || !this.bgmFilter) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now);
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(peakGain, now + 0.06);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      osc.connect(env);
+      env.connect(this.bgmFilter);
+      osc.start(now);
+      osc.stop(now + durationSec + 0.04);
+    } catch {
+      // ignore
+    }
   }
 
   play(name: string, volume = 0.65): void {
@@ -115,7 +277,7 @@ export class SoundEngine {
     try {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.playbackRate.value = 0.95 + Math.random() * 0.1;
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
       const gain = this.ctx.createGain();
       gain.gain.value = Math.max(0, Math.min(1, volume));
       src.connect(gain);

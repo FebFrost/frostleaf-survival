@@ -152,4 +152,43 @@ describe('Frostleaf Survival Core Simulation', () => {
     expect(w2.discoveredCodes['base_2f_lore']).toBe('0417');
     expect(w2.saveManager.listSlots()[4].empty).toBe(false);
   });
+
+  it('advances outdoor clock by 1 in-game minute per 10 real seconds and pauses indoors', () => {
+    const world = new GameWorld(new MemoryStorage());
+    world.dayNightCycle = 0.25; // exact 12:00
+    expect(world.getClockString()).toBe('12:00');
+    // Step 10 real seconds outdoors (200 steps of 0.05s)
+    for (let i = 0; i < 200; i++) world.step(0.05, emptyInput());
+    expect(world.getClockString()).toBe('12:01');
+
+    // Step 10 real seconds indoors -> clock must remain paused at 12:01
+    world.enterZoneImmediate('base_1f', 300);
+    for (let i = 0; i < 200; i++) world.step(0.05, emptyInput());
+    expect(world.getClockString()).toBe('12:01');
+  });
+
+  it('cycles weapons cleanly via mouse wheel and emits action SFX cues', () => {
+    const world = new GameWorld(new MemoryStorage());
+    expect(world.player.weaponSlot).toBe(1);
+    world.drainEvents();
+
+    // Scroll down -> slot 2 (pistol)
+    world.step(1 / 60, emptyInput({ weaponWheelDelta: 1 }));
+    expect(world.player.weaponSlot).toBe(2);
+    const events1 = world.drainEvents();
+    expect(events1.some((e) => e.type === 'weapon_switched')).toBe(true);
+    expect(events1.some((e) => e.type === 'sfx' && e.payload?.name === 'weapon_switch')).toBe(true);
+
+    // Scroll up twice -> slot 1 -> wraps to slot 4 (crowbar)
+    world.step(1 / 60, emptyInput({ weaponWheelDelta: -1 }));
+    world.step(1 / 60, emptyInput({ weaponWheelDelta: -1 }));
+    expect(world.player.weaponSlot).toBe(4);
+
+    // Jump & flashlight emit distinct action SFX
+    world.drainEvents();
+    world.step(1 / 60, emptyInput({ jumpJustPressed: true, flashlightJustPressed: true }));
+    const events2 = world.drainEvents();
+    expect(events2.some((e) => e.type === 'sfx' && e.payload?.name === 'jump')).toBe(true);
+    expect(events2.some((e) => e.type === 'sfx' && e.payload?.name === 'flashlight_click')).toBe(true);
+  });
 });

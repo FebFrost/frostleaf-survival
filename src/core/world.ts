@@ -40,6 +40,7 @@ export interface InputSnapshot {
   healJustPressed: boolean;
   flashlightJustPressed: boolean;
   weaponSlotJustPressed: 1 | 2 | 3 | 4 | null;
+  weaponWheelDelta?: number;
 }
 
 export interface InteractPrompt {
@@ -185,7 +186,8 @@ export class GameWorld {
     }
 
     this.enterZoneImmediate('base_exterior', 680, ZONE_DEFS.base_exterior.floorY);
-    this.emit('toast', { text: '欢迎回到罗德岛北境前哨！按 [E] 交互，[1-4] 切换武器，[M] 查看世界地图' });
+    this.emit('quest_received', { questId: 'main_blackbox' });
+    this.emit('toast', { text: '欢迎回到罗德岛北境前哨！按 [E] 交互，滚轮或 [1-4] 切换武器' });
   }
 
   emit(type: GameEvent['type'], payload?: Record<string, unknown>): void {
@@ -311,8 +313,8 @@ export class GameWorld {
 
     this.pendingTransition = { targetZone, targetX, targetY };
     this.transitionState = 'fade_out';
-    this.emit('sfx', { name: 'loot_open', volume: 0.45 });
-    void sourceExit;
+    const isStairs = sourceExit?.kind === 'stairs_up' || sourceExit?.kind === 'stairs_down';
+    this.emit('sfx', { name: isStairs ? 'stairs_step' : 'door_transition', volume: 0.65 });
   }
 
   step(dt: number, input: InputSnapshot): void {
@@ -406,7 +408,7 @@ export class GameWorld {
     // Flashlight toggle [F]
     if (input.flashlightJustPressed) {
       p.flashlightOn = !p.flashlightOn;
-      this.emit('sfx', { name: 'pickup', volume: 0.35 });
+      this.emit('sfx', { name: 'flashlight_click', volume: 0.6 });
     }
 
     // Quick heal [H]
@@ -414,9 +416,18 @@ export class GameWorld {
       this.useQuickHeal();
     }
 
-    // Weapon switching [1-4]
-    if (input.weaponSlotJustPressed && input.weaponSlotJustPressed !== p.weaponSlot) {
-      p.weaponSlot = input.weaponSlotJustPressed;
+    // Weapon switching via [1-4] OR Mouse Wheel!
+    let targetSlot: 1 | 2 | 3 | 4 | null = input.weaponSlotJustPressed;
+    let switchDir = 0;
+    if (!targetSlot && input.weaponWheelDelta && input.weaponWheelDelta !== 0) {
+      switchDir = input.weaponWheelDelta > 0 ? 1 : -1;
+      const next = (((p.weaponSlot - 1 + switchDir) % 4) + 4) % 4 + 1;
+      targetSlot = next as 1 | 2 | 3 | 4;
+    }
+    if (targetSlot && targetSlot !== p.weaponSlot) {
+      const prevSlot = p.weaponSlot;
+      if (switchDir === 0) switchDir = targetSlot > prevSlot ? 1 : -1;
+      p.weaponSlot = targetSlot;
       this.cancelReload();
       const w = this.getEquippedWeapon();
       if (w.type !== 'ranged') {
@@ -424,7 +435,8 @@ export class GameWorld {
       } else {
         p.crosshairSpread = w.spreadMax ?? 0.22;
       }
-      this.emit('sfx', { name: 'pickup', volume: 0.3 });
+      this.emit('sfx', { name: 'weapon_switch', volume: 0.55 });
+      this.emit('weapon_switched', { slot: targetSlot, prevSlot, dir: switchDir });
     }
 
     const weapon = this.getEquippedWeapon();
@@ -554,6 +566,7 @@ export class GameWorld {
       p.coyoteTimer = 0;
       p.jumpBufferTimer = 0;
       p.locomotion = isRunJump ? 'RUN_JUMP' : 'AIRBORNE';
+      this.emit('sfx', { name: 'jump', volume: 0.5 });
     }
 
     // Vertical gravity & platform landing
@@ -590,12 +603,13 @@ export class GameWorld {
     const wasInAir = !p.onGround;
     p.onGround = landed;
 
+    const isSnowSurface = zone.zoneType === 'outdoor' && zone.biome !== 'highway' && zone.biome !== 'base_roof';
     if (wasInAir && landed) {
       // RUN_JUMP preserves full sprint momentum with zero landing stagger!
       if (p.locomotion !== 'RUN_JUMP') {
         p.movementHoldTimer = Math.max(p.movementHoldTimer, CONFIG.LAND_HOLD_TIME);
       }
-      this.emit('sfx', { name: 'pickup', volume: 0.16 });
+      this.emit('sfx', { name: isSnowSurface ? 'land_snow' : 'land_concrete', volume: 0.48 });
     }
 
     // Update locomotion state
@@ -609,11 +623,15 @@ export class GameWorld {
       p.locomotion = 'IDLE';
     }
 
-    // Footstep cadence
+    // Surface-aware footsteps!
     if (p.onGround && Math.abs(p.vx) > 25) {
-      p.stepTimer -= dt * (p.locomotion === 'RUN' ? 1.75 : 1.0);
+      p.stepTimer -= dt * (p.locomotion === 'RUN' ? 1.72 : 1.0);
       if (p.stepTimer <= 0) {
-        p.stepTimer = 0.36;
+        p.stepTimer = 0.37;
+        this.emit('sfx', {
+          name: isSnowSurface ? 'step_snow' : 'step_concrete',
+          volume: p.locomotion === 'RUN' ? 0.38 : 0.24,
+        });
       }
     }
   }
@@ -627,6 +645,7 @@ export class GameWorld {
     p.aimOffsetY = -8;
     p.aimAngle = Math.atan2(p.aimOffsetY, p.aimOffsetX);
     p.crosshairSpread = w.spreadMax ?? 0.22;
+    this.emit('sfx', { name: 'aim_enter', volume: 0.45 });
   }
 
   startReload(): boolean {
@@ -1118,7 +1137,8 @@ export class GameWorld {
       this.inventory.addItem(g.id, g.count);
     }
     rt.lootedNodes[node.id] = true;
-    this.emit('sfx', { name: 'loot_open' });
+    const lootSfx = node.kind === 'floorboard' ? 'crowbar_pry' : node.kind === 'safe' ? 'safe_unlock' : 'loot_open';
+    this.emit('sfx', { name: lootSfx, volume: 0.72 });
     const summary = granted.map((g) => `${ITEM_DEFS[g.id]?.name ?? g.id}×${g.count}`).join('、');
     this.emit('toast', { text: `搜刮成功：获得 ${summary}` });
     return true;
@@ -1134,7 +1154,7 @@ export class GameWorld {
       b.remainingTime -= dt;
       const curSec = Math.ceil(b.remainingTime);
       if (curSec !== prevSec && curSec > 0 && curSec <= 4) {
-        this.emit('sfx', { name: 'melee_hit', volume: 0.45 });
+        this.emit('sfx', { name: 'breach_bang', volume: 0.72 });
         this.emit('shake', { intensity: 3.5, duration: 0.12 });
         this.emit('breach_warning', { exitId: b.exitId, remaining: curSec });
       }
@@ -1229,6 +1249,9 @@ export class GameWorld {
       // Detection: raiders & hounds detect further
       const activeDetect = m.state === 'chase' ? m.detectRange * 1.45 : m.detectRange;
       if (dist <= activeDetect) {
+        if (m.state !== 'chase' && m.kind !== 'survivor') {
+          this.emit('sfx', { name: `monster_${m.kind}`, volume: 0.42 });
+        }
         m.state = 'chase';
         m.facing = dx >= 0 ? 1 : -1;
 
@@ -1550,6 +1573,7 @@ export class GameWorld {
     if (!qp || qp.status !== 'available') return false;
     qp.status = 'active';
     this.emit('sfx', { name: 'pickup' });
+    this.emit('quest_received', { questId });
     this.emit('toast', { text: `已接取任务：${QUEST_DEFS.find((q) => q.id === questId)?.title}` });
     return true;
   }

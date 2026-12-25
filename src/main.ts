@@ -96,7 +96,7 @@ async function bootstrap() {
     hud.consumeEvents(events);
 
     const z = world.getZone();
-    sound.updateAmbient(z.zoneType === 'outdoor', z.weather === 'blizzard');
+    sound.updateSceneAudio(dt, z.zoneType, z.biome, z.isSafe, z.weather === 'blizzard', world.getNightFactor());
 
     renderer.render(world, dt);
     hud.update(dt);

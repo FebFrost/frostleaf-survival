@@ -326,7 +326,9 @@ export interface GameEvent {
     | 'lore_open'
     | 'passcode_prompt'
     | 'station_open'
-    | 'dialogue';
+    | 'dialogue'
+    | 'weapon_switched'
+    | 'quest_received';
   payload?: Record<string, unknown>;
 }
 
