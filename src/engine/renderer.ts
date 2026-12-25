@@ -301,22 +301,22 @@ export class HD2DRenderer {
     this.softGlowTexture = Texture.from(gCanvas);
     this.softGlowTexture.source.scaleMode = 'linear';
 
-    // Screen overlay & interact prompt
+    // Screen overlay & interact prompt (Scheme III: stark white + crimson accent, zero blue borders!)
     this.promptTitle = new Text({
       text: '',
       style: new TextStyle({
-        fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif',
+        fontFamily: '"Bahnschrift", "Segoe UI", "Microsoft YaHei", sans-serif',
         fontSize: 13,
         fontWeight: 'bold',
-        fill: 0xf4f9ff,
+        fill: 0xf8fbff,
       }),
     });
     this.promptSub = new Text({
       text: '',
       style: new TextStyle({
-        fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif',
+        fontFamily: '"Consolas", "Microsoft YaHei", monospace',
         fontSize: 11,
-        fill: 0x72e6ff,
+        fill: 0xff5a66,
       }),
     });
     this.promptContainer.addChild(this.promptBg, this.promptTitle, this.promptSub);
@@ -857,16 +857,16 @@ export class HD2DRenderer {
       .ellipse(p.x, p.y + 1, 22 * shadowScale, 6 * shadowScale)
       .fill({ color: 0x05080f, alpha: 0.45 * shadowScale });
 
-    // Overhead Reload Progress Ring (per init.md!)
+    // Overhead Reload Progress Ring (Scheme III: stark white ring on charcoal track)
     this.reloadRing.clear();
     if (p.reloading) {
       const prog = Math.min(1, p.reloadTimer / p.reloadDuration);
       const rx = p.x;
       const ry = p.y - 108;
-      this.reloadRing.circle(rx, ry, 11).stroke({ color: 0x162233, width: 4 });
+      this.reloadRing.circle(rx, ry, 11).stroke({ color: 0x161920, width: 4 });
       this.reloadRing
         .arc(rx, ry, 11, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2)
-        .stroke({ color: 0x5de6ff, width: 3.5 });
+        .stroke({ color: 0xf8fbff, width: 3.2 });
     }
   }
 
@@ -1306,16 +1306,19 @@ export class HD2DRenderer {
 
       this.promptBg.clear();
       this.promptBg
-        .roundRect(-bw / 2, -bh, bw, bh, 6)
-        .fill({ color: 0x0d1522, alpha: 0.88 })
-        .stroke({ color: 0x5cd8ff, width: 1.5 });
+        .rect(-bw / 2, -bh, bw, bh)
+        .fill({ color: 0x0a0c10, alpha: 0.86 })
+        .rect(-bw / 2, -bh, 3, bh)
+        .fill({ color: 0xe6323e, alpha: 0.96 })
+        .rect(-bw / 2, -1, bw, 1)
+        .fill({ color: 0xffffff, alpha: 0.25 });
       this.promptTitle.position.set(-this.promptTitle.width / 2, -bh + 5);
       this.promptSub.position.set(-this.promptSub.width / 2, -bh + 22);
     } else {
       this.promptContainer.visible = false;
     }
 
-    // 2. Dynamic Tactical Crosshair (ONLY visible while aiming ranged weapon!)
+    // 2. Dynamic Tactical Crosshair (Scheme III: stark white + subtle red reload/center dot)
     const cg = this.crosshairGraphics;
     cg.clear();
     if (p.aiming && !p.dead) {
@@ -1323,14 +1326,14 @@ export class HD2DRenderer {
       const cy = p.y - 52 + p.aimOffsetY;
       const gap = 8 + p.crosshairSpread * 62;
       const len = 9;
-      const col = p.reloading ? 0xffa726 : 0x62f0ff;
+      const col = p.reloading ? 0xf5c445 : 0xf8fbff;
 
-      cg.circle(cx, cy, 2).fill(col);
-      cg.moveTo(cx - gap - len, cy).lineTo(cx - gap, cy).stroke({ color: col, width: 2 });
-      cg.moveTo(cx + gap, cy).lineTo(cx + gap + len, cy).stroke({ color: col, width: 2 });
-      cg.moveTo(cx, cy - gap - len).lineTo(cx, cy - gap).stroke({ color: col, width: 2 });
-      cg.moveTo(cx, cy + gap).lineTo(cx, cy + gap + len).stroke({ color: col, width: 2 });
-      cg.circle(cx, cy, gap).stroke({ color: col, width: 1, alpha: 0.35 });
+      cg.circle(cx, cy, 2).fill(0xff4754);
+      cg.moveTo(cx - gap - len, cy).lineTo(cx - gap, cy).stroke({ color: col, width: 1.8 });
+      cg.moveTo(cx + gap, cy).lineTo(cx + gap + len, cy).stroke({ color: col, width: 1.8 });
+      cg.moveTo(cx, cy - gap - len).lineTo(cx, cy - gap).stroke({ color: col, width: 1.8 });
+      cg.moveTo(cx, cy + gap).lineTo(cx, cy + gap + len).stroke({ color: col, width: 1.8 });
+      cg.circle(cx, cy, gap).stroke({ color: col, width: 1, alpha: 0.28 });
     }
 
     // 3. Low-HP crimson pulse & Zone Transition Fade Curtain

@@ -104,41 +104,62 @@ export class HudController {
 
     this.titleRoot.innerHTML = `
       <div class="title-screen">
-        <div class="title-left">
-          <div class="title-tag">HD-2D SURVIVAL REMAKE · V2.1</div>
-          <h1 class="title-h1">FROSTLEAF<br/>SURVIVAL</h1>
-          <p class="title-sub">
-            霜叶 · 北境末日求生。在风雪笼罩的 10 个立体室内外区域中探索、搜刮、破门突围与生存制作。<br/>
-            全新 HD-2D 像素场景 · 实时动态手电与光影 · 场景自适应 BGM 与全动作音效。
-          </p>
-          <div class="title-actions">
-            <button class="tac-btn primary" id="btn-start-new">
-              <span>开始新旅程</span><span>START →</span>
+        <div class="title-backdrop"></div>
+        <div class="title-vignette"></div>
+        <div class="title-scanlines"></div>
+
+        <div class="title-header-block">
+          <div class="title-kicker">MAIN MENU // NORTH SECTOR 04</div>
+          <h1 class="title-h1 chroma-title">FROSTLEAF<br/>SURVIVAL</h1>
+          <div class="title-sub-cn">霜叶 · 北境末日求生</div>
+        </div>
+
+        <div class="title-mid-row">
+          <div class="title-menu-list">
+            <button class="title-nav-item primary-focus" id="btn-start-new">
+              <span class="nav-arrow">▸</span><span>开始新旅程</span>
             </button>
-            <button class="tac-btn" id="btn-continue-save" ${latestSave ? '' : 'disabled'}>
-              <span>${latestSave ? `继续存档 #${latestSave.slot} (${latestSave.zoneName})` : '继续上次存档（暂无）'}</span>
-              <span>LOAD</span>
+            <button class="title-nav-item red-hover" id="btn-continue-save" ${latestSave ? '' : 'disabled'}>
+              <span class="nav-arrow">▸</span><span>${latestSave ? `继续存档 #${latestSave.slot} · ${latestSave.zoneName}` : '继续上次存档（暂无）'}</span>
             </button>
+            <button class="title-nav-item red-hover" id="btn-title-controls">
+              <span class="nav-arrow">▸</span><span>操作档案说明</span>
+            </button>
+          </div>
+
+          <div class="title-controls-drawer" id="title-controls-drawer">
+            <div class="drawer-kicker">// FIELD MANUAL · CONTROLS</div>
+            <ul class="title-feature-list">
+              <li>WASD 移动 · Shift 疾跑 · Space 跳 / S+Space 下落</li>
+              <li>滚轮 / 1-4 切武器 · 左/右键瞄准并开火 · R 装弹</li>
+              <li>E 交互（门/撬地板/密码箱/制作/交易）· F 手电</li>
+              <li>Q 手榴弹 · H 急救包 · I 背包存档 · M 地图 · F1 调试</li>
+            </ul>
           </div>
         </div>
-        <div class="title-hero-card">
-          <div class="title-portrait-wrap">
-            <img src="./assets/ui/frostleaf_portrait.png" alt="Frostleaf" />
-            <div>
-              <div style="font-size:15px;font-weight:700;color:#fff;">干员：霜叶</div>
-              <div style="font-size:11px;color:#5ce1ff;margin-top:2px;">RHODES NORTH OUTPOST</div>
-              <div style="font-size:11px;color:#9eb3cc;margin-top:4px;">滚轮 / 1-4 切武器 · F 手电 · R 装弹</div>
+
+        <div class="title-footer-bar">
+          <div class="title-profile-left">
+            <div class="profile-row">
+              <img src="./assets/ui/frostleaf_portrait.png" alt="Frostleaf" />
+              <span>00 PROFILE: <strong>霜叶</strong> // RHODES NORTH OUTPOST</span>
             </div>
+            <div class="rss-ticker">// SIGNAL LIVE // TEMP -24°C // BLIZZARD ADVISORY // HD-2D V2.2 //</div>
           </div>
-          <ul class="title-feature-list">
-            <li>WASD 移动，Shift 疾跑，Space 跳跃（S+Space 下落穿透平台）</li>
-            <li>滚轮或 1-4 切换武器；近战左键直劈，枪械左/右键瞄准开火</li>
-            <li>E 交互（门/撬地板/密码箱/制作/交易），Q 手榴弹，H 急救包</li>
-            <li>I 背包任务存档，M 世界地图，F1 调试与区域传送面板</li>
-          </ul>
+          <div class="title-prompts-right">
+            <span><span class="k-pill">CLICK</span>进入前哨</span>
+            <span><span class="k-pill">WHEEL</span>切换武器</span>
+            <span><span class="k-pill">F1</span>快速调试</span>
+          </div>
         </div>
       </div>
     `;
+
+    this.titleRoot.querySelector('#btn-title-controls')?.addEventListener('click', () => {
+      this.sound.unlock();
+      this.sound.play('ui_click', 0.45);
+      this.titleRoot.querySelector('#title-controls-drawer')?.classList.toggle('hidden-drawer');
+    });
 
     this.titleRoot.querySelector('#btn-start-new')?.addEventListener('click', () => {
       this.sound.unlock();
@@ -382,10 +403,10 @@ export class HudController {
       questSectionHtml = `
         <div class="quest-toast-card" id="quest-toast-card">
           <div class="quest-toast-top">
-            <span class="quest-toast-label">NEW MISSION</span>
+            <span class="quest-toast-label">// NEW MISSION</span>
             <button class="quest-ring-btn" id="btn-quest-dismiss" title="关闭并标记已读">${ringOrX}</button>
           </div>
-          <div class="quest-toast-title">${qDef?.title ?? '新任务'}</div>
+          <div class="quest-toast-title chroma-hud">${qDef?.title ?? '新任务'}</div>
           <div class="quest-toast-sub">${qDef?.location ?? ''}</div>
         </div>
       `;
@@ -417,8 +438,8 @@ export class HudController {
       weaponMetaHtml = `
         <div class="active-weapon-meta">
           <div class="ammo-top-line">
-            <div><span class="ammo-mag">${mag}</span><span class="ammo-res">/ ${reserve}</span></div>
-            <span style="font-size:10px;color:${p.reloading ? '#ffbe55' : '#5ce1ff'};font-weight:700;">${p.reloading ? 'RELOAD' : w.id.toUpperCase()}</span>
+            <div><span class="ammo-mag chroma-hud">${mag}</span><span class="ammo-res">/ ${reserve}</span></div>
+            <span style="font-family:var(--font-mono);font-size:10px;color:${p.reloading ? '#f5c445' : '#ff4754'};font-weight:800;">${p.reloading ? 'RELOAD' : w.id.toUpperCase()}</span>
           </div>
           <div class="ammo-pips">${pips}</div>
         </div>
@@ -426,8 +447,8 @@ export class HudController {
     } else {
       weaponMetaHtml = `
         <div class="active-weapon-meta" style="min-width:86px;">
-          <div style="font-size:13px;font-weight:800;color:#eef6ff;line-height:1.1;">${w.name}</div>
-          <div style="font-size:10px;color:#5ce1ff;letter-spacing:0.4px;">${w.id === 'crowbar' ? 'MELEE · PRY' : 'MELEE · CLEAVE'}</div>
+          <div class="chroma-hud" style="font-family:var(--font-display);font-size:14px;font-weight:900;color:#ffffff;line-height:1.1;letter-spacing:0.6px;">${w.name}</div>
+          <div style="font-family:var(--font-mono);font-size:9.5px;color:#ff4754;letter-spacing:0.8px;">${w.id === 'crowbar' ? '// MELEE · PRY' : '// MELEE · CLEAVE'}</div>
         </div>
       `;
     }
@@ -452,7 +473,7 @@ export class HudController {
             <div class="hp-vertical-fill" style="height:${hpPct}%"></div>
             <div class="hp-vertical-ticks"></div>
             <div class="hp-vertical-readout">
-              <span class="hp-val-big">${p.hp}</span>
+              <span class="hp-val-big chroma-hud">${p.hp}</span>
               <span class="hp-val-max">/ ${p.maxHp}</span>
             </div>
           </div>
@@ -462,12 +483,12 @@ export class HudController {
 
       <div class="hud-top-right">
         <div class="zone-card">
-          <div class="zone-title">${zone.name}</div>
+          <div class="zone-title chroma-hud">${zone.name}</div>
           <div class="zone-meta">
             <span class="threat-badge threat-${zone.threatLevel}">
               ${zone.threatLevel === 0 ? 'SAFE' : `L${zone.threatLevel}`}
             </span>
-            <span class="clock-inline">${clockIcon}D${this.world.dayCount} · ${clock}</span>
+            <span class="clock-inline">${clockIcon}D${this.world.dayCount} // ${clock}</span>
           </div>
         </div>
         <div class="minimap-box" id="hud-minimap-btn" title="世界地图 [M]">
@@ -588,7 +609,7 @@ export class HudController {
         if (seenEdge.has(key)) continue;
         seenEdge.add(key);
         lines.push(
-          `<line x1="${cx + z.mapPos.x * dx}" y1="${cy + z.mapPos.y * dy}" x2="${cx + dst.mapPos.x * dx}" y2="${cy + dst.mapPos.y * dy}" stroke="rgba(92,225,255,0.35)" stroke-width="1.5" />`,
+          `<line x1="${cx + z.mapPos.x * dx}" y1="${cy + z.mapPos.y * dy}" x2="${cx + dst.mapPos.x * dx}" y2="${cy + dst.mapPos.y * dy}" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" />`,
         );
       }
     }
@@ -599,11 +620,11 @@ export class HudController {
       const isCur = z.id === this.world.currentZoneId;
       const visited = this.world.zoneRuntimes[z.id]?.visited;
       const hasDrop = this.world.supplyDrop.active && this.world.supplyDrop.zoneId === z.id;
-      const fill = isCur ? '#5ce1ff' : hasDrop ? '#4ee69d' : visited ? '#4b6c8f' : '#223045';
-      return `<rect x="${nx - 9}" y="${ny - 5}" width="18" height="10" rx="2" fill="${fill}" stroke="${isCur ? '#ffffff' : 'rgba(92,225,255,0.45)'}" stroke-width="${isCur ? 1.8 : 1}" />`;
+      const fill = isCur ? '#ffffff' : hasDrop ? '#58e39a' : visited ? 'rgba(235,240,248,0.42)' : 'rgba(255,255,255,0.12)';
+      return `<rect x="${nx - 9}" y="${ny - 4.5}" width="18" height="9" rx="1" fill="${fill}" stroke="${isCur ? '#ff4754' : 'rgba(255,255,255,0.34)'}" stroke-width="${isCur ? 1.8 : 0.9}" />`;
     }).join('');
 
-    return `<svg width="196" height="86" viewBox="0 0 196 86">${lines.join('')}${nodes}</svg>`;
+    return `<svg width="196" height="82" viewBox="0 0 196 82">${lines.join('')}${nodes}</svg>`;
   }
 
   private renderModal(): void {
@@ -633,7 +654,7 @@ export class HudController {
       const selDef = selItem ? ITEM_DEFS[selItem.id] : null;
       bodyHtml = `
         <div style="font-size:12px;color:#8ea4bf;margin-bottom:8px;">
-          护甲栏（总减伤 <strong style="color:#5ce1ff;">${Math.round(inv.getArmorReduction() * 100)}%</strong>，上限 65%，点击护甲可卸下）
+          护甲栏（总减伤 <strong style="color:#ffffff;">${Math.round(inv.getArmorReduction() * 100)}%</strong>，上限 65%，点击护甲可卸下）
         </div>
         <div class="armor-strip">
           ${inv.armor
@@ -669,7 +690,7 @@ export class HudController {
               selDef && selItem
                 ? `
                   <div style="display:flex;align-items:center;gap:10px;">
-                    <img src="${selDef.icon}" style="width:44px;height:44px;image-rendering:pixelated;border:1px solid rgba(92,225,255,0.3);padding:4px;" />
+                    <img src="${selDef.icon}" style="width:44px;height:44px;image-rendering:pixelated;border:1px solid rgba(255,255,255,0.25);padding:4px;" />
                     <div>
                       <div style="font-size:14px;font-weight:700;">${selDef.name}</div>
                       <div style="font-size:11px;color:#ffbe55;">持有 ×${selItem.count} / 上限 ${selDef.stackMax}</div>
@@ -705,7 +726,7 @@ export class HudController {
                 <div>
                   <div style="font-weight:700;color:${q.isMain ? '#ffbe55' : '#eef5ff'};">${q.title}</div>
                   <div style="font-size:12px;color:#a8bed8;margin-top:4px;">${q.description}</div>
-                  <div style="font-size:11px;color:#5ce1ff;margin-top:4px;">地点：${q.location} · 奖励：${q.rewards.xp} XP</div>
+                  <div style="font-size:11px;color:#f5c445;margin-top:4px;">地点：${q.location} · 奖励：${q.rewards.xp} XP</div>
                 </div>
                 <div style="font-size:12px;white-space:nowrap;color:${qp.status === 'claimed' ? '#4ee69d' : '#ffbe55'};">${statusMap[qp.status]}</div>
               </div>
@@ -723,7 +744,7 @@ export class HudController {
               (s) => `
               <div class="save-card">
                 <div style="display:flex;justify-content:space-between;font-weight:700;">
-                  <span style="color:#5ce1ff;">槽位 #${s.slot}${s.slot === 18 ? ' (自动)' : ''}</span>
+                  <span style="color:#ffffff;">槽位 #${s.slot}${s.slot === 18 ? ' (自动)' : ''}</span>
                   <span style="color:#8ea4bf;">${s.empty ? '空' : `Lv.${s.level} D${s.dayCount}`}</span>
                 </div>
                 <div style="color:#c6d9ee;min-height:28px;">${s.empty ? '— 尚无记录 —' : `${s.zoneName}<br/><span style="font-size:10px;color:#7d92ab;">${s.savedAt}</span>`}</div>
@@ -890,7 +911,7 @@ export class HudController {
                     <div>
                       <div style="font-weight:700;color:${q.isMain ? '#ffbe55' : '#eef5ff'};">${q.title}</div>
                       <div style="font-size:12px;color:#a8bed8;margin-top:4px;">${q.description}</div>
-                      <div style="font-size:11px;color:#5ce1ff;margin-top:4px;">奖励：${q.rewards.xp} XP · ${rewardText}</div>
+                      <div style="font-size:11px;color:#f5c445;margin-top:4px;">奖励：${q.rewards.xp} XP · ${rewardText}</div>
                     </div>
                     <div>${actionBtn}</div>
                   </div>
@@ -933,7 +954,7 @@ export class HudController {
           <div class="modal-body">
             ${
               codes.length > 0
-                ? `<div style="margin-bottom:12px;padding:8px 12px;background:rgba(28,58,82,0.7);border-left:3px solid #5ce1ff;font-size:12px;">已破译密码线索：<strong>${codes.join(' / ')}</strong></div>`
+                ? `<div style="margin-bottom:12px;padding:8px 12px;background:rgba(36,20,24,0.78);border-left:3px solid #e6323e;font-size:12px;">已破译密码线索：<strong>${codes.join(' / ')}</strong></div>`
                 : ''
             }
             <div class="world-map-grid">
@@ -945,7 +966,7 @@ export class HudController {
                 return `
                   <div class="map-node-card ${isCur ? 'current' : ''}">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <strong style="color:${isCur ? '#5ce1ff' : '#eef5ff'};">${z.name}${isCur ? ' (当前)' : ''}</strong>
+                      <strong style="color:${isCur ? '#ff4754' : '#f4f7fb'};">${z.name}${isCur ? ' (当前)' : ''}</strong>
                       <span class="threat-badge threat-${z.threatLevel}">${z.threatLevel === 0 ? 'SAFE' : `L${z.threatLevel}`}</span>
                     </div>
                     <div style="font-size:11px;color:#9eb5ce;margin-top:4px;">${z.subtitle}</div>
@@ -977,7 +998,7 @@ export class HudController {
             <div style="font-size:12.5px;color:#b8cde3;">请输入 4 位数字密码解锁保险箱：</div>
             ${
               hints.length > 0
-                ? `<div style="margin-top:6px;font-size:12px;color:#5ce1ff;">已记录线索密码：<strong>${hints.join(' 、 ')}</strong></div>`
+                ? `<div style="margin-top:6px;font-size:12px;color:#f5c445;">已记录线索密码：<strong>${hints.join(' 、 ')}</strong></div>`
                 : '<div style="margin-top:6px;font-size:11.5px;color:#8ea4bf;">提示：可在办事处 2F 情报终端与村屋笔记中查找密码。</div>'
             }
             <input type="text" maxlength="4" class="passcode-input" id="passcode-field" placeholder="----" autocomplete="off" />
@@ -1016,7 +1037,7 @@ export class HudController {
             <p style="font-size:13.5px;line-height:1.75;color:#dbe9fa;margin:0 0 14px;">${this.loreState.text}</p>
             ${
               this.loreState.code
-                ? `<div style="padding:10px;background:rgba(28,58,82,0.75);border:1px solid #5ce1ff;color:#5ce1ff;font-size:13px;">已自动记录密码至地图情报：<strong>${this.loreState.code}</strong></div>`
+                ? `<div style="padding:10px;background:rgba(36,20,24,0.8);border-left:3px solid #e6323e;color:#ffffff;font-size:13px;">已自动记录密码至地图情报：<strong>${this.loreState.code}</strong></div>`
                 : ''
             }
           </div>

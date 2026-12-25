@@ -1,7 +1,7 @@
 # Frostleaf Survival 重制进度与变更总览（REMAKE_PROGRESS）
 
 > 更新日期：2026-12-25  
-> 重制仓库：`F:\AntiGravityWorkingDirectory\frostleaf-survival`（独立全新 Git 仓库，未改动原 `F:\OpenCodeWorkingDirectory\game_demo`）  
+> 重制仓库：`F:\AntiGravityWorkingDirectory\frostleaf-survival`（公开远端：https://github.com/FebFrost/frostleaf-survival）  
 > 技术栈：**TypeScript 5.8 + Vite 6 + PixiJS v8 (WebGL) + Vitest 3 + Web Audio API**
 
 ---
@@ -55,6 +55,15 @@
 - **全动作与场景音效 + 场景自适应 BGM**（`scripts/generate_audio.py`、`src/engine/audio.ts`）：
   - 新增 17 个程序合成 WAV 音效（雪地/混凝土地面差异脚步与落地、起跳、开关手电、举枪瞄准、切武器、撬棍撬地板、门/楼梯过渡、密码箱解锁、破门撞击、僵尸/野狗/掠夺者索敌声、UI 点击），总计 **34 个 WAV**；
   - 新增按生态与昼夜自适应切换的 Web Audio 背景音乐（驻地安全区、荒野白昼、荒野黑夜、室内恐怖压迫）与环境风声/工业低鸣。
+
+### `9d896d8` — `foley-v1` 48kHz 现场音效包接入 & 公开仓库发布
+- 集成 `public/assets/audio/foley-v1/` 25 个 48kHz 实录音效及 `SFX_V1.md`，并发布公开 GitHub 仓库 `FebFrost/frostleaf-survival`；
+- 独立建单追踪近战挥斧斜线渲染 Bug：[GitHub Issue #1](https://github.com/FebFrost/frostleaf-survival/issues/1)。
+
+### Scheme III（光学色散与无界倾角）全局 UI 风格升级
+- **彻底告别青蓝边框与深蓝卡片**：全站统一为高对比黑白灰 + 单一信号赤红（`#e6323e`）+ 微 RGB 光学色散（青/琥珀重影）；
+- **电影级单色雪景标题页**：低饱和高反差雪原前哨背景配微扫描线、3D 透视倾角巨幅色散标题、无边框悬浮菜单与右侧 `// FIELD MANUAL` 操作栏、底部 `00 PROFILE: 霜叶` 与赤红信号条；
+- **无界倾角实机 HUD 与炭黑线框弹窗**：左上/右上对称微 3D 透视倾角、纯白/赤红线框小地图、去方框按键矢量图标、底部白色底线+赤红左侧刻度的紧凑武器浮条，以及全套炭黑细白线+赤红焦点的弹窗与世界内 `[E]` 提示/白色十字准心。
 
 ---
 
