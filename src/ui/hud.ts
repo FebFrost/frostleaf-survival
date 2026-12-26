@@ -83,6 +83,8 @@ export class HudController {
     this.modalRoot = document.getElementById('modal-root')!;
     this.toastRoot = document.getElementById('toast-root')!;
     this.titleRoot = document.getElementById('title-root')!;
+    // A gesture on the artwork lets the player hear the title before starting.
+    this.titleRoot.addEventListener('click', () => this.sound.unlock());
     this.renderTitleScreen();
     this.notifyBlocking();
   }
@@ -148,7 +150,7 @@ export class HudController {
             <div class="rss-ticker">// SIGNAL LIVE // TEMP -24°C // BLIZZARD ADVISORY // HD-2D V2.2 //</div>
           </div>
           <div class="title-prompts-right">
-            <span><span class="k-pill">CLICK</span>进入前哨</span>
+            <span><span class="k-pill">CLICK</span>点击背景开启声音</span>
             <span><span class="k-pill">WHEEL</span>切换武器</span>
             <span><span class="k-pill">F1</span>快速调试</span>
           </div>

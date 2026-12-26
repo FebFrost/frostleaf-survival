@@ -1,3 +1,4 @@
+import { SceneScore } from './sceneScore';
 import type { BiomeId, ZoneType } from '../core/types';
 
 const SFX_NAMES = [
@@ -118,9 +119,10 @@ export class SoundEngine {
   private bgmAccMs = 0;
   private readonly params = new URLSearchParams(window.location.search);
   private readonly pack = this.params.get('sfx');
-  private readonly music = this.params.get('music') ?? (this.pack === 'legacy' || this.pack === 'v1' ? 'classic' : 'winter');
+  private readonly music = this.params.get('music') ?? (this.pack === 'legacy' || this.pack === 'v1' ? 'classic' : 'scenes');
   private scoreState: 'loading' | 'loop' | 'classic' | 'off' = 'loading';
   private duckUntil = 0;
+  private scenes?: SceneScore;
   private scoreLevel = -1;
   private roomSend: GainNode | null = null;
   muted = false;
@@ -177,6 +179,15 @@ export class SoundEngine {
     if (!ctx || !this.bgmGain || !this.bgmFilter) return;
     if (this.music === 'off' || this.music === 'classic') {
       this.scoreState = this.music;
+      return;
+    }
+    if (this.music === 'scenes') {
+      this.bgmFilter.frequency.value = 3600;
+      this.scenes = new SceneScore(ctx, this.bgmFilter, () => {
+        this.scenes = undefined;
+        this.bgmFilter!.frequency.value = 950;
+        this.scoreState = 'classic';
+      });
       return;
     }
     try {
@@ -277,7 +288,7 @@ export class SoundEngine {
     }
   }
 
-  updateSceneAudio(dt: number, zoneType: ZoneType, biome: BiomeId, isSafe: boolean, isBlizzard: boolean, nightFactor: number): void {
+  updateSceneAudio(dt: number, zoneType: ZoneType, biome: BiomeId, isSafe: boolean, isBlizzard: boolean, nightFactor: number, title = false): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
 
@@ -303,6 +314,11 @@ export class SoundEngine {
     }
 
     this.roomSend?.gain.setTargetAtTime(zoneType === 'indoor' && !this.muted ? 0.14 : 0, now, 0.08);
+
+    if (this.scenes) {
+      this.scenes.update(title, isSafe, biome, nightFactor, this.muted, now < this.duckUntil);
+      return;
+    }
 
     // 2. Adaptive BGM mood & gentle sequencer step
     let mood: BgmMood = 'explore_day';
