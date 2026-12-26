@@ -21,8 +21,8 @@
 
       <div class="kpi-grid">
         <div class="kpi-card accent">
-          <div class="kpi-val">164 帧</div>
-          <div class="kpi-label">霜叶双皮肤 14 组高精度序列帧</div>
+          <div class="kpi-val">244 帧</div>
+          <div class="kpi-label">主角双皮肤 164F + 四大生物 80F</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-val">10 区域</div>
@@ -43,10 +43,27 @@
       <div class="timeline">
         <article class="tl-entry latest">
           <div class="tl-head">
+            <span class="tl-ver">v2.4</span>
+            <span class="tl-date">2026-12-26</span>
+            <span class="tl-sha">53af1d7 · e6fb60b · 1ae7f3c</span>
+            <span class="badge red">当前基准</span>
+          </div>
+          <h3 class="tl-title">四大生物 Q 版全动作重绘（80 帧）& HD-2D 静物道具/立体载具统一</h3>
+          <ul>
+            <li><strong>四大生物序列帧全面替换</strong>（<code>public/assets/enemies_v2/</code>）：按选型 <code>Z3</code>（宿主士兵 20F）、<code>H2</code>（霜牙 22F，含两段式弯折四足 8 帧旋转疾驰与深伏飞扑）、<code>R3</code>（废土掠夺者 20F）、<code>S4</code>（乌萨斯平民 18F）完成 80 帧归一化序列并接入 <code>renderer.ts</code> 状态机，全面统一至 2.8 头身 Q 版画风与 <code>0.51</code> 缩放基准。</li>
+            <li><strong>HD-2D 静物道具与 2.5D 跳台升级</strong>：替换全部占位静物道具、新增载具精灵与对齐跳台贴图，归档 <code>STILL_LIFE_PROPS_BASELINE.md</code> 与 <code>CHARACTER_SPRITE_BASELINE.md</code> 双基准参考文档。</li>
+          </ul>
+          <div class="tl-links">
+            <a href="./animation.html">→ 查看动画系统与管线规范</a>
+            <a href="./assets.html">→ 查看场景与素材展廊</a>
+          </div>
+        </article>
+
+        <article class="tl-entry">
+          <div class="tl-head">
             <span class="tl-ver">v2.3</span>
             <span class="tl-date">2026-12-26</span>
             <span class="tl-sha">c4ea9a6 · ea81898</span>
-            <span class="badge red">当前里程碑</span>
           </div>
           <h3 class="tl-title">六场景自适应原创配乐接入 & 主角霜叶全动作闭环（14 组 × 双皮肤）</h3>
           <ul>
