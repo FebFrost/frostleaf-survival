@@ -10,7 +10,7 @@ import {
   TextureStyle,
   TilingSprite,
 } from 'pixi.js';
-import { VIEWPORT } from '../data/config';
+import { CONFIG, VIEWPORT } from '../data/config';
 import { ITEM_DEFS } from '../data/items';
 import { MONSTER_SPECS } from '../core/monster';
 import type { GameEvent, MonsterEntity, PlatformDef, ZoneDef } from '../core/types';
@@ -57,10 +57,15 @@ const FROSTLEAF_V2_ACTIONS: Record<string, number> = {
   run: 8,
   jump: 4,
   axe: 6,
+  crowbar: 6,
+  hurt: 4,
+  death: 6,
   aim_pistol: 4,
   aim_walk_pistol: 8,
+  reload_pistol: 6,
   aim_mp5: 4,
   aim_walk_mp5: 8,
+  reload_mp5: 6,
 };
 
 function buildFrostleafV2Manifest(): Record<string, string> {
@@ -1138,21 +1143,36 @@ export class HD2DRenderer {
     const zone = world.getZone();
     const w = world.getEquippedWeapon();
 
-    this.playerRoot.visible = !p.dead;
-    if (p.dead) return;
+    this.playerRoot.visible = true;
 
     const dScale = world.getDepthScale(p.z, zone);
     const skin = world.getActiveSkin(); // 'base' (#04 sleeveless) or 'coat' (#02 red-black jacket)
 
-    // Pick crisp Frostleaf v2 dual-skin sprite frame (8F walk/run/aim_walk, 6F axe, 4F jump/idle/aim)
+    // Pick crisp Frostleaf v2 dual-skin sprite frame (14 action sets: death, hurt, axe/crowbar, reload pistol/mp5, jump, aim, move, idle)
     let texKey = `fl_${skin}_idle_0`;
-    if (p.meleeAnimTimer > 0) {
-      const prog = 1 - p.meleeAnimTimer / p.meleeAnimDuration;
+    let deathFrame = -1;
+    if (p.dead) {
+      const elapsed = Math.max(0, CONFIG.RESPAWN_DELAY - p.respawnTimer);
+      deathFrame = Math.min(5, Math.floor((elapsed / 0.78) * 6));
+      texKey = `fl_${skin}_death_${deathFrame}`;
+    } else if (p.hurtFlashTimer > 0) {
+      const prog = Math.max(0, Math.min(0.999, 1 - p.hurtFlashTimer / 0.32));
+      const f = Math.min(3, Math.floor(prog * 4));
+      texKey = `fl_${skin}_hurt_${f}`;
+    } else if (p.meleeAnimTimer > 0) {
+      const prog = Math.max(0, Math.min(0.999, 1 - p.meleeAnimTimer / p.meleeAnimDuration));
       const f = Math.min(5, Math.floor(prog * 6));
-      texKey = `fl_${skin}_axe_${f}`;
+      const meleeAct = w.id === 'crowbar' ? 'crowbar' : 'axe';
+      texKey = `fl_${skin}_${meleeAct}_${f}`;
+    } else if (p.reloading && w.type === 'ranged') {
+      const gun = w.id === 'mp5' ? 'mp5' : 'pistol';
+      const prog = Math.max(0, Math.min(0.999, p.reloadTimer / Math.max(0.05, p.reloadDuration)));
+      const f = Math.min(5, Math.floor(prog * 6));
+      texKey = `fl_${skin}_reload_${gun}_${f}`;
     } else if (!p.onGround) {
       let jf = 1;
-      if (p.vAlt > 150) jf = 1;
+      if (p.vAlt > 320) jf = 0;
+      else if (p.vAlt > 130) jf = 1;
       else if (p.vAlt > -130) jf = 2;
       else jf = 3;
       texKey = `fl_${skin}_jump_${jf}`;
@@ -1185,21 +1205,28 @@ export class HD2DRenderer {
     this.playerSprite.texture = this.tex(texKey);
     this.playerSprite.position.set(0, -p.alt);
     this.playerSprite.scale.set(p.facing * dScale * PLAYER_SPRITE_SCALE, dScale * PLAYER_SPRITE_SCALE);
-    this.playerSprite.tint = p.hurtFlashTimer > 0 ? 0xff7070 : 0xffffff;
-    this.playerSprite.alpha = p.invulnTimer > 0 && Math.floor(this.animClock * 20) % 2 === 0 ? 0.62 : 1;
+    if (p.dead) {
+      const elapsed = Math.max(0, CONFIG.RESPAWN_DELAY - p.respawnTimer);
+      this.playerSprite.tint = elapsed < 0.16 ? 0xff8a8a : 0xe4e8f0;
+      this.playerSprite.alpha = p.respawnTimer < 0.25 ? Math.max(0.15, p.respawnTimer / 0.25) : 1;
+    } else {
+      this.playerSprite.tint = p.hurtFlashTimer > 0.18 ? 0xff8a8a : 0xffffff;
+      this.playerSprite.alpha = p.invulnTimer > 0 && Math.floor(this.animClock * 20) % 2 === 0 ? 0.65 : 1;
+    }
 
-    // Ground/platform contact shadow (remains anchored on surface below Frostleaf during jumps!)
+    // Ground/platform contact shadow (widens cleanly when downed on snow, stays anchored below jumps!)
     this.playerShadow.clear();
     const supportAlt = world.getSupportHeight(p.x, p.z, p.alt, zone);
     const heightAboveSupport = Math.max(0, p.alt - supportAlt);
     const shadowScale = Math.max(0.38, 1 - heightAboveSupport / 240) * dScale;
+    const shadowW = deathFrame >= 4 ? 32 : 22;
     this.playerShadow
-      .ellipse(0, -supportAlt + 1, 22 * shadowScale, 6.5 * shadowScale)
+      .ellipse(0, -supportAlt + 1, shadowW * shadowScale, 6.5 * shadowScale)
       .fill({ color: 0x05080f, alpha: 0.48 * Math.max(0.45, 1 - heightAboveSupport / 260) });
 
     // Overhead Reload Progress Ring (Scheme III: stark white ring on charcoal track, with safe moveTo!)
     this.reloadRing.clear();
-    if (p.reloading) {
+    if (p.reloading && !p.dead) {
       const prog = Math.min(1, p.reloadTimer / p.reloadDuration);
       const rx = 0;
       const ry = -p.alt - 108 * dScale;

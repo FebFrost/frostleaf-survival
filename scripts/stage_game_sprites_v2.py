@@ -13,10 +13,15 @@ ACTION_COUNTS = {
     "run": 8,
     "jump": 4,
     "axe": 6,
+    "crowbar": 6,
+    "hurt": 4,
+    "death": 6,
     "aim_pistol": 4,
     "aim_walk_pistol": 8,
+    "reload_pistol": 6,
     "aim_mp5": 4,
     "aim_walk_mp5": 8,
+    "reload_mp5": 6,
 }
 
 OUT_SIZE = 256
@@ -53,6 +58,12 @@ def stage_all():
 
     total_written = 0
     for skin_id in ("base", "coat"):
+        # Compute standing idle reference anchor for this skin so death/hurt keep exact planted pivot!
+        idle_imgs = [Image.open(SRC_ROOT / skin_id / "idle" / f"idle_{i}.png").convert("RGBA") for i in range(4)]
+        idle_stats = [measure_frame(im) for im in idle_imgs]
+        idle_gnd_ref = float(np.percentile([s["y1"] for s in idle_stats], 85))
+        idle_cx_ref = float(np.median([s["cx_head"] for s in idle_stats]))
+
         for act, count in ACTION_COUNTS.items():
             dst_dir = DST_ROOT / skin_id / act
             dst_dir.mkdir(parents=True, exist_ok=True)
@@ -61,18 +72,18 @@ def stage_all():
             imgs = [Image.open(SRC_ROOT / skin_id / act / f"{act}_{i}.png").convert("RGBA") for i in range(count)]
             stats = [measure_frame(im) for im in imgs]
             # Ground reference Y for this action (85th percentile bottom of feet across frames, so airborne jump/run frames lift cleanly!)
-            gnd_ref = float(np.percentile([s["y1"] for s in stats], 85))
-            # Head center reference X across this action (median across frames, keeping smooth hip/head continuity)
-            cx_ref = float(np.median([s["cx_head"] for s in stats]))
+            gnd_ref = idle_gnd_ref if act in ("hurt", "death") else float(np.percentile([s["y1"] for s in stats], 85))
+            # Head center reference X across this action (death/hurt lock to standing idle pivot so character never slides!)
+            cx_ref = idle_cx_ref if act in ("hurt", "death") else float(np.median([s["cx_head"] for s in stats]))
 
             for i, (im, st) in enumerate(zip(imgs, stats)):
                 nw = max(1, int(round(im.width * sc)))
                 nh = max(1, int(round(im.height * sc)))
                 resized = im.resize((nw, nh), Image.LANCZOS)
 
-                # For grounded actions (idle, walk, axe, aim_*), anchor feet tightly to FOOT_Y (allow tiny natural 1px bounce).
-                # For jump and run, preserve authentic airborne lift relative to gnd_ref!
-                if act in ("jump", "run"):
+                # For grounded actions, anchor feet tightly to FOOT_Y (allow tiny natural 1px bounce).
+                # For jump, run, hurt, and death, preserve authentic lift/collapse relative to gnd_ref!
+                if act in ("jump", "run", "hurt", "death"):
                     y_bottom_src = gnd_ref
                 else:
                     y_bottom_src = max(st["y1"], gnd_ref - 4.0)
@@ -88,10 +99,12 @@ def stage_all():
 
     print(f"Staged {total_written} aligned 256x256 sprites into {DST_ROOT}!")
 
-    # Build visual alignment verification sheet (both skins across all 9 actions with red foot line & cyan head line)
+    # Build visual alignment verification sheet (both skins across all 14 actions with red foot line & cyan head line)
     sample_acts = [
         ("idle", 0), ("walk", 0), ("run", 0), ("jump", 1), ("axe", 2),
-        ("aim_pistol", 0), ("aim_walk_pistol", 0), ("aim_mp5", 0), ("aim_walk_mp5", 0),
+        ("crowbar", 2), ("hurt", 1), ("death", 5),
+        ("aim_pistol", 0), ("reload_pistol", 2),
+        ("aim_mp5", 0), ("reload_mp5", 2),
     ]
     ver = Image.new("RGBA", (OUT_SIZE * len(sample_acts), OUT_SIZE * 2), (24, 28, 36, 255))
     dr = ImageDraw.Draw(ver)

@@ -1296,6 +1296,9 @@ export class GameWorld {
       this.inventory.addItem(g.id, g.count);
     }
     rt.lootedNodes[node.id] = true;
+    if (node.kind === 'floorboard') {
+      this.player.meleeAnimTimer = this.player.meleeAnimDuration;
+    }
     const lootSfx = node.kind === 'floorboard' ? 'crowbar_pry' : node.kind === 'safe' ? 'safe_unlock' : 'loot_open';
     this.emit('sfx', { name: lootSfx, volume: 0.72 });
     const summary = granted.map((g) => `${ITEM_DEFS[g.id]?.name ?? g.id}×${g.count}`).join('、');
@@ -1571,7 +1574,7 @@ export class GameWorld {
     const dmg = Math.max(1, Math.round(rawDamage * (1 - reduction)));
     p.hp = Math.max(0, p.hp - dmg);
     p.invulnTimer = CONFIG.INVULN_TIME;
-    p.hurtFlashTimer = 0.25;
+    p.hurtFlashTimer = 0.32;
     p.vx = knockDir * 190;
     this.emit('sfx', { name: 'player_hurt' });
     this.emit('damage_number', { x: p.x, y: p.y - 92, value: dmg, playerHit: true });
