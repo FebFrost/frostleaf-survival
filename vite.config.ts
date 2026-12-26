@@ -5,6 +5,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: false,
+    watch: {
+      ignored: ['**/assets_raw/**'],
+    },
   },
   build: {
     target: 'es2022',
