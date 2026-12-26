@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交互与机制 · Frostleaf Survival 开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css" />
+</head>
+<body data-page="gameplay">
+  <div class="shell">
+    <main class="main">
+      <section class="page-hero">
+        <div class="hero-kicker">GAMEPLAY &amp; MECHANICS // 2.5D 3-AXIS SIMULATION &amp; SURVIVAL LOOP</div>
+        <h1>交互体验、伪 3D 三轴物理与生存机制</h1>
+        <p class="lead">
+          所有核心玩法均沉淀在无 DOM/WebGL 依赖的纯模拟层 <code>src/core/</code>，
+          配合 <strong>17 项 Vitest 自动化回归测试</strong> 保障手感、探索交互与 AI 行为长期稳定。
+        </p>
+      </section>
+
+      <h2>1. 伪 3D 三轴运动与立体跳台</h2>
+      <div class="card-grid">
+        <div class="card crimson-top">
+          <div class="card-title">三轴坐标系（x, z, alt）<span class="badge red">Belt-Scroller</span></div>
+          <p><code>WASD</code> 自由纵深平面走位（斜向自动 <code>1/√2</code> 速度归一化），屏幕脚底位置由 <code>y = z - alt</code> 实时推导，全部实体按 <code>zIndex</code> 实时前后遮挡并叠加 <code>0.88×–1.04×</code> 透视缩放。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">立体跳台与穿透下落 <span class="badge">Space / C+Space</span></div>
+          <p>废车、混凝土支柱高台、木栈道与桁架钢台均具有真实 X/Z 投影面积；在台前/台后可直接穿行，进入投影跳上台面，走离 Z 边缘自动自然下落，<code>C + Space</code> 主动穿透下落。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">惯性疾跑跳（RUN_JUMP）<span class="badge green">手感优化</span></div>
+          <p>支持土狼时间（0.10s）与跳跃缓冲（0.10s）；奔跑中起跳进入 <code>RUN_JUMP</code> 状态，落地保留冲刺惯性无硬直停顿，常规起跳落地则带 75ms 轻量着陆沉降感。</p>
+        </div>
+      </div>
+
+      <h2>2. 战斗交互与射击手感</h2>
+      <ul>
+        <li><strong>瞄准先手与动态散布收缩</strong>：枪械（P45 手枪 / MP5 冲锋枪）首次左键或右键进入瞄准态（首击不误射），准心随静止瞄准逐渐收缩、开火产生上跳散布，鼠标越过角色中线自动顺滑过身翻转朝向。</li>
+        <li><strong>换弹安全打断</strong>：换弹期间按 <code>1–4</code> 或滚轮切枪立即安全取消换弹，<strong>绝不扣除备弹</strong>；备弹耗尽触发空仓提示音与醒目提示。</li>
+        <li><strong>三轴命中隔离</strong>：近战（手斧 Z 宽 38px / 撬棍 30px）、子弹 Z 通道容差（36px）与手榴弹 2.5D 椭圆冲击波全部按三轴空间严格判定；同时彻底修复了近战斩击弧线误连左上角的历史渲染 Bug（Issue #1）。</li>
+        <li><strong>滚轮切枪 &amp; 快捷操作</strong>：支持 <code>1–4</code> 与鼠标滚轮双向循环切枪、<code>Q</code> 抛物线投掷手榴弹、<code>H</code> 快捷使用战地急救包、<code>F</code> 手电开关、<code>V</code> 实时切换无袖/外套皮肤。</li>
+      </ul>
+
+      <h2>3. 探索交互、生存循环与 AI 修复</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>系统模块</th><th>核心交互与机制</th><th>关键保障</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>撬棍撬松动地板</strong></td><td>切换 <code>[4]</code> 重型撬棍靠近松动地板按 <code>[E]</code> 撬开获取隐藏高价值物资</td><td>同步播放撬棍挥撬动画与 <code>crowbar_pry</code> 音效</td></tr>
+            <tr><td><strong>线索破译密码箱</strong></td><td>阅读探索区情报终端收集 4 位密码（如 <code>0417</code>），解锁高阶护甲与补给</td><td>密码错误提示音 + 终端线索自动记录</td></tr>
+            <tr><td><strong>室外逃入破门追击</strong></td><td>携室外追击敌人逃入非安全室内会触发 5.5s 撞门倒计时，封板碎裂后敌人破门而入</td><td>逐秒撞门音效 + 震屏 + 门顶红色血条预警</td></tr>
+            <tr><td><strong>时间节奏校准</strong></td><td>室外现实每 <strong>10 秒 = 1 游戏分钟</strong>（完整昼夜 14400s），进入室内暂停室外时钟</td><td>黄昏/夜晚光影渐变与夜刷怪/空投信标联动</td></tr>
+            <tr><td><strong>平台 AI 高度迟滞修复</strong></td><td>修复玩家在高台移动时脚下野狗因 <code>idle ↔ chase</code> 抖动导致每秒狂吠十余次的问题</td><td>平台高度迟滞死区（<code>120/138px</code>）+ 单怪语音冷却 + 全局 SFX 节流</td></tr>
+            <tr><td><strong>背包 / 制作 / 18 槽存档</strong></td><td>16 格背包 + 4 格护甲（减伤上限 65%）、原子制作与商人交易、18 槽位存档 + 5 分钟自动存档</td><td>空间不足时原子回滚不扣材料；完整持久化 <code>z / alt</code> 坐标</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <strong>设计原稿查阅：</strong>完整的三轴伪 3D 架构规范与 10 区域纵深跨度设计参数已归档于仓库
+        <a class="inline-link" href="./pseudo_3d_belt_scroll_design.md" target="_blank" rel="noopener">docs/pseudo_3d_belt_scroll_design.md</a>。
+      </div>
+
+      <footer class="page-footer">
+        <span><a class="inline-link" href="./assets.html">← 上一页：场景与素材</a></span>
+        <span><a class="inline-link" href="./audio.html">下一页：音效与音乐 →</a></span>
+      </footer>
+    </main>
+  </div>
+  <script src="./assets-site/site.js"></script>
+</body>
+</html>

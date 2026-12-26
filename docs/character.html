@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>人物与双皮肤 · Frostleaf Survival 开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css" />
+</head>
+<body data-page="character">
+  <div class="shell">
+    <main class="main">
+      <section class="page-hero">
+        <div class="hero-kicker">CHARACTER // FROSTLEAF LORE ALIGNMENT &amp; DUAL SKINS</div>
+        <h1>主角霜叶设定校准与双皮肤系统</h1>
+        <p class="lead">
+          围绕官方参考立绘与 Q 版比例完成多轮视觉对齐，确立 <strong>2.8 头身统一大 Q 头</strong> 基底，
+          并同步实装「原始无袖常服」与「红黑冬装外套」两套完整动作皮肤。
+        </p>
+      </section>
+
+      <h2>1. 双皮肤并排对照</h2>
+      <div class="card-grid">
+        <div class="card crimson-top">
+          <div class="card-title">原始皮肤 · 无袖背心（Base / #04）<span class="badge amber">默认形态</span></div>
+          <div style="display:flex;gap:14px;align-items:center;margin:10px 0 12px;">
+            <img class="zoomable" data-game-src="characters/frostleaf_v2/base/idle/idle_0.png" alt="Base Idle" style="width:128px;height:128px;background:#161a23;border:1px solid var(--border);object-fit:contain;cursor:zoom-in;" />
+            <img class="zoomable" data-game-src="characters/frostleaf_v2/base/axe/axe_2.png" alt="Base Axe" style="width:128px;height:128px;background:#161a23;border:1px solid var(--border);object-fit:contain;cursor:zoom-in;" />
+          </div>
+          <p>基于 <code>V4-6</code> 优化定型：灰色无袖战术背心，肩部线条利落，高速奔跑与近战挥斧时无厚重垂袖干扰，动作剪影最清晰。</p>
+          <ul>
+            <li><strong>默认启用</strong>：未穿戴护甲或手动切回 <code>base</code> 模式时显示。</li>
+            <li><strong>全动作覆盖</strong>：14 组动作共 82 帧独立生成与对齐。</li>
+          </ul>
+        </div>
+
+        <div class="card crimson-top">
+          <div class="card-title">外套皮肤 · 红黑冬装（Coat / #02）<span class="badge red">防寒 / 护甲态</span></div>
+          <div style="display:flex;gap:14px;align-items:center;margin:10px 0 12px;">
+            <img class="zoomable" data-game-src="characters/frostleaf_v2/coat/idle/idle_0.png" alt="Coat Idle" style="width:128px;height:128px;background:#161a23;border:1px solid var(--border);object-fit:contain;cursor:zoom-in;" />
+            <img class="zoomable" data-game-src="characters/frostleaf_v2/coat/reload_mp5/reload_mp5_2.png" alt="Coat Reload MP5" style="width:128px;height:128px;background:#161a23;border:1px solid var(--border);object-fit:contain;cursor:zoom-in;" />
+          </div>
+          <p>基于 <code>V4-2</code> 统一头部比例定型：标志性红黑敞怀战术连帽外套，与雪原末世氛围高度契合，保留抬高后的肩位避免旧版垂袖拖沓感。</p>
+          <ul>
+            <li><strong>玩法联动</strong>：在背包装备「罗德岛战术防弹衣」或「极地强化复合甲」时，若处于 <code>auto</code> 模式会自动切换至外套皮肤。</li>
+            <li><strong>手动切换</strong>：随时按 <code>V</code> 键或点击右上角 <code>[V]</code> 外套图标自由切换。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>2. 设定特征校准清单（零幻觉约束）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>特征部位</th><th>早期 AI 常见错误</th><th>当前定版规范（#04 / #02 统一）</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>头身比例</strong></td><td>两版头部大小不统一，腿部过短不足上身 1/3</td><td>统一对齐至 <code>#04</code> 较饱满的 <strong>2.8 头身 Q 版比例</strong>，拉长腿部并加装星标护膝与红边百褶短裙遮盖关节接缝</td></tr>
+            <tr><td><strong>针织帽字体</strong></td><td>镜像翻转导致字母倒置或模糊成噪点</td><td>程序化重绘清晰正向斜体像素 <strong>KEE</strong> 字样，头部遮罩全程锁死清晰度</td></tr>
+            <tr><td><strong>狐耳与耳机</strong></td><td>误生成红白蓬松猫耳或感叹号耳机</td><td>修长深色北极狐耳（无多余绒毛）+ 经典黑红狐狸纹章头戴耳机</td></tr>
+            <tr><td><strong>面部与配饰</strong></td><td>频繁幻觉出黑色口罩、多余数字背包</td><td>无口罩、无背包，白银直发配标志性赤红瞳色</td></tr>
+            <tr><td><strong>尾巴配色</strong></td><td>误生成黑白分色大尾巴</td><td>校准为官方暖淡红灰（rosy-grey）蓬松北极狐尾，随跑跳/倒地自然摆动</td></tr>
+            <tr><td><strong>手臂摆动</strong></td><td>奔跑摆幅过小或向后摆臂时手肘反弯</td><td>仅向前摆臂时自然上弯前臂，后摆伸展放松，奔跑摆幅显著加大</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. 装备与立绘资产</h2>
+      <div class="callout">
+        <strong>无缝同步：</strong>双皮肤共用同一套物理碰撞箱（<code>34×84</code>）、脚底基线（<code>242/256</code>）与 <code>PLAYER_SPRITE_SCALE = 0.51</code>，
+        切换外观仅瞬时替换 PixiJS 纹理键前缀（<code>fl_base_*</code> ↔ <code>fl_coat_*</code>），零帧率卡顿、零动作中断。
+      </div>
+
+      <footer class="page-footer">
+        <span><a class="inline-link" href="./ui.html">← 上一页：UI 与视觉</a></span>
+        <span><a class="inline-link" href="./assets.html">下一页：场景与素材 →</a></span>
+      </footer>
+    </main>
+  </div>
+  <script src="./assets-site/site.js"></script>
+</body>
+</html>

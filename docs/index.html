@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>更新日志 · Frostleaf Survival HD-2D 重制开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css" />
+</head>
+<body data-page="index">
+  <div class="shell">
+    <main class="main">
+      <section class="page-hero">
+        <div class="hero-kicker">CHANGELOGS // REMAKE MILESTONES</div>
+        <h1>Frostleaf Survival 重制更新日志</h1>
+        <p class="lead">
+          记录 <strong>霜叶北境求生（Frostleaf Survival）</strong> 从旧版单文件原型全面重构为
+          <strong>TypeScript + PixiJS v8 (WebGL) + 伪 3D 纵深卷轴 + 六场景原创无损配乐</strong>
+          HD-2D 版本以来的核心变更。左侧栏目提供动画、UI、人物、素材、交互与音频六个专题的详细拆解与在线预览。
+        </p>
+      </section>
+
+      <div class="kpi-grid">
+        <div class="kpi-card accent">
+          <div class="kpi-val">164 帧</div>
+          <div class="kpi-label">霜叶双皮肤 14 组高精度序列帧</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">10 区域</div>
+          <div class="kpi-label">室内外 2.5D 差异纵深探索地图</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">6 首 FLAC</div>
+          <div class="kpi-label">原创自适应场景配乐 + Foley V2</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">17 / 17</div>
+          <div class="kpi-label">Vitest 核心与三轴单测全绿</div>
+        </div>
+      </div>
+
+      <h2>版本变更时间线（Changelogs）</h2>
+
+      <div class="timeline">
+        <article class="tl-entry latest">
+          <div class="tl-head">
+            <span class="tl-ver">v2.3</span>
+            <span class="tl-date">2026-12-26</span>
+            <span class="tl-sha">c4ea9a6 · ea81898</span>
+            <span class="badge red">当前里程碑</span>
+          </div>
+          <h3 class="tl-title">六场景自适应原创配乐接入 & 主角霜叶全动作闭环（14 组 × 双皮肤）</h3>
+          <ul>
+            <li><strong>六场景原创无损配乐</strong>（<code>src/engine/sceneScore.ts</code>）：新增标题《北境来信》、驻地《炉边》、荒野白昼《雪线之外》、夜晚《极夜回波》、医院《空病房》、地下避难所《地底循环》6 首 48kHz FLAC 循环，支持 4s/9s 等功率交叉淡化、黄昏迟滞防抖、战斗自动降音闪避与 3 轨 LRU 解码缓存。</li>
+            <li><strong>主角补齐 5 组高频双皮肤动作（+56 帧）</strong>：新增重型撬棍挥击/撬地板（<code>crowbar</code> 6F）、受击硬直（<code>hurt</code> 4F）、倒地伏雪（<code>death</code> 6F）、P45 手枪换弹（<code>reload_pistol</code> 6F）与 MP5 冲锋枪换弹 + HK 拍栓（<code>reload_mp5</code> 6F），升级为精确头部图层遮罩保护。</li>
+            <li><strong>专项回归测试</strong>：新增 <code>tests/sceneScore.test.ts</code>（3 项），全量 Vitest 单测提升至 17/17 通过。</li>
+          </ul>
+          <div class="tl-links">
+            <a href="./animation.html">→ 查看 14 组交互式动画播放器</a>
+            <a href="./audio.html">→ 试听 6 首场景配乐与音效</a>
+          </div>
+        </article>
+
+        <article class="tl-entry">
+          <div class="tl-head">
+            <span class="tl-ver">v2.2</span>
+            <span class="tl-date">2026-12-25</span>
+            <span class="tl-sha">7cb612e · 1f82d66 · cc5aab3</span>
+          </div>
+          <h3 class="tl-title">霜叶 v2 双皮肤角色重绘管线落地 & 平台 AI 吠叫节流修复</h3>
+          <ul>
+            <li><strong>本地 Illustrious 像素重绘管线定型</strong>：弃用噪点碎裂的直出方案，采用 <code>JANKUTrainedChenkinNoobai_v777</code> + <code>FrostleafIllustrious</code> + <code>AKchibi</code> + <code>pixel-Illustrius</code> 低去噪骨骼精修，统一 2.8 头身 Q 版比例、斜体 <code>KEE</code> 毛线帽与暖红灰狐尾。</li>
+            <li><strong>双皮肤实时切换</strong>：将无袖背心（<code>#04</code>）定为默认原始皮肤，红黑冬装外套（<code>#02</code>）定为外套皮肤；装备护甲自动切外套，并支持 <code>V</code> 键 / 右上角 <code>[V]</code> 按钮随时切换。</li>
+            <li><strong>修复平台脚下野狗高频狂吠 Bug</strong>：新增平台高度迟滞死区（<code>MONSTER_DETECT_ALT_RANGE</code> / <code>LOSE_ALT_RANGE</code>）、单怪语音冷却（3.5–7.5s）与全局音效节流门限（1.6–1.8s）。</li>
+          </ul>
+          <div class="tl-links">
+            <a href="./character.html">→ 查看双皮肤与设定校准</a>
+            <a href="./gameplay.html">→ 查看平台 AI 迟滞机制</a>
+          </div>
+        </article>
+
+        <article class="tl-entry">
+          <div class="tl-head">
+            <span class="tl-ver">v2.1</span>
+            <span class="tl-date">2026-12-25</span>
+            <span class="tl-sha">09adf5c · e40b5d7</span>
+          </div>
+          <h3 class="tl-title">全 10 区域伪 3D 平面化（2.5D Belt-Scroller）& 音频 V2 /《冬日信号》</h3>
+          <ul>
+            <li><strong>伪 3D 三轴模拟（<code>x, z, alt</code>）</strong>：为 10 个区域定制 9 张 2.5D 透视无缝地面（纵深跨度 108px–192px），实装 <code>WASD</code> 平面走位、<code>C + Space</code> 平台下落、全场景 <code>zIndex</code> 动态遮挡、纵深缩放与支撑面阴影。</li>
+            <li><strong>第三轴全系统判定</strong>：近战、子弹、抛物线手榴弹、怪物双轴错位围攻、掉落拾取与设施交互全面纳入 Z 通道校验；修复近战挥斧斜线连至左上角的 <a class="inline-link" href="https://github.com/FebFrost/frostleaf-survival/issues/1" target="_blank" rel="noopener">GitHub Issue #1</a>。</li>
+            <li><strong>音频 V2 升级</strong>：接入 <code>foley-v2</code> 16 组单声道实录音效、室内 37ms 早期反射、战斗自动闪避降音与《冬日信号》FLAC 主循环。</li>
+          </ul>
+          <div class="tl-links">
+            <a href="./assets.html">→ 查看 10 区域背景与 2.5D 地面</a>
+            <a href="./gameplay.html">→ 查看伪 3D 三轴设计</a>
+          </div>
+        </article>
+
+        <article class="tl-entry">
+          <div class="tl-head">
+            <span class="tl-ver">v2.0.2</span>
+            <span class="tl-date">2026-12-25</span>
+            <span class="tl-sha">d710f15 · 9d896d8 · 8c133cb</span>
+          </div>
+          <h3 class="tl-title">Scheme III 光学色散黑白红 UI 重构 & 极简 HUD / Foley V1</h3>
+          <ul>
+            <li><strong>Scheme III 视觉升级</strong>：彻底移除青蓝边框与深蓝卡片，重构为电影级单色黑白灰 + 信号赤红（<code>#e6323e</code>）+ 微 RGB 光学色散、无界 3D 倾角标题页与炭黑线框弹窗。</li>
+            <li><strong>极简战术 HUD</strong>：左上角融合竖向血槽状态框、左侧 10 秒圆环任务提示（悬停转 <code>×</code> / 收起为未读红灰点入口）、底部滚轮切枪紧凑浮条与右上角纯矢量 SVG 按键图标。</li>
+            <li><strong>时间节奏与首版现场音效</strong>：校准室外昼夜为现实 10 秒 = 1 游戏分钟（室内暂停），接入 <code>foley-v1</code> 25 个 48kHz 实录音效并发布公开 GitHub 仓库。</li>
+          </ul>
+          <div class="tl-links">
+            <a href="./ui.html">→ 查看 Scheme III 与 HUD 拆解</a>
+          </div>
+        </article>
+
+        <article class="tl-entry">
+          <div class="tl-head">
+            <span class="tl-ver">v2.0.0</span>
+            <span class="tl-date">2026-12-25</span>
+            <span class="tl-sha">63970a6</span>
+          </div>
+          <h3 class="tl-title">HD-2D 核心重制首版落地（TypeScript + PixiJS v8 + Vitest）</h3>
+          <ul>
+            <li><strong>架构彻底重写</strong>：剥离旧版 6.4k 行单文件原型，建立 <code>src/data</code>、<code>src/core</code>、<code>src/engine</code>、<code>src/ui</code> 分层架构，所有核心模拟逻辑由 Vitest 无头验证。</li>
+            <li><strong>首批资产与玩法闭环</strong>：上线 9 套 HD-2D 像素场景、4 类生物（感染者/霜原野狗/掠夺者/生还者）、实时昼夜光影与手电筒光锥、撬棍地板、密码保险箱、破门追击、制作台/商人交易与 18 槽位本地存档。</li>
+          </ul>
+        </article>
+      </div>
+
+      <h2>专题导览</h2>
+      <div class="card-grid">
+        <a class="card crimson-top" href="./animation.html">
+          <div class="card-title">动画系统 <span class="badge red">164 帧交互播放</span></div>
+          <p>在线逐帧检视霜叶双皮肤全部 14 组动作，以及本地 Illustrious + 头部遮罩混合管线的演进复盘。</p>
+        </a>
+        <a class="card crimson-top" href="./ui.html">
+          <div class="card-title">UI 与视觉 <span class="badge">Scheme III</span></div>
+          <p>黑白赤红光学色散美学、融合竖向血槽、10s 圆环任务提醒、滚轮武器栏与实机界面截图。</p>
+        </a>
+        <a class="card crimson-top" href="./character.html">
+          <div class="card-title">人物与双皮肤 <span class="badge amber">#04 vs #02</span></div>
+          <p>2.8 头身 Q 版人设特征对齐清单、无袖常服与红黑外套双态设计及护甲联动切换逻辑。</p>
+        </a>
+        <a class="card crimson-top" href="./assets.html">
+          <div class="card-title">场景与素材 <span class="badge">10 区域</span></div>
+          <p>9 套 HD-2D 像素背景、9 张定制 2.5D 透视无缝地面、动态光影、天气与探索交互道具图鉴。</p>
+        </a>
+        <a class="card crimson-top" href="./gameplay.html">
+          <div class="card-title">交互与机制 <span class="badge green">2.5D 三轴</span></div>
+          <p>三轴移动与立体跳台、瞄准先手/过身翻转、撬棍地板/密码箱/破门追击与平台 AI 修复。</p>
+        </a>
+        <a class="card crimson-top" href="./audio.html">
+          <div class="card-title">音效与音乐 <span class="badge red">在线试听</span></div>
+          <p>6 首原创无损场景配乐、Foley V2 实战音效在线试听、等功率淡化与战斗闪避混音架构。</p>
+        </a>
+      </div>
+
+      <footer class="page-footer">
+        <span>FROSTLEAF SURVIVAL // HD-2D REMAKE DEVLOG</span>
+        <span>MIT / Open Source · Powered by GitHub Pages</span>
+      </footer>
+    </main>
+  </div>
+  <script src="./assets-site/site.js"></script>
+</body>
+</html>

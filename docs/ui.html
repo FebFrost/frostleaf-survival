@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI 与视觉 · Frostleaf Survival 开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css" />
+</head>
+<body data-page="ui">
+  <div class="shell">
+    <main class="main">
+      <section class="page-hero">
+        <div class="hero-kicker">UI / UX // SCHEME III OPTICAL TACTICAL MINIMALISM</div>
+        <h1>UI 架构与 Scheme III 视觉风格演进</h1>
+        <p class="lead">
+          从首版的深蓝发光边框与占屏大底栏，彻底重构为高对比 <strong>黑白灰 + 单一信号赤红（#e6323e）+ 微光学色散</strong>
+          的无界战术 UI，最大化释放 2.5D 雪原视野并强化关键战斗信息可读性。
+        </p>
+      </section>
+
+      <h2>1. 实机视觉成品展示</h2>
+      <figure class="figure">
+        <img src="./img/title_scheme3.png" alt="Scheme III 电影级单色标题界面" />
+        <figcaption class="figure-cap">
+          <span>Scheme III 标题页：低饱和高反差单色雪景 + 3D 倾角光学色散主标题 + 无框菜单与右侧 Field Manual</span>
+          <span>点击查看大图</span>
+        </figcaption>
+      </figure>
+
+      <div class="gallery-2">
+        <figure class="figure">
+          <img src="./img/hud_gameplay.png" alt="实机 HUD 与双皮肤切换状态" />
+          <figcaption class="figure-cap">
+            <span>实机 HUD：左上融合竖向血槽、折叠任务未读红点、右上赤红高亮 [V] 换装键、底部紧凑武器浮条</span>
+          </figcaption>
+        </figure>
+        <figure class="figure">
+          <img src="./img/hud_reload_mp5.png" alt="实机 MP5 换弹圆环与底部弹药状态" />
+          <figcaption class="figure-cap">
+            <span>战斗反馈：底部弹药条实时进入 RELOAD 状态，角色头顶同步渲染高对比白色圆形换弹进度环</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>2. 核心 UI 改造逐项拆解</h2>
+      <div class="card-grid">
+        <div class="card crimson-top">
+          <div class="card-title">视觉基底：告别青蓝框 <span class="badge red">Scheme III</span></div>
+          <p>参考《Homefront》《Outlast》等硬核末世 UI 的边缘与对比度处理：去除了泛滥的蓝色边框和厚重阴影卡片，改用纯炭黑基底、极细 1px 白线、赤红左侧焦点刻度与轻微青/红 RGB 色散。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">左上状态框：融合竖向血槽 <span class="badge">HUD-TL</span></div>
+          <p>隐藏原先冗余的手电状态标签；护甲减伤改为极简盾牌 SVG + 百分比；整个状态框<strong>右半区直接融合为竖向血槽</strong>（附低血量脉冲警示），左半区保留霜叶立绘、等级与底边经验细条。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">底部武器栏：紧凑滚轮切换 <span class="badge">HUD-BOT</span></div>
+          <p>关掉原本挡住角色的底部文字说明条与 4 格大槽位，缩减至地面底边暗区之内；仅高亮当前武器与弹药刻度，支持<strong>鼠标滚轮切换</strong>并在切换瞬间带缩放 + 半透明邻近武器过渡。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">左侧任务提醒：10s 圆环与未读点 <span class="badge">QUEST</span></div>
+          <p>接取新任务仅展开展示 10 秒，右上角用与换弹同款的圆形进度条表达剩余时间（无数字干扰）；鼠标悬停即暂停倒计时并变为 <code>×</code> 主动关闭，收起后化为带红/灰未读角标的任务入口。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">右上角操作区：去文字纯 SVG 图标 <span class="badge">HUD-TR</span></div>
+          <p>全面清除 Emoji 与冗余文字标签，改为统一的按键 + 定制战术矢量图标（<code>V</code> 换装、<code>I</code> 背包、<code>M</code> 地图、静音、<code>F1</code> 调试）及纯白/赤红线框小地图。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">世界内提示与弹窗统一 <span class="badge">WORLD</span></div>
+          <p><code>[E]</code> 交互气泡、白色动态收缩十字准心、背包/制作台/商人/任务板/密码锁/18 槽位存档弹窗全部同步升级为炭黑细白线 + 赤红焦点交互语言。</p>
+        </div>
+      </div>
+
+      <h2>3. 视觉前后对比摘要</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>界面区域</th><th>早期重制版（v2.0）</th><th>当前 Scheme III（v2.3）</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>色彩与边框</strong></td><td>深蓝透明底 + 青蓝色边框 + 渐变发光</td><td>深炭底 + 1px 纯白细线 + 单一信号赤红 <code>#e6323e</code> + 微光学色散</td></tr>
+            <tr><td><strong>底部武器栏</strong></td><td>4 格大武器槽 + 底部整行按键说明，遮挡角色脚部</td><td>单武器紧凑浮条，严控于 <code>zMax</code> 前景暗区，滚轮丝滑切换</td></tr>
+            <tr><td><strong>血量与状态</strong></td><td>横向血条 + 手电文字徽标 + 护甲文字条</td><td>右半区融合竖向血槽 + 隐藏手电标签 + 盾牌 SVG 减伤图标</td></tr>
+            <tr><td><strong>任务追踪</strong></td><td>常驻左侧面板占屏</td><td>新任务 10s 圆环自动收起，悬停转 <code>×</code>，平时折叠为未读角标按钮</td></tr>
+            <tr><td><strong>图标规范</strong></td><td>混用系统 Emoji 与文字按钮</td><td>全套统一风格手写矢量 SVG 图标（含外套/背包/地图/音量/昼夜）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="page-footer">
+        <span><a class="inline-link" href="./animation.html">← 上一页：动画系统</a></span>
+        <span><a class="inline-link" href="./character.html">下一页：人物与双皮肤 →</a></span>
+      </footer>
+    </main>
+  </div>
+  <script src="./assets-site/site.js"></script>
+</body>
+</html>

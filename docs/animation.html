@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>动画系统 · Frostleaf Survival 开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css" />
+</head>
+<body data-page="animation">
+  <div class="shell">
+    <main class="main">
+      <section class="page-hero">
+        <div class="hero-kicker">ANIMATION // DUAL-SKIN 164-FRAME SPRITE SYSTEM</div>
+        <h1>动画系统与本地像素重绘管线</h1>
+        <p class="lead">
+          霜叶全套动作已升级为 <strong>14 组动作 × 双皮肤 = 164 帧</strong> 统一归一化 <code>256×256</code> 序列帧，
+          告别旧版 4 帧硬切与 AI 逐帧闪烁。下方可直接在线播放、调速、单帧步进或切换皮肤检视每一帧。
+        </p>
+      </section>
+
+      <h2>1. 实机序列帧交互预览（14 组 × 双皮肤）</h2>
+      <div class="toolbar">
+        <div class="tb-group">
+          <span>皮肤</span>
+          <button class="tb-btn active" data-skin="both">双皮肤并排</button>
+          <button class="tb-btn" data-skin="base">原始无袖 #04</button>
+          <button class="tb-btn" data-skin="coat">红黑外套 #02</button>
+        </div>
+        <div class="tb-group">
+          <span>底色</span>
+          <button class="tb-btn active" data-bg="bg-snow">雪夜渐变</button>
+          <button class="tb-btn" data-bg="bg-dark">深炭底</button>
+          <button class="tb-btn" data-bg="bg-checker">透明棋盘</button>
+        </div>
+        <div class="tb-group">
+          <span>倍速</span>
+          <button class="tb-btn" data-speed="0.5">0.5×</button>
+          <button class="tb-btn active" data-speed="1">1×</button>
+          <button class="tb-btn" data-speed="1.5">1.5×</button>
+        </div>
+        <div class="tb-group">
+          <button class="tb-btn" id="lab-play">暂停</button>
+          <button class="tb-btn" id="lab-step">+1 帧</button>
+        </div>
+      </div>
+
+      <div id="anim-lab-grid" class="anim-grid"></div>
+
+      <h2>2. 归一化基线与锚点验证</h2>
+      <p>
+        全部 164 帧通过 <code>scripts/stage_game_sprites_v2.py</code> 统一映射至 <code>256×256</code> 画布，
+        精确锁死头部中心 <code>x = 124</code> 与站立脚底基线 <code>y = 242</code>（PixiJS 锚点 <code>124/256, 242/256</code>），
+        使长枪瞄准、挥斧/撬棍、受击微跳与倒地伏雪在状态切换时 <strong>0 像素水平漂移</strong>。
+      </p>
+      <figure class="figure">
+        <img src="./img/alignment_strip.png" alt="14 动作双皮肤基线对齐验证条" />
+        <figcaption class="figure-cap">
+          <span>全动作脚底基线（红线 y=242）与站立头顶线（青线）双皮肤同步校验图（点击放大）</span>
+          <span>256×256 · Linear Filter · Scale 0.51</span>
+        </figcaption>
+      </figure>
+
+      <h2>3. 生成管线演进与踩坑复盘</h2>
+      <div class="card-grid">
+        <div class="card">
+          <div class="card-title">阶段一：直出与 MOSS 探索 <span class="badge">已淘汰</span></div>
+          <p>高去噪逐帧重绘导致像素碎裂、丝袜与面部色块随机跳动，并出现非官方特征幻觉（黑色口罩、多余背包、异色猫耳绒毛）；压至 80×80 后细节发脏。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">阶段二：2D 骨骼绑定 + 低去噪 LoRA <span class="badge amber">核心突破</span></div>
+          <p>改用两段式上臂/前臂 + 膝盖护甲 + 裙摆遮挡的 2D 骨骼底图，仅前摆时自然弯肘、后摆伸展；再经 <code>JankuNoobAI</code> + <code>FrostleafIllustrious</code> + <code>AKchibi</code> + <code>pixel-Illustrius</code>（<code>euler</code> 固定种子，<code>denoise 0.28–0.30</code>）精修。</p>
+        </div>
+        <div class="card crimson-top">
+          <div class="card-title">阶段三：精确头部图层遮罩混合 <span class="badge red">最终定型</span></div>
+          <p>直接从骨骼渲染的独立头部图层提取羽化遮罩做融合，既保留 AI 精修的布料褶皱、四肢转折与武器质感，又在任意倾角（含 6F 倒地伏雪、高举斧头/撬棍）下 100% 锁死锐利 <code>KEE</code> 字体与零闪烁五官。</p>
+        </div>
+      </div>
+
+      <h2>4. 状态机渲染优先级（renderer.ts）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>优先级</th><th>状态条件</th><th>播放序列</th><th>帧数</th><th>细节联动</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>1</strong></td><td><code>p.dead</code></td><td><code>death</code></td><td>6F</td><td>前 0.78s 踉跄跪倒伏雪，阴影加宽至 32px，复活前 0.25s 平滑淡出</td></tr>
+            <tr><td><strong>2</strong></td><td><code>p.hurtFlashTimer &gt; 0</code></td><td><code>hurt</code></td><td>4F</td><td>0.32s 硬直后仰 + 峰值轻微泛红，避免纯色块闪烁</td></tr>
+            <tr><td><strong>3</strong></td><td><code>p.meleeAnimTimer &gt; 0</code></td><td><code>axe</code> / <code>crowbar</code></td><td>6F</td><td>按当前槽位区分手斧与红钢撬棍；撬松动地板同步触发撬棍挥动</td></tr>
+            <tr><td><strong>4</strong></td><td><code>p.reloading</code></td><td><code>reload_pistol</code> / <code>reload_mp5</code></td><td>6F</td><td>进度 1:1 绑定头顶白色换弹圆环（手枪推弹匣拉套筒 / MP5 换弯匣 + HK 拍栓）</td></tr>
+            <tr><td><strong>5</strong></td><td><code>!p.onGround</code></td><td><code>jump</code></td><td>4F</td><td>按垂直速度 <code>vAlt</code> 依次驱动蓄力起跳 → 上升 → 滞空 → 下落</td></tr>
+            <tr><td><strong>6</strong></td><td><code>p.aiming</code> / <code>RUN</code> / <code>WALK</code> / <code>IDLE</code></td><td>对应瞄准/移动/待机</td><td>4F–8F</td><td>开火瞬间切至后坐帧（F2/F3），瞄准行走与常态行走均为完整 8 帧步态</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="page-footer">
+        <span><a class="inline-link" href="./index.html">← 返回更新日志</a></span>
+        <span><a class="inline-link" href="./ui.html">下一页：UI 与视觉 →</a></span>
+      </footer>
+    </main>
+  </div>
+  <script src="./assets-site/site.js"></script>
+</body>
+</html>

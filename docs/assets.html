@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>场景与素材 · Frostleaf Survival 开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css" />
+</head>
+<body data-page="assets">
+  <div class="shell">
+    <main class="main">
+      <section class="page-hero">
+        <div class="hero-kicker">WORLD &amp; ASSETS // 10 ZONES · HD-2D BACKGROUNDS · 2.5D GROUND PLANES</div>
+        <h1>场景构建、2.5D 透视地面与探索素材</h1>
+        <p class="lead">
+          旧版 14 个区域仅复用 3 张单层平铺图；重制版全面升级为 <strong>10 个立体互联区域</strong>、
+          <strong>9 套独立 HD-2D 像素场景背景</strong> 与 <strong>9 张定制 2.5D 透视无缝地面</strong>，并配合实时光影与天气粒子。
+        </p>
+      </section>
+
+      <h2>1. 10 个互联探索区域矩阵</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>区域</th><th>类型</th><th>危险度</th><th>纵深跨度 (zMin..zMax)</th><th>核心探索亮点</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>罗德岛前沿驻地</strong> (<code>base_exterior</code>)</td><td>室外安全区</td><td>0</td><td>宽阔雪原庭院</td><td>友方生还者 NPC、篝火铁桶、跳台与基地主入口</td></tr>
+            <tr><td><strong>驻地办事处 1F</strong> (<code>base_1f</code>)</td><td>室内安全区</td><td>0</td><td>室内混凝土大厅</td><td>任务公告板、军需商人柜台、医疗恢复舱</td></tr>
+            <tr><td><strong>驻地办事处 2F</strong> (<code>base_2f</code>)</td><td>室内安全区</td><td>0</td><td>室内工坊走廊</td><td>工作制作台、情报终端线索（密码 <code>0417</code>）</td></tr>
+            <tr><td><strong>驻地天台</strong> (<code>base_roof</code>)</td><td>室外安全区</td><td>0</td><td>高空钢格栅平台</td><td>需要 <code>[4]</code> 撬棍撬开的隐藏松动地板物资</td></tr>
+            <tr><td><strong>霜冻松林</strong> (<code>frost_forest</code>)</td><td>室外高危</td><td>1–2</td><td>林间积雪小道</td><td>霜原野狗与感染者巡逻、树丛掩体、空投刷新点</td></tr>
+            <tr><td><strong>荒废雪原公路</strong> (<code>desolate_highway</code>)</td><td>室外高危</td><td>2–3</td><td>双车道宽幅（192px）</td><td>废车 2.5D 掩体高台、掠夺者远程投石、宽域拉扯战场</td></tr>
+            <tr><td><strong>霜叶村废墟</strong> (<code>ruined_village</code>)</td><td>室外高危</td><td>3</td><td>村落土路</td><td>村屋破门追击触发点、多路线绕后搜刮</td></tr>
+            <tr><td><strong>双层村屋</strong> (<code>village_house</code>)</td><td>室内高危</td><td>3</td><td>室内木地板 + 阁楼</td><td>木门封板防守、阁楼密码保险箱（<code>0417</code> → 防弹衣）</td></tr>
+            <tr><td><strong>沦陷医疗中心</strong> (<code>hospital</code>)</td><td>室内极危</td><td>4</td><td>医院方砖长廊</td><td>独立配乐《空病房》、闪烁荧光灯、医疗物资与主线指引</td></tr>
+            <tr><td><strong>B1 地下避难所</strong> (<code>underground_bunker</code>)</td><td>室内极危</td><td>5</td><td>窄幅钢格栅（108px）</td><td>独立配乐《地底循环》、红光警报、主线「罗德岛加密黑匣子」</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>2. 9 套独立 HD-2D 场景背景展廊</h2>
+      <p>点击任意场景图片可放大查看像素细节。室外背景采用 <code>0.35×</code> 远景视差，室内采用 <code>0.82×</code> 纵深视差，与 <code>1.0×</code> 交互层严格解耦。</p>
+      <div class="gallery-3">
+        <figure class="figure"><img data-game-src="backgrounds/bg_outpost.png" alt="罗德岛前沿驻地" /><figcaption class="figure-cap"><span>罗德岛前沿驻地</span><span>OUTPOST</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_base_1f.png" alt="驻地办事处 1F" /><figcaption class="figure-cap"><span>驻地办事处 1F</span><span>BASE 1F</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_base_2f.png" alt="驻地办事处 2F" /><figcaption class="figure-cap"><span>驻地办事处 2F</span><span>BASE 2F</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_forest.png" alt="霜冻松林" /><figcaption class="figure-cap"><span>霜冻松林</span><span>FOREST</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_highway.png" alt="荒废雪原公路" /><figcaption class="figure-cap"><span>荒废雪原公路</span><span>HIGHWAY</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_village.png" alt="霜叶村废墟" /><figcaption class="figure-cap"><span>霜叶村废墟</span><span>VILLAGE</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_house.png" alt="双层村屋" /><figcaption class="figure-cap"><span>双层村屋</span><span>HOUSE</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_hospital.png" alt="沦陷医疗中心" /><figcaption class="figure-cap"><span>沦陷医疗中心</span><span>HOSPITAL</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="backgrounds/bg_bunker.png" alt="B1 地下避难所" /><figcaption class="figure-cap"><span>B1 地下避难所</span><span>BUNKER</span></figcaption></figure>
+      </div>
+
+      <h2>3. 9 张定制 2.5D 透视无缝地面（Belt-Scroller）</h2>
+      <p>为每个生态单独定制横向无缝透视地面贴图，并在墙脚接缝（<code>zMin</code>）叠加多层 AO 阴影、在前景底边（<code>zMax + 12</code>）留出暗色护边以保护底部武器 HUD 清晰度。</p>
+      <div class="gallery-3">
+        <figure class="figure"><img data-game-src="grounds/ground_outpost.png" alt="驻地雪石庭院" /><figcaption class="figure-cap"><span>驻地庭院</span><span>ground_outpost</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_forest.png" alt="松林雪径" /><figcaption class="figure-cap"><span>霜冻松林</span><span>ground_forest</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_highway.png" alt="雪原双车道公路" /><figcaption class="figure-cap"><span>雪原公路</span><span>ground_highway</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_village.png" alt="废墟村道" /><figcaption class="figure-cap"><span>霜叶村废墟</span><span>ground_village</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_base_indoor.png" alt="基地大厅地砖" /><figcaption class="figure-cap"><span>基地室内</span><span>ground_base_indoor</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_roof.png" alt="天台钢格栅" /><figcaption class="figure-cap"><span>天台格栅</span><span>ground_roof</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_house.png" alt="老屋木地板" /><figcaption class="figure-cap"><span>老屋木板</span><span>ground_house</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_hospital.png" alt="医院地砖" /><figcaption class="figure-cap"><span>医疗中心</span><span>ground_hospital</span></figcaption></figure>
+        <figure class="figure"><img data-game-src="grounds/ground_bunker.png" alt="地下避难所铆接钢板" /><figcaption class="figure-cap"><span>地下避难所</span><span>ground_bunker</span></figcaption></figure>
+      </div>
+
+      <h2>4. 道具规范、光影与下一阶段规划</h2>
+      <div class="card-grid">
+        <div class="card">
+          <div class="card-title">像素级贴地锚点（PROP_ANCHOR_Y）<span class="badge">35+ 道具</span></div>
+          <p>精确测量全部道具（箱子、密码箱、病床、制作台、路灯、篝火、封门木板、松动地板等）透明底边，确保 2.5D 深度缩放后与接触阴影严丝合缝。</p>
+        </div>
+        <div class="card">
+          <div class="card-title">动态光照与昼夜氛围 <span class="badge amber">Multiply + Add</span></div>
+          <p>半分辨率乘算暗度光照图 + 柔和径向渐变体积光晕：支持黄昏暖橙/极夜繁星渐变、路灯/篝火/荧光灯闪烁、手电光锥、枪口焰瞬态照明及黑暗中的敌眼微光。</p>
+        </div>
+        <div class="card crimson-top">
+          <div class="card-title">下阶段迭代预告 <span class="badge red">NEXT UP</span></div>
+          <p>主角双皮肤 14 组动作已收口，下一阶段将按同等 Q 版像素画风重绘 <strong>4 类生物（感染者 / 霜原野狗 / 废土掠夺者 / 生还者）</strong> 多帧动作以及篝火、空投信标、爆炸/斩击特效序列帧。</p>
+        </div>
+      </div>
+
+      <footer class="page-footer">
+        <span><a class="inline-link" href="./character.html">← 上一页：人物与双皮肤</a></span>
+        <span><a class="inline-link" href="./gameplay.html">下一页：交互与机制 →</a></span>
+      </footer>
+    </main>
+  </div>
+  <script src="./assets-site/site.js"></script>
+</body>
+</html>
