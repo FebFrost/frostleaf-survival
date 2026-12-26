@@ -40,9 +40,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { x: 1180, width: 195, zMin: 510, zMax: 566, height: 88, style: 'steel' },
     ],
     lights: [
-      { x: 540, y: 420, z: 504, radius: 220, color: 0xffb85c, intensity: 0.9, nightOnly: true },
-      { x: 960, y: 545, z: 575, radius: 260, color: 0xff9340, intensity: 1.0, flicker: true },
-      { x: 1380, y: 420, z: 504, radius: 220, color: 0x56d8ff, intensity: 0.75, nightOnly: true },
+      { x: 540, y: 295, z: 504, radius: 245, color: 0xffb85c, intensity: 0.9, nightOnly: true },
+      { x: 960, y: 520, z: 576, radius: 265, color: 0xff9340, intensity: 1.0, flicker: true },
+      { x: 1380, y: 295, z: 504, radius: 245, color: 0x56d8ff, intensity: 0.78, nightOnly: true },
     ],
     exits: [
       {
@@ -94,12 +94,11 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 300, z: 506, type: 'tree', width: 98, height: 128 },
-      { x: 540, z: 504, type: 'street_lamp', width: 64, height: 128 },
-      { x: 960, z: 576, type: 'campfire', width: 58, height: 74 },
-      { x: 1070, z: 626, type: 'barrel', width: 48, height: 56 },
-      { x: 1380, z: 504, type: 'street_lamp', width: 64, height: 128, flip: true },
-      { x: 1620, z: 622, type: 'rock', width: 72, height: 48 },
+      { x: 540, z: 504, type: 'street_lamp', width: 106, height: 264 },
+      { x: 960, z: 576, type: 'campfire', width: 58, height: 98 },
+      { x: 1070, z: 626, type: 'barrel', width: 56, height: 68 },
+      { x: 1380, z: 504, type: 'street_lamp', width: 106, height: 264, flip: true },
+      { x: 1620, z: 622, type: 'rock', width: 98, height: 50 },
     ],
     initialSpawns: [
       {
@@ -170,7 +169,7 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     props: [
       { x: 620, z: 620, type: 'table', width: 96, height: 58 },
-      { x: 1350, z: 524, type: 'stairs', width: 104, height: 108 },
+      { x: 1350, z: 524, type: 'stairs', width: 131, height: 116 },
     ],
     initialSpawns: [],
   },
@@ -253,9 +252,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { id: 'base_workbench', x: 390, z: 534, kind: 'workbench', label: '战术制作台', prop: 'workbench' },
     ],
     props: [
-      { x: 180, z: 528, type: 'stairs', width: 104, height: 108, flip: true },
+      { x: 180, z: 528, type: 'stairs', width: 131, height: 116, flip: true },
       { x: 1120, z: 616, type: 'table', width: 96, height: 58 },
-      { x: 1340, z: 528, type: 'stairs', width: 104, height: 108 },
+      { x: 1340, z: 528, type: 'stairs', width: 131, height: 116 },
     ],
     initialSpawns: [],
   },
@@ -318,9 +317,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 190, z: 512, type: 'stairs', width: 104, height: 108 },
-      { x: 630, z: 604, type: 'barrel', width: 48, height: 56 },
-      { x: 1150, z: 516, type: 'street_lamp', width: 64, height: 128 },
+      { x: 190, z: 512, type: 'stairs', width: 131, height: 116 },
+      { x: 630, z: 604, type: 'barrel', width: 56, height: 68 },
+      { x: 1150, z: 516, type: 'street_lamp', width: 106, height: 264 },
     ],
     initialSpawns: [],
   },
@@ -350,8 +349,8 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { x: 1420, width: 170, zMin: 490, zMax: 550, height: 152, style: 'wood' },
     ],
     lights: [
-      { x: 890, y: 540, z: 572, radius: 250, color: 0xff9238, intensity: 0.95, flicker: true },
-      { x: 1840, y: 420, z: 486, radius: 200, color: 0xffe09c, intensity: 0.75, nightOnly: true },
+      { x: 890, y: 516, z: 572, radius: 255, color: 0xff9238, intensity: 0.95, flicker: true },
+      { x: 1840, y: 278, z: 486, radius: 230, color: 0xffe09c, intensity: 0.78, nightOnly: true },
     ],
     exits: [
       {
@@ -409,13 +408,11 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 260, z: 486, type: 'tree', width: 105, height: 142 },
-      { x: 430, z: 642, type: 'bush', width: 78, height: 60 },
-      { x: 890, z: 572, type: 'campfire', width: 58, height: 74 },
-      { x: 1040, z: 632, type: 'rock', width: 76, height: 50 },
-      { x: 1680, z: 486, type: 'tree', width: 105, height: 142, flip: true },
-      { x: 1840, z: 486, type: 'street_lamp', width: 64, height: 128 },
-      { x: 1960, z: 642, type: 'bush', width: 78, height: 60 },
+      { x: 430, z: 642, type: 'bush', width: 84, height: 60 },
+      { x: 890, z: 572, type: 'campfire', width: 58, height: 98 },
+      { x: 1040, z: 632, type: 'rock', width: 98, height: 50 },
+      { x: 1840, z: 486, type: 'street_lamp', width: 106, height: 264 },
+      { x: 1960, z: 642, type: 'bush', width: 84, height: 60 },
     ],
     initialSpawns: [
       { kind: 'zombie', x: 1580, z: 540 },
@@ -453,15 +450,15 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     weather: 'snow',
     mapPos: { x: 1, y: 0 },
     platforms: [
-      { x: 460, width: 175, zMin: 520, zMax: 580, height: 72, style: 'car' },
+      { x: 445, width: 224, zMin: 538, zMax: 572, height: 82, style: 'car' },
       { x: 900, width: 250, zMin: 482, zMax: 542, height: 106, style: 'concrete' },
-      { x: 1580, width: 185, zMin: 574, zMax: 634, height: 74, style: 'car' },
+      { x: 1550, width: 248, zMin: 590, zMax: 624, height: 68, style: 'car' },
       { x: 1860, width: 220, zMin: 482, zMax: 542, height: 146, style: 'concrete' },
     ],
     lights: [
-      { x: 350, y: 410, z: 478, radius: 220, color: 0xffc168, intensity: 0.85, flicker: true, nightOnly: true },
+      { x: 350, y: 270, z: 478, radius: 245, color: 0xffc168, intensity: 0.85, flicker: true, nightOnly: true },
       { x: 1280, y: 410, z: 478, radius: 240, color: 0x62d9ff, intensity: 0.78, flicker: true },
-      { x: 2040, y: 410, z: 478, radius: 220, color: 0xffc168, intensity: 0.85, nightOnly: true },
+      { x: 2040, y: 270, z: 478, radius: 245, color: 0xffc168, intensity: 0.85, flicker: true, nightOnly: true },
     ],
     exits: [
       {
@@ -534,11 +531,11 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 350, z: 478, type: 'street_lamp', width: 64, height: 128 },
-      { x: 760, z: 500, type: 'barrel', width: 48, height: 56 },
-      { x: 1160, z: 634, type: 'rock', width: 72, height: 48 },
-      { x: 1470, z: 502, type: 'barrel', width: 48, height: 56 },
-      { x: 2040, z: 478, type: 'street_lamp', width: 64, height: 128, flip: true },
+      { x: 350, z: 478, type: 'street_lamp', width: 106, height: 264 },
+      { x: 760, z: 500, type: 'barrel', width: 56, height: 68 },
+      { x: 1160, z: 634, type: 'rock', width: 98, height: 50 },
+      { x: 1470, z: 502, type: 'barrel', width: 56, height: 68 },
+      { x: 2040, z: 478, type: 'street_lamp', width: 106, height: 264, flip: true },
     ],
     initialSpawns: [
       { kind: 'zombie', x: 780, z: 545 },
@@ -632,11 +629,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 320, z: 492, type: 'tree', width: 96, height: 130 },
-      { x: 760, z: 582, type: 'campfire', width: 58, height: 74 },
-      { x: 960, z: 632, type: 'barrel', width: 48, height: 56 },
-      { x: 1740, z: 640, type: 'bush', width: 78, height: 60 },
-      { x: 1890, z: 492, type: 'tree', width: 96, height: 130, flip: true },
+      { x: 760, z: 582, type: 'campfire', width: 58, height: 98 },
+      { x: 960, z: 632, type: 'barrel', width: 56, height: 68 },
+      { x: 1740, z: 640, type: 'bush', width: 84, height: 60 },
     ],
     initialSpawns: [
       { kind: 'hound', x: 640, z: 600 },
@@ -732,7 +727,7 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     props: [
       { x: 350, z: 622, type: 'table', width: 96, height: 58 },
       { x: 760, z: 624, type: 'bed', width: 110, height: 64 },
-      { x: 1360, z: 620, type: 'barrel', width: 48, height: 56 },
+      { x: 1360, z: 620, type: 'barrel', width: 56, height: 68 },
     ],
     initialSpawns: [
       { kind: 'zombie', x: 780, z: 604 },
@@ -830,8 +825,8 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 460, z: 622, type: 'hospital_bed', width: 112, height: 68 },
-      { x: 960, z: 622, type: 'hospital_bed', width: 112, height: 68, flip: true },
+      { x: 460, z: 622, type: 'hospital_bed', width: 118, height: 58 },
+      { x: 960, z: 622, type: 'hospital_bed', width: 118, height: 58, flip: true },
       { x: 1410, z: 540, type: 'table', width: 96, height: 58 },
     ],
     initialSpawns: [
@@ -915,9 +910,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 150, z: 544, type: 'stairs', width: 104, height: 108, flip: true },
-      { x: 740, z: 626, type: 'barrel', width: 48, height: 56 },
-      { x: 1320, z: 626, type: 'barrel', width: 48, height: 56 },
+      { x: 150, z: 544, type: 'stairs', width: 131, height: 116, flip: true },
+      { x: 740, z: 626, type: 'barrel', width: 56, height: 68 },
+      { x: 1320, z: 626, type: 'barrel', width: 56, height: 68 },
     ],
     initialSpawns: [
       { kind: 'zombie', x: 640, z: 604 },

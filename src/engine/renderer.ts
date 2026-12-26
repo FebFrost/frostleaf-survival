@@ -81,9 +81,30 @@ function buildFrostleafV2Manifest(): Record<string, string> {
 }
 
 const PLAYER_SPRITE_SCALE = 0.51;
+const ENEMY_SPRITE_SCALE = 0.51;
+
+const ENEMIES_V2_ACTIONS: Record<string, Record<string, number>> = {
+  zombie: { idle: 4, move: 6, attack: 6, death: 4 },
+  hound: { idle: 4, move: 8, attack: 6, death: 4 },
+  raider: { idle: 4, move: 6, attack: 6, death: 4 },
+  survivor: { idle: 4, move: 6, attack: 4, death: 4 },
+};
+
+function buildEnemiesV2Manifest(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [kind, acts] of Object.entries(ENEMIES_V2_ACTIONS)) {
+    for (const [act, count] of Object.entries(acts)) {
+      for (let i = 0; i < count; i++) {
+        out[`en_${kind}_${act}_${i}`] = `./assets/enemies_v2/${kind}/${act}/${act}_${i}.png`;
+      }
+    }
+  }
+  return out;
+}
 
 const TEXTURE_MANIFEST: Record<string, string> = {
   ...buildFrostleafV2Manifest(),
+  ...buildEnemiesV2Manifest(),
   // Backgrounds
   bg_outpost: './assets/backgrounds/bg_outpost.png',
   bg_village: './assets/backgrounds/bg_village.png',
@@ -186,6 +207,12 @@ const TEXTURE_MANIFEST: Record<string, string> = {
   prop_barricade_intact: './assets/props/barricade_intact.png',
   prop_barricade_broken: './assets/props/barricade_broken.png',
   prop_lore_note: './assets/props/lore_note.png',
+  prop_platform_steel_top: './assets/props/platform_steel_top.png',
+  prop_platform_steel_face: './assets/props/platform_steel_face.png',
+  prop_platform_wood_top: './assets/props/platform_wood_top.png',
+  prop_platform_wood_face: './assets/props/platform_wood_face.png',
+  prop_vehicle_suv: './assets/props/vehicle_suv.png',
+  prop_vehicle_sedan: './assets/props/vehicle_sedan.png',
   fx_beacon: './assets/props/supply_beacon.png',
   fx_slash: './assets/props/melee_slash.png',
   fx_muzzle: './assets/props/muzzle_flash.png',
@@ -202,30 +229,55 @@ const TEXTURE_MANIFEST: Record<string, string> = {
   item_rhodes_blackbox: './assets/ui/medical_beacon_crate.png',
 };
 
+const ADOPTED_HD_PROPS = new Set([
+  'prop_street_lamp',
+  'prop_campfire',
+  'prop_tree',
+  'prop_bush',
+  'prop_rock',
+  'prop_barrel',
+  'prop_workbench',
+  'prop_service_counter',
+  'prop_quest_board',
+  'prop_hospital_bed',
+  'prop_stairs',
+  'prop_safe_locked',
+  'prop_medical_supply_crate',
+  'prop_floorboard_loose',
+  'prop_lore_note',
+  'prop_platform_steel_top',
+  'prop_platform_steel_face',
+  'prop_platform_wood_top',
+  'prop_platform_wood_face',
+  'prop_vehicle_suv',
+  'prop_vehicle_sedan',
+  'fx_beacon',
+]);
+
 const PROP_ANCHOR_Y: Record<string, number> = {
-  prop_barrel: 0.875,
+  prop_barrel: 0.988,
   prop_barricade_broken: 0.99,
   prop_barricade_intact: 0.99,
   prop_bed: 0.731,
-  prop_bush: 0.789,
-  prop_campfire: 0.963,
+  prop_bush: 0.982,
+  prop_campfire: 0.992,
   prop_doorway_door: 0.869,
-  prop_floorboard_loose: 0.893,
+  prop_floorboard_loose: 0.964,
   prop_floorboard_pried: 0.929,
-  prop_hospital_bed: 0.836,
-  prop_lore_note: 0.896,
-  prop_medical_supply_crate: 0.914,
-  prop_quest_board: 0.863,
-  prop_rock: 0.703,
+  prop_hospital_bed: 0.983,
+  prop_lore_note: 0.985,
+  prop_medical_supply_crate: 0.978,
+  prop_quest_board: 0.99,
+  prop_rock: 0.978,
   prop_safe_locked: 0.984,
   prop_safe_open: 0.984,
   prop_scavenge_crate: 0.812,
-  prop_service_counter: 0.769,
-  prop_stairs: 0.9,
-  prop_street_lamp: 0.953,
+  prop_service_counter: 0.987,
+  prop_stairs: 0.992,
+  prop_street_lamp: 0.994,
   prop_table: 0.756,
-  prop_tree: 0.953,
-  prop_workbench: 0.806,
+  prop_tree: 0.994,
+  prop_workbench: 0.987,
 };
 
 export class HD2DRenderer {
@@ -303,7 +355,14 @@ export class HD2DRenderer {
       entries.map(async ([key, url]) => {
         try {
           const tex = await Assets.load<Texture>(url);
-          if (key.startsWith('bg_') || key.startsWith('ground_') || key.startsWith('fl_base_') || key.startsWith('fl_coat_')) {
+          if (
+            key.startsWith('bg_') ||
+            key.startsWith('ground_') ||
+            key.startsWith('fl_base_') ||
+            key.startsWith('fl_coat_') ||
+            key.startsWith('en_') ||
+            ADOPTED_HD_PROPS.has(key)
+          ) {
             tex.source.scaleMode = 'linear';
           } else {
             tex.source.scaleMode = 'nearest';
@@ -337,7 +396,7 @@ export class HD2DRenderer {
 
     // Supply beacon root
     this.supplyBeaconSprite = new Sprite(this.tex('fx_beacon'));
-    this.supplyBeaconSprite.anchor.set(0.5, 1);
+    this.supplyBeaconSprite.anchor.set(0.5, 0.983);
     this.supplyBeaconRoot.addChild(this.supplyBeaconGlow, this.supplyBeaconSprite);
     this.supplyBeaconRoot.visible = false;
 
@@ -466,9 +525,11 @@ export class HD2DRenderer {
     return zi;
   }
 
-  private drawPlatformPrism(zone: ZoneDef, plat: PlatformDef): { shadow: Graphics; body: Graphics } {
+  private drawPlatformPrism(zone: ZoneDef, plat: PlatformDef): { shadow: Graphics; body: Container } {
     const shadow = new Graphics();
+    const container = new Container();
     const body = new Graphics();
+    container.addChild(body);
 
     const deckBackY = plat.zMin - plat.height;
     const deckFrontY = plat.zMax - plat.height;
@@ -477,173 +538,177 @@ export class HD2DRenderer {
     // 1. Soft ground shadow directly under the platform footprint (in groundContainer)
     shadow
       .roundRect(plat.x + 6, plat.zMin + 2, plat.width - 12, deckDepth + 4, 6)
-      .fill({ color: 0x05080f, alpha: 0.42 });
+      .fill({ color: 0x05080f, alpha: 0.44 });
 
-    // 2. 2.5D Elevated Platform Prism (in depthContainer, zIndex = plat.zMax)
+    // 2. 2.5D Elevated Platform / Wrecked Vehicle (strictly aligned: walkable deck = [deckBackY..deckFrontY], fascia hangs BELOW deckFrontY!)
     if (plat.style === 'car') {
-      // Sleek 2.5D Post-Apocalyptic Wrecked Van/SUV: walkable roof deck + tapered hood/windshield + rusted side panels + wheels on zMax
-      const chassisBottom = plat.zMax - 6;
-      const sideTop = deckFrontY + 10;
-      const sideH = Math.max(24, chassisBottom - sideTop);
-      const roofX = plat.x + 18;
-      const roofW = plat.width - 42;
-
-      // Rear shadow depth of hood/body
-      body
-        .roundRect(plat.x + 4, deckBackY + 12, plat.width - 8, deckDepth + 12, 6)
-        .fill(0x212a36)
-        .stroke({ color: 0x0e131b, width: 2 });
-
-      // Main lower vehicle side body with rusted two-tone stripe
-      body
-        .roundRect(plat.x, sideTop, plat.width, sideH, 5)
-        .fill(0x323f50)
-        .stroke({ color: 0x10151e, width: 2 });
-      body.rect(plat.x + 4, sideTop + sideH * 0.56, plat.width - 8, 5).fill({ color: 0x6b4534, alpha: 0.55 });
-      // Front bumper & cracked amber headlight / crimson taillight
-      body.roundRect(plat.x - 3, chassisBottom - 10, 10, 8, 2).fill(0x1f252e);
-      body.roundRect(plat.x + plat.width - 7, chassisBottom - 10, 10, 8, 2).fill(0x1f252e);
-      body.rect(plat.x + 2, sideTop + 10, 5, 8).fill(0xc93b3b);
-      body.rect(plat.x + plat.width - 7, sideTop + 12, 5, 7).fill(0xd9b36c);
-
-      // Walkable 2.5D roof deck (shifted cleanly to zMin..zMax at -height)
-      body
-        .roundRect(roofX, deckBackY, roofW, Math.max(18, deckDepth - 6), 5)
-        .fill(0x47586c)
-        .stroke({ color: 0x131922, width: 2 });
-      // Roof luggage rack rails + snow drift patches
-      body.rect(roofX + 8, deckBackY + 3, roofW - 16, 4).fill({ color: 0xdcf0ff, alpha: 0.9 });
-      body.rect(roofX + 16, deckBackY + 12, roofW - 32, 2).fill({ color: 0x263140, alpha: 0.7 });
-      body.rect(roofX + 6, deckFrontY - 8, roofW - 12, 3).fill({ color: 0xa4c6e0, alpha: 0.65 });
-
-      // Cracked tinted side windows along the upper cabin
-      const winW = Math.max(22, roofW * 0.34);
-      body.roundRect(roofX + 8, sideTop + 3, winW, 13, 2).fill(0x52748d).stroke({ color: 0x18202b, width: 1.5 });
-      body
-        .roundRect(roofX + 16 + winW, sideTop + 3, winW, 13, 2)
-        .fill(0x446278)
-        .stroke({ color: 0x18202b, width: 1.5 });
-      // Diagonal glass specular gleam
-      body.moveTo(roofX + 14, sideTop + 15).lineTo(roofX + 24, sideTop + 4).stroke({ color: 0x9fd0ee, width: 1.5, alpha: 0.45 });
-
-      // Front & rear tires anchored flush on zMax
-      const wheelY = plat.zMax - 7;
-      for (const wx of [plat.x + 38, plat.x + plat.width - 38]) {
-        body.circle(wx, wheelY, 15).fill(0x12161f).stroke({ color: 0x2f3a4a, width: 2 });
-        body.circle(wx, wheelY, 6).fill(0x5e6c7e);
-        body.circle(wx, wheelY, 2).fill(0x202733);
-      }
+      const useSuv = Math.round(plat.x / 500) % 2 === 0;
+      const tex = this.tex(useSuv ? 'prop_vehicle_suv' : 'prop_vehicle_sedan');
+      const sp = new Sprite(tex);
+      sp.anchor.set(0.5, 0.99);
+      const midZ = (plat.zMin + plat.zMax) * 0.5;
+      const groundY = plat.zMax + 4;
+      const roofY = midZ - plat.height;
+      const targetH = Math.max(88, Math.round(groundY - roofY + 8));
+      const ratio = tex.width > 0 && tex.height > 0 ? tex.width / tex.height : useSuv ? 2.03 : 2.91;
+      sp.height = targetH;
+      sp.width = Math.max(plat.width, Math.round(targetH * ratio));
+      sp.position.set(plat.x + plat.width * 0.5, groundY);
+      container.addChild(sp);
     } else if (plat.style === 'wood') {
-      const faceH = 14;
-      // Rear struts (darker)
-      body.rect(plat.x + 12, deckBackY + faceH, 8, plat.height - faceH).fill({ color: 0x291c14, alpha: 0.9 });
-      body.rect(plat.x + plat.width - 20, deckBackY + faceH, 8, plat.height - faceH).fill({ color: 0x291c14, alpha: 0.9 });
-      // Front struts + diagonal wooden cross-brace
-      body.rect(plat.x + 8, deckFrontY + faceH, 10, plat.height - faceH).fill(0x3f2c1f).stroke({ color: 0x1a120d, width: 1.5 });
-      body.rect(plat.x + plat.width - 18, deckFrontY + faceH, 10, plat.height - faceH).fill(0x3f2c1f).stroke({ color: 0x1a120d, width: 1.5 });
-      body
-        .moveTo(plat.x + 18, deckFrontY + faceH + 4)
-        .lineTo(plat.x + plat.width - 18, plat.zMax - 6)
-        .stroke({ color: 0x352418, width: 4, alpha: 0.72 });
+      const faceH = 20;
+      const legTopFront = deckFrontY + faceH - 2;
+      const legHFront = Math.max(6, plat.zMax - legTopFront);
+      const legTopBack = deckBackY + faceH - 2;
+      const legHBack = Math.max(6, plat.zMin - legTopBack);
 
-      // Top timber walkable deck
-      body
-        .rect(plat.x, deckBackY, plat.width, deckDepth)
-        .fill(0x7c583c)
-        .stroke({ color: 0x1f1610, width: 2 });
-      for (let py = deckBackY + 10; py < deckFrontY - 4; py += 11) {
-        body.rect(plat.x + 2, py, plat.width - 4, 1.5).fill({ color: 0x453020, alpha: 0.65 });
+      // Compute support post X positions (outer posts + intermediate posts on wide lofts)
+      const spans = Math.max(1, Math.round(plat.width / 230));
+      const postXs: number[] = [];
+      for (let i = 0; i <= spans; i++) {
+        const px = i === 0 ? plat.x + 12 : i === spans ? plat.x + plat.width - 22 : plat.x + Math.round((plat.width * i) / spans) - 5;
+        postXs.push(px);
       }
-      // Front vertical thickness lip
+
+      // Rear shaded timber support posts (continuous to zMin)
+      for (const px of postXs) {
+        body.rect(px + 3, legTopBack, 8, legHBack).fill({ color: 0x24170f, alpha: 0.9 });
+      }
+      // Front sturdy timber posts + diagonal knee braces (continuous to zMax, zero gap!)
+      for (const px of postXs) {
+        body.rect(px, legTopFront, 10, legHFront).fill(0x473020).stroke({ color: 0x160e09, width: 1.5 });
+        body.rect(px + 2, legTopFront + 1, 2, Math.max(0, legHFront - 2)).fill({ color: 0x6b4b34, alpha: 0.65 });
+      }
+      // Subtle diagonal knee braces under outer corners
+      const braceDrop = Math.min(26, Math.max(10, legHFront * 0.45));
       body
-        .rect(plat.x, deckFrontY, plat.width, faceH)
-        .fill(0x543a27)
-        .stroke({ color: 0x1a120d, width: 2 });
-      body.rect(plat.x + 2, deckBackY + 1, plat.width - 4, 3).fill(zone.zoneType === 'outdoor' ? 0xd9ecfc : 0xa57a59);
+        .moveTo(plat.x + 20, legTopFront + braceDrop)
+        .lineTo(plat.x + 42, legTopFront)
+        .stroke({ color: 0x352216, width: 5 });
+      body
+        .moveTo(plat.x + plat.width - 20, legTopFront + braceDrop)
+        .lineTo(plat.x + plat.width - 42, legTopFront)
+        .stroke({ color: 0x352216, width: 5 });
+
+      // Walkable 2.5D top plank surface covering EXACTLY [deckBackY .. deckFrontY]
+      const topTex = this.tex('prop_platform_wood_top');
+      const topTile = new TilingSprite({ texture: topTex, width: plat.width, height: deckDepth });
+      topTile.position.set(plat.x, deckBackY);
+      topTile.tileScale.set(1, 1);
+      container.addChild(topTile);
+
+      // Crisp HD-2D front timber beam with riveted iron tie-plates starting EXACTLY at deckFrontY
+      const faceTex = this.tex('prop_platform_wood_face');
+      const faceScale = faceTex.height > 0 ? faceH / faceTex.height : 1;
+      const faceTile = new TilingSprite({ texture: faceTex, width: plat.width, height: faceH });
+      faceTile.position.set(plat.x, deckFrontY);
+      faceTile.tileScale.set(faceScale, faceScale);
+      container.addChild(faceTile);
+
+      // Deck outline + subtle outdoor snow rim along back edge only (never snow indoors!)
+      const trim = new Graphics();
+      trim.rect(plat.x, deckBackY, plat.width, deckDepth).stroke({ color: 0x1a110b, width: 1.5 });
+      trim.rect(plat.x, deckFrontY, plat.width, faceH).stroke({ color: 0x160e09, width: 1.5 });
+      if (zone.zoneType === 'outdoor') {
+        trim.rect(plat.x + 2, deckBackY + 1, plat.width - 4, 4).fill({ color: 0xdcf0ff, alpha: 0.88 });
+        trim.rect(plat.x + 14, deckBackY + 4, Math.max(0, plat.width * 0.28), 3).fill({ color: 0xcbe4f8, alpha: 0.72 });
+        trim.rect(plat.x + plat.width * 0.62, deckBackY + 4, Math.max(0, plat.width * 0.26), 3).fill({ color: 0xcbe4f8, alpha: 0.72 });
+      }
+      container.addChild(trim);
     } else if (plat.style === 'steel') {
-      const faceH = 14;
-      // Rear & front steel I-beam legs + truss cross-bracing
-      body.rect(plat.x + 16, deckBackY + faceH, 7, plat.height - faceH).fill({ color: 0x1a222d, alpha: 0.85 });
-      body.rect(plat.x + plat.width - 23, deckBackY + faceH, 7, plat.height - faceH).fill({ color: 0x1a222d, alpha: 0.85 });
-      body.rect(plat.x + 10, deckFrontY + faceH, 9, plat.height - faceH).fill(0x2c394a).stroke({ color: 0x101620, width: 1.5 });
-      body.rect(plat.x + plat.width - 19, deckFrontY + faceH, 9, plat.height - faceH).fill(0x2c394a).stroke({ color: 0x101620, width: 1.5 });
-      body
-        .moveTo(plat.x + 19, deckFrontY + faceH + 2)
-        .lineTo(plat.x + plat.width - 19, plat.zMax - 4)
-        .stroke({ color: 0x222d3b, width: 3, alpha: 0.7 });
-      body
-        .moveTo(plat.x + plat.width - 19, deckFrontY + faceH + 2)
-        .lineTo(plat.x + 19, plat.zMax - 4)
-        .stroke({ color: 0x222d3b, width: 3, alpha: 0.7 });
+      const faceH = 22;
+      const legTopFront = deckFrontY + faceH - 2;
+      const legHFront = Math.max(6, plat.zMax - legTopFront);
+      const legTopBack = deckBackY + faceH - 2;
+      const legHBack = Math.max(6, plat.zMin - legTopBack);
 
-      // Top steel grate deck
-      body
-        .rect(plat.x, deckBackY, plat.width, deckDepth)
-        .fill(0x435469)
-        .stroke({ color: 0x131924, width: 2 });
-      for (let px = plat.x + 16; px < plat.x + plat.width - 8; px += 18) {
-        body.rect(px, deckBackY + 2, 2, deckDepth - 4).fill({ color: 0x2a3645, alpha: 0.58 });
+      // Rear & front continuous steel I-beam legs + truss X-bracing (zero gap!)
+      body.rect(plat.x + 16, legTopBack, 7, legHBack).fill({ color: 0x18202b, alpha: 0.88 });
+      body.rect(plat.x + plat.width - 23, legTopBack, 7, legHBack).fill({ color: 0x18202b, alpha: 0.88 });
+      body.rect(plat.x + 10, legTopFront, 9, legHFront).fill(0x2d3a4b).stroke({ color: 0x0f151f, width: 1.5 });
+      body.rect(plat.x + plat.width - 19, legTopFront, 9, legHFront).fill(0x2d3a4b).stroke({ color: 0x0f151f, width: 1.5 });
+      if (legHFront > 14) {
+        body
+          .moveTo(plat.x + 19, legTopFront + 2)
+          .lineTo(plat.x + plat.width - 19, plat.zMax - 3)
+          .stroke({ color: 0x202b39, width: 3, alpha: 0.68 });
+        body
+          .moveTo(plat.x + plat.width - 19, legTopFront + 2)
+          .lineTo(plat.x + 19, plat.zMax - 3)
+          .stroke({ color: 0x202b39, width: 3, alpha: 0.68 });
       }
-      // Front vertical flange with tactical trim + rivets
-      body
-        .rect(plat.x, deckFrontY, plat.width, faceH)
-        .fill(0x2b3848)
-        .stroke({ color: 0x101620, width: 2 });
-      body.rect(plat.x + 3, deckFrontY + 2, plat.width - 6, 2.5).fill(0x52c8e8);
-      for (let rx = plat.x + 12; rx < plat.x + plat.width - 8; rx += 24) {
-        body.circle(rx, deckFrontY + 9, 1.5).fill(0x7c90a8);
+
+      // Walkable 2.5D steel grate top surface covering EXACTLY [deckBackY .. deckFrontY]
+      const topTex = this.tex('prop_platform_steel_top');
+      const topTile = new TilingSprite({ texture: topTex, width: plat.width, height: deckDepth });
+      topTile.position.set(plat.x, deckBackY);
+      topTile.tileScale.set(1, 1);
+      container.addChild(topTile);
+
+      // Crisp HD-2D front riveted steel I-beam with hazard stripes starting EXACTLY at deckFrontY
+      const faceTex = this.tex('prop_platform_steel_face');
+      const faceScale = faceTex.height > 0 ? faceH / faceTex.height : 1;
+      const faceTile = new TilingSprite({ texture: faceTex, width: plat.width, height: faceH });
+      faceTile.position.set(plat.x, deckFrontY);
+      faceTile.tileScale.set(faceScale, faceScale);
+      container.addChild(faceTile);
+
+      const trim = new Graphics();
+      trim.rect(plat.x, deckBackY, plat.width, deckDepth).stroke({ color: 0x111722, width: 1.5 });
+      trim.rect(plat.x, deckFrontY, plat.width, faceH).stroke({ color: 0x0f151f, width: 1.5 });
+      if (zone.zoneType === 'outdoor') {
+        trim.rect(plat.x + 2, deckBackY + 1, plat.width - 4, 3.5).fill({ color: 0xd9eeff, alpha: 0.85 });
       }
+      container.addChild(trim);
     } else {
-      // Reinforced concrete tactical deck supported by heavy architectural pillars (recessed underside instead of blank flat box!)
-      const faceH = 18;
-      const legH = Math.max(12, plat.height - faceH);
+      // Reinforced concrete support piers topped with aligned 2.5D industrial deck & fascia
+      const faceH = 22;
+      const legTopFront = deckFrontY + faceH - 2;
+      const legHFront = Math.max(8, plat.zMax - legTopFront);
+      const legTopBack = deckBackY + faceH - 2;
+      const legHBack = Math.max(8, plat.zMin - legTopBack);
       const pillarW = Math.min(28, Math.max(18, Math.round(plat.width * 0.14)));
 
-      // Rear shaded concrete pillars
-      body.rect(plat.x + 14, deckBackY + faceH, pillarW - 4, legH).fill({ color: 0x262d38, alpha: 0.9 });
-      body.rect(plat.x + plat.width - 14 - (pillarW - 4), deckBackY + faceH, pillarW - 4, legH).fill({ color: 0x262d38, alpha: 0.9 });
-
-      // Recessed dark underside shadow beam connecting pillars
+      body.rect(plat.x + 14, legTopBack, pillarW - 4, legHBack).fill({ color: 0x262d38, alpha: 0.9 });
+      body.rect(plat.x + plat.width - 14 - (pillarW - 4), legTopBack, pillarW - 4, legHBack).fill({ color: 0x262d38, alpha: 0.9 });
       body
-        .rect(plat.x + pillarW, deckFrontY + faceH, plat.width - pillarW * 2, Math.min(18, legH * 0.35))
-        .fill({ color: 0x181e27, alpha: 0.85 });
-
-      // Front heavy concrete support piers
+        .rect(plat.x + pillarW, legTopFront, plat.width - pillarW * 2, Math.min(14, legHFront * 0.35))
+        .fill({ color: 0x181e27, alpha: 0.82 });
       body
-        .rect(plat.x + 6, deckFrontY + faceH, pillarW, legH)
+        .rect(plat.x + 6, legTopFront, pillarW, legHFront)
         .fill(0x3c4552)
         .stroke({ color: 0x141820, width: 2 });
       body
-        .rect(plat.x + plat.width - 6 - pillarW, deckFrontY + faceH, pillarW, legH)
+        .rect(plat.x + plat.width - 6 - pillarW, legTopFront, pillarW, legHFront)
         .fill(0x3c4552)
         .stroke({ color: 0x141820, width: 2 });
-      // Concrete chamfer highlight on piers
-      body.rect(plat.x + 8, deckFrontY + faceH + 2, 3, legH - 4).fill({ color: 0x5c6878, alpha: 0.65 });
-      body.rect(plat.x + plat.width - 6 - pillarW + 2, deckFrontY + faceH + 2, 3, legH - 4).fill({ color: 0x5c6878, alpha: 0.65 });
+      body.rect(plat.x + 8, legTopFront + 2, 3, Math.max(0, legHFront - 4)).fill({ color: 0x5c6878, alpha: 0.65 });
+      body.rect(plat.x + plat.width - 6 - pillarW + 2, legTopFront + 2, 3, Math.max(0, legHFront - 4)).fill({ color: 0x5c6878, alpha: 0.65 });
 
-      // Top concrete slab deck with expansion joint seams
-      body
-        .rect(plat.x, deckBackY, plat.width, deckDepth)
-        .fill(0x636e7d)
-        .stroke({ color: 0x161b24, width: 2 });
-      for (let sx = plat.x + 48; sx < plat.x + plat.width - 24; sx += 56) {
-        body.rect(sx, deckBackY + 2, 2, deckDepth - 4).fill({ color: 0x3b4452, alpha: 0.6 });
+      const topTex = this.tex('prop_platform_steel_top');
+      const topTile = new TilingSprite({ texture: topTex, width: plat.width, height: deckDepth });
+      topTile.position.set(plat.x, deckBackY);
+      topTile.tint = 0xd6e0ec;
+      container.addChild(topTile);
+
+      const faceTex = this.tex('prop_platform_steel_face');
+      const faceScale = faceTex.height > 0 ? faceH / faceTex.height : 1;
+      const faceTile = new TilingSprite({ texture: faceTex, width: plat.width, height: faceH });
+      faceTile.position.set(plat.x, deckFrontY);
+      faceTile.tileScale.set(faceScale, faceScale);
+      faceTile.tint = 0xd2dce8;
+      container.addChild(faceTile);
+
+      const trim = new Graphics();
+      trim.rect(plat.x, deckBackY, plat.width, deckDepth).stroke({ color: 0x141922, width: 1.5 });
+      trim.rect(plat.x, deckFrontY, plat.width, faceH).stroke({ color: 0x141922, width: 1.5 });
+      if (zone.zoneType === 'outdoor') {
+        trim.rect(plat.x + 2, deckBackY + 1, plat.width - 4, 4).fill({ color: 0xdcf0ff, alpha: 0.88 });
       }
-      // Front vertical slab lip with industrial caution dashes
-      body
-        .rect(plat.x, deckFrontY, plat.width, faceH)
-        .fill(0x454f5e)
-        .stroke({ color: 0x161b24, width: 2 });
-      for (let hx = plat.x + 10; hx < plat.x + plat.width - 14; hx += 22) {
-        body.rect(hx, deckFrontY + faceH - 6, 10, 3).fill({ color: 0xd9a13b, alpha: 0.72 });
-      }
-      // Snow/frost cap along top deck back edge
-      body
-        .rect(plat.x + 2, deckBackY + 1, plat.width - 4, 4)
-        .fill({ color: zone.zoneType === 'outdoor' ? 0xdcf0ff : 0x8d99aa, alpha: 0.88 });
+      container.addChild(trim);
     }
 
-    return { shadow, body };
+    return { shadow, body: container };
   }
 
   private rebuildZoneVisuals(world: GameWorld): void {
@@ -795,8 +860,15 @@ export class HD2DRenderer {
       const sAlt = st.alt ?? 0;
       const dScale = world.getDepthScale(sz, zone);
       const texKey = `prop_${st.prop}`;
-      const w = (st.prop === 'service_counter' ? 142 : st.prop === 'workbench' ? 116 : 104) * dScale;
-      const h = (st.prop === 'quest_board' ? 96 : 74) * dScale;
+      const w =
+        (st.prop === 'service_counter'
+          ? 126
+          : st.prop === 'workbench'
+            ? 109
+            : st.prop === 'quest_board'
+              ? 108
+              : 104) * dScale;
+      const h = (st.prop === 'quest_board' ? 94 : st.prop === 'bed' ? 74 : 76) * dScale;
 
       const wrap = new Container();
       wrap.position.set(st.x, sz);
@@ -825,20 +897,20 @@ export class HD2DRenderer {
       let h = 54;
       if (node.kind === 'medical_crate') {
         key = 'prop_medical_supply_crate';
-        w = 58;
-        h = 54;
+        w = 62;
+        h = 44;
       } else if (node.kind === 'safe') {
         key = 'prop_safe_locked';
-        w = 60;
-        h = 60;
+        w = 46;
+        h = 61;
       } else if (node.kind === 'floorboard') {
         key = 'prop_floorboard_loose';
-        w = 80;
+        w = 91;
         h = 26;
       } else if (node.kind === 'lore') {
         key = 'prop_lore_note';
-        w = 42;
-        h = 42;
+        w = 48;
+        h = 66;
       }
 
       const sp = new Sprite(this.tex(key));
@@ -1084,9 +1156,27 @@ export class HD2DRenderer {
       if (!sp) continue;
       const looted = Boolean(rt.lootedNodes[node.id]);
       if (node.kind === 'safe') {
-        sp.texture = this.tex(looted ? 'prop_safe_open' : 'prop_safe_locked');
+        const curW = sp.width;
+        const curH = sp.height;
+        const nextKey = looted ? 'prop_safe_open' : 'prop_safe_locked';
+        const nextTex = this.tex(nextKey);
+        if (sp.texture !== nextTex) {
+          sp.texture = nextTex;
+          sp.anchor.set(0.5, PROP_ANCHOR_Y[nextKey] ?? 0.984);
+          sp.width = curW;
+          sp.height = curH;
+        }
       } else if (node.kind === 'floorboard') {
-        sp.texture = this.tex(looted ? 'prop_floorboard_pried' : 'prop_floorboard_loose');
+        const curW = sp.width;
+        const curH = sp.height;
+        const nextKey = looted ? 'prop_floorboard_pried' : 'prop_floorboard_loose';
+        const nextTex = this.tex(nextKey);
+        if (sp.texture !== nextTex) {
+          sp.texture = nextTex;
+          sp.anchor.set(0.5, PROP_ANCHOR_Y[nextKey] ?? 0.93);
+          sp.width = curW;
+          sp.height = curH;
+        }
       } else if (node.kind !== 'lore') {
         sp.alpha = looted ? 0.38 : 1;
       }
@@ -1105,7 +1195,7 @@ export class HD2DRenderer {
       this.supplyBeaconRoot.position.set(world.supplyDrop.x, world.supplyDrop.z);
       this.supplyBeaconRoot.zIndex = world.supplyDrop.z + 0.6;
       this.supplyBeaconSprite.width = 58 * dScale;
-      this.supplyBeaconSprite.height = 68 * dScale;
+      this.supplyBeaconSprite.height = 56 * dScale;
       this.supplyBeaconGlow.clear();
       const pulse = 0.25 + 0.2 * Math.sin(this.animClock * 6);
       this.supplyBeaconGlow
@@ -1252,12 +1342,8 @@ export class HD2DRenderer {
       if (!node) {
         const root = new Container();
         const shadow = new Graphics();
-        const sprite = new Sprite(this.tex(`${m.kind}_0`));
-        if (m.kind === 'hound') {
-          sprite.anchor.set(0.5, 88 / 96);
-        } else {
-          sprite.anchor.set(0.5, 120 / 128);
-        }
+        const sprite = new Sprite(this.tex(`en_${m.kind}_idle_0`));
+        sprite.anchor.set(0.5, 242 / 256);
         const hpBar = new Graphics();
         const badge = new Text({
           text: m.neutral ? '生还者 [E]' : '',
@@ -1277,22 +1363,29 @@ export class HD2DRenderer {
       }
 
       const dScale = world.getDepthScale(m.z, zone);
-      const baseScale = m.kind === 'hound' ? 0.92 : 0.96;
-      const finalScale = baseScale * dScale;
-      const frame = this.pickMonsterFrame(m);
+      const finalScale = ENEMY_SPRITE_SCALE * dScale;
+      const texKey = this.pickMonsterTexKey(m);
 
       node.root.position.set(m.x, m.z);
       node.root.zIndex = this.computeEntityZIndex(zone, m.x, m.z, m.alt, 1);
 
-      node.sprite.texture = this.tex(`${m.kind}_${frame}`);
+      node.sprite.texture = this.tex(texKey);
       node.sprite.position.set(0, -m.alt);
       node.sprite.scale.set(m.facing * finalScale, finalScale);
 
+      const supportAlt = world.getSupportHeight(m.x, m.z, m.alt, zone);
+      const lift = Math.max(0, m.alt - supportAlt);
+      const sScale = Math.max(0.4, 1 - lift / 220) * dScale;
+
       if (m.state === 'dead') {
-        node.sprite.alpha = Math.max(0, m.deathTimer / 0.7);
-        node.sprite.tint = 0x884444;
+        const elapsed = Math.max(0, 0.7 - m.deathTimer);
+        node.sprite.alpha = m.deathTimer < 0.22 ? Math.max(0, m.deathTimer / 0.22) : 1;
+        node.sprite.tint = elapsed < 0.14 ? 0xff9a9a : 0xdde2ec;
         node.hpBar.clear();
         node.shadow.clear();
+        node.shadow
+          .ellipse(0, -supportAlt + 1, (m.kind === 'hound' ? 32 : 28) * sScale, 6.2 * sScale)
+          .fill({ color: 0x06090f, alpha: 0.38 * node.sprite.alpha });
         continue;
       }
 
@@ -1300,14 +1393,11 @@ export class HD2DRenderer {
       if (m.flashTimer > 0) {
         node.sprite.tint = 0xffbbbb;
       } else if (m.state === 'windup') {
-        node.sprite.tint = 0xffd080;
+        node.sprite.tint = 0xffdf9e;
       } else {
         node.sprite.tint = 0xffffff;
       }
 
-      const supportAlt = world.getSupportHeight(m.x, m.z, m.alt, zone);
-      const lift = Math.max(0, m.alt - supportAlt);
-      const sScale = Math.max(0.4, 1 - lift / 220) * dScale;
       node.shadow.clear();
       node.shadow
         .ellipse(0, -supportAlt + 1, (m.kind === 'hound' ? 28 : 20) * sScale, 6.2 * sScale)
@@ -1352,13 +1442,47 @@ export class HD2DRenderer {
     }
   }
 
-  private pickMonsterFrame(m: MonsterEntity): number {
-    if (m.state === 'attack' || m.state === 'windup') return 3;
-    if ((m.state === 'chase' || m.state === 'patrol') && Math.hypot(m.vx, m.vz) > 4) {
-      const rate = m.kind === 'hound' ? 10 : 6;
-      return 1 + (Math.floor(m.animTime * rate) % 2);
+  private pickMonsterTexKey(m: MonsterEntity): string {
+    const spec = MONSTER_SPECS[m.kind];
+    if (m.state === 'dead') {
+      const elapsed = Math.max(0, 0.7 - m.deathTimer);
+      const f = Math.min(3, Math.floor((elapsed / 0.44) * 4));
+      return `en_${m.kind}_death_${f}`;
     }
-    return 0;
+    if (m.state === 'stun') {
+      return `en_${m.kind}_death_0`;
+    }
+    if (m.state === 'windup') {
+      const windupFrames = m.kind === 'survivor' ? 2 : 3;
+      const prog = Math.max(0, Math.min(0.999, 1 - m.windupTimer / Math.max(0.05, spec.windupDuration)));
+      const f = Math.min(windupFrames - 1, Math.floor(prog * windupFrames));
+      return `en_${m.kind}_attack_${f}`;
+    }
+    if (m.state === 'attack') {
+      if (m.kind === 'survivor') {
+        const prog = Math.max(0, Math.min(0.999, (spec.attackCooldown - m.attackCooldown) / Math.max(0.05, spec.attackCooldown * 0.35)));
+        const f = 2 + Math.min(1, Math.floor(prog * 2));
+        return `en_${m.kind}_attack_${f}`;
+      }
+      const prog = Math.max(0, Math.min(0.999, (spec.attackCooldown - m.attackCooldown) / Math.max(0.05, spec.attackCooldown * 0.35)));
+      const f = 3 + Math.min(2, Math.floor(prog * 3));
+      return `en_${m.kind}_attack_${f}`;
+    }
+    if ((m.state === 'chase' || m.state === 'patrol') && Math.hypot(m.vx, m.vz) > 4) {
+      const rate = m.kind === 'hound'
+        ? (m.state === 'chase' ? 13.5 : 8.5)
+        : m.kind === 'raider'
+          ? (m.state === 'chase' ? 9.5 : 6.5)
+          : m.kind === 'zombie'
+            ? (m.state === 'chase' ? 8.0 : 5.5)
+            : 6.5;
+      const moveCount = ENEMIES_V2_ACTIONS[m.kind]?.move ?? 6;
+      const f = Math.floor(m.animTime * rate) % moveCount;
+      return `en_${m.kind}_move_${f}`;
+    }
+    const idleRate = m.kind === 'hound' ? 5.5 : 4.2;
+    const f = Math.floor(m.animTime * idleRate) % 4;
+    return `en_${m.kind}_idle_${f}`;
   }
 
   private renderDrops(world: GameWorld): void {

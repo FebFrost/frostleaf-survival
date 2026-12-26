@@ -4,8 +4,12 @@ assets_raw/
 public/compare/
 public/compare.html
 public/actions.html
+public/creatures.html
+public/creatures_anim.html
 public/props_compare/
 public/props-compare.html
+public/still_life_compare/
+public/still-life-picker.html
 __pycache__/
 *.pyc
 *.log
