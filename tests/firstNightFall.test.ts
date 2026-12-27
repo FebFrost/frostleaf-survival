@@ -168,12 +168,16 @@ it.each(['ice','pond'])('returns to the established home after falling through %
 });
 
 it('distinguishes fatal cold from falling', () => {
-  const { w,tick } = setup();
+  const { w } = setup();
   w.enterZoneImmediate(SNOW_ID,545,560);
   w.player.hp = 2;
-  Object.assign(w.night.survival,{temperature:32,frostSeconds:2.99});
-  tick(1);
+  Object.assign(w.night.survival,{temperature:32,frostSeconds:4.99});
+  w.step(.005,idle);
+  expect(w.player).toMatchObject({ hp:2, dead:false });
+  expect(w.deathReason).toBe('');
+  w.step(.005,idle);
   expect(w.player.dead).toBe(true);
+  expect(w.falling).toBe(false);
   expect(w.fallPit).toBeNull();
   expect(w.deathReason).toBe('极寒失温');
 });

@@ -1,3 +1,6 @@
+import { target } from './rangeTarget';
+import { controlCable } from './controlCable';
+import { trailSign } from './trailSign';
 import { timber } from './hallBarrier';
 import { roomStair, woodenStair } from './woodenStair';
 import { breaker, shutter, worksDoor, workshopEntry } from './worksScenery';
@@ -62,49 +65,6 @@ function shaft(root: Container, pit: NightPit, tex: Art) {
   for (let i = 0; i < 3; i++) chevron(edge, x - 68 + 14 * i, (zMin + zMax) / 2, gold);
 }
 
-function target(root: Container, o: NightObject, floor: Container, zone: NightZone): Tick {
-  const far = o.kind === 'target_far', r = o.radius ?? 22;
-  const x = o.x - (far ? 350 : 125);
-  const paint = pen(floor);
-  for (let y = zone.zMin + 8; y < zone.zMax; y += 20) {
-    paint.rect(x - 4, y, 8, 15).fill(ink).rect(x - 2, y + 1, 4, 13).fill(far ? gold : 0x62dfff);
-  }
-  for (let i = 0; i < (far ? 3 : 1); i++) chevron(paint, x + 14 + 13 * i, o.z, far ? gold : ice);
-  foot(root, 32);
-  const stand = pen(root);
-  for (const d of [-1, 1]) {
-    line(stand, [d * 21, 0, d * 6, -31, 0, -52], ink, 8);
-    line(stand, [d * 21, -2, d * 6, -31, 0, -52], 0x76818c, 3);
-  }
-  const disc = pen(root);
-  disc.y = -52;
-  for (const [scale, c] of [[1.13, ink], [1, ice], [.81, 0xbd301e], [.63, ice], [.44, 0xca3222], [.23, ice], [.14, red]]) disc.circle(0, 0, r * scale).fill(c);
-  const signal = pen(root);
-  signal.rect(-13, -12, 26, 9).fill(ink);
-  const lamp = pen(root);
-  lamp.rect(-10, -10, 20, 5).fill(0xffffff);
-  const sparks = pen(root);
-  for (let i = 0; i < 10; i++) {
-    const a = i * .628;
-    line(sparks, [16 * Math.cos(a), 16 * Math.sin(a), (29 + i % 4 * 6) * Math.cos(a), (29 + i % 4 * 6) * Math.sin(a)], i % 2 ? gold : ice, 3);
-  }
-  sparks.y = -52;
-  let down: boolean | undefined, age = 1;
-  return (s, _t, dt) => {
-    const done = !!s.flags[o.id], ready = o.requires?.every(id => s.flags[id]) ?? true;
-    if (done && down === false) age = 0;
-    age += dt;
-    down = done;
-    sparks.visible = age < .27;
-    sparks.scale.set(.4 + age * 3);
-    sparks.alpha = Math.max(0, 1 - age * 3.7);
-    disc.scale.y = done ? Math.max(.14, 1 - age * 3) : 1;
-    disc.tint = done ? 0x729894 : ready ? 0xffffff : 0x707c88;
-    lamp.tint = done ? green : ready ? red : 0x57606a;
-    paint.alpha = done ? .18 : ready ? 1 : .45;
-  };
-}
-
 function supplies(root: Container, o: NightObject, tex: Art): Tick {
   const items = o.items ?? [];
   foot(root, items.length * 24 + 13);
@@ -112,18 +72,7 @@ function supplies(root: Container, o: NightObject, tex: Art): Tick {
   items.forEach(({ id }, i) => {
     const x = (i - (items.length - 1) / 2) * 43;
     if (id === 'coat') {
-      const g = pen(pile);
-      g.poly([-12, -58, 12, -58, 24, -49, 31, -22, 20, -19, 16, -32, 19, -10, -19, -10, -16, -32, -20, -19, -31, -22, -24, -49]).fill(0xa34c23).stroke({ color: ink, width: 3 });
-      for (const d of [-1, 1]) {
-        g.rect(d * 9 - 5, -32, 10, 9).fill(0x743621);
-        g.rect(d * 9 - 5, -32, 10, 2).fill(0xf6984c);
-        g.rect(d * 10 - 6, -19, 12, 3).fill(0x75311f);
-        g.rect(d * 10 - 6, -15, 12, 2).fill(0xf29547);
-        line(g, [d * 15, -50, d * 12, -42, d * 17, -37], 0x81331a, 3);
-        line(g, [d * 22, -48, d * 27, -28], gold, 3);
-      }
-      g.rect(-2, -49, 4, 39).fill(ink).rect(-14, -63, 28, 13).fill(ink);
-      line(g, [-15, -60, -12, -52, 0, -46, 12, -52, 15, -60], ice, 7);
+      nightSprite(root, 'coat_field', 64, 64).x = x;
     } else if (id === 'food') {
       nightSprite(root, 'ration', 42, 32).x = x;
     } else if (['pistol', 'mp5', 'axe', 'crowbar'].includes(id)) {
@@ -137,7 +86,9 @@ function supplies(root: Container, o: NightObject, tex: Art): Tick {
   });
   const glint = pen(root);
   glint.rect(-1, -7, 2, 15).fill(ice).rect(-6, -1, 12, 2).fill(gold).rect(-2, -2, 4, 4).fill(0xffffff);
-  const y = -Math.max(root.height, items.some(item => ['mp5', 'axe', 'crowbar'].includes(item.id)) ? 75 : 46) - 6;
+  const minHeight = items.some(item => ['mp5', 'axe', 'crowbar'].includes(item.id)) ? 75
+    : items.some(item => item.id === 'coat') ? 64 : 46;
+  const y = -Math.max(root.height, minHeight) - 6;
   return (s, t) => {
     root.visible = !s.flags[o.id];
     glint.y = y + 3 * Math.sin(t * 3);
@@ -362,15 +313,11 @@ export class NightScenery {
       }
       const control = zone.objects.find(o => o.kind === 'switch' && ex.requires?.includes(o.id));
       if (control) {
-        const wire = pen(floor);
         const exitY = root.y - 50 * root.scale.y;
         const trunk = root.y - 153 * root.scale.y;
         const path = [control.x, control.z - (control.alt ?? 0) - 89 * l.scale(control.z), control.x, trunk,
           ex.x - 90, trunk, ex.x - 90, exitY, ex.x, exitY];
-        line(wire, path, ink, 7);
-        const core = pen(floor);
-        line(core, path, 0xffffff, 2);
-        this.ticks.push(s => { core.tint = s.flags[control.id] ? green : 0xb54c38; });
+        this.ticks.push(controlCable(floor, path, control.id));
       }
     }
     for (const o of zone.objects) {
@@ -399,7 +346,7 @@ export class NightScenery {
           break;
         }
         case 'sign':
-          post(root, o, zone, l.tex);
+          if (!trailSign(root, o, zone)) post(root, o, zone, l.tex);
           if (!zone.tutorial) light(root.x, root.y - 65, 84, gold, .46).nightOnly = true;
           break;
         case 'fire': {

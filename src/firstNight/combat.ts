@@ -2,7 +2,7 @@ import type { AmmoId, PlayerState, ProjectileEntity, WeaponDef, WeaponId } from 
 import type { GameWorld, InputSnapshot } from '../core/world';
 import type { CoverBox } from '../data/cover';
 import { SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
-import type { NightState, NightZone } from './contracts';
+import type { NightObject, NightState, NightZone } from './contracts';
 
 type CombatWorld = GameWorld & {
   night: NightState;
@@ -127,6 +127,11 @@ export function combatCover(world: CombatWorld, boxes: readonly CoverBox[]): rea
   return result;
 }
 
+// In projected world pixels. Both the rendered bullseye and swept ray use this disk.
+export function rangeDisk(o: NightObject) {
+  return { x: o.x, y: o.z - (o.alt ?? 0) - 52, radius: o.radius ?? (o.width ?? 44) / 2 };
+}
+
 type Point = Pick<PlayerState, 'x' | 'z' | 'alt'>;
 // Sweep in projected screen space only up to the first physical impact.
 // The target is a round painted disk, not its post or surrounding sign.
@@ -138,8 +143,8 @@ export function traceDisk(world: CombatWorld, pr: ProjectileEntity, a: Point, b:
   for (const o of (world.getZone() as NightZone).objects) {
     if ((o.kind !== 'target_near' && o.kind !== 'target_far') || world.night.flags[o.id]) continue;
     if (o.requires?.some(id => !world.night.flags[id])) continue;
-    const x = o.x - a.x, y = o.z - (o.alt ?? 0) - 52 - (a.z - a.alt);
-    const radius = o.radius ?? (o.width ?? 44) / 2;
+    const disk = rangeDisk(o);
+    const x = disk.x - a.x, y = disk.y - (a.z - a.alt), radius = disk.radius;
     const dot = x * dx + y * dy;
     const disc = radius * radius * len2 - (x * dy - y * dx) ** 2;
     if (disc < 0 || dot + Math.sqrt(disc) < 0) continue;

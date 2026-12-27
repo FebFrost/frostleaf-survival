@@ -13,7 +13,7 @@ import type { GameEvent, MonsterKind } from '../core/types';
 import type { GameWorld } from '../core/world';
 import type { SoundEngine } from '../engine/audio';
 import { preloadWeaponIcons } from './weaponIcons';
-import { dawnCountdown, foodPill, nightDock, nightIcon, nightObjective, survivalNotice } from '../firstNight/hudExtras';
+import { dawnCountdown, foodPill, nightDock, nightIcon, nightObjective, survivalNotice, temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
 import { AMMO_NAMES } from '../firstNight/combat';
 import { mountBag } from './bag';
 import { mountNightBag } from '../firstNight/nightBag';
@@ -510,6 +510,7 @@ export class HudController {
     if (hash === this.lastHudHash) {
       if (fn) {
         // Preserve button targets while time and temperature change.
+        updateTemperature(this.hudRoot,fn.night.survival);
         const time = this.hudRoot.querySelector('.night-clock')!;
         if (time.textContent !== clock) time.textContent = clock;
         const countdown = this.hudRoot.querySelector('.night-countdown')!;
@@ -664,6 +665,7 @@ export class HudController {
       </div>
 
       <div class="hud-bottom-compact">
+        ${fn ? temperatureGauge() : ''}
         <div class="weapon-carousel-stage">
           <div class="weapon-ghost ${ghostsVis ? 'visible' : ''}"></div>
           <div class="active-weapon-dock ${switching ? 'switching' : ''}" id="active-weapon-dock" title="鼠标滚轮或 ${weaponKeys()} 切换武器${fn ? ' · 空槽徒手' : ''}">
@@ -686,7 +688,10 @@ export class HudController {
       </div>
     `;
 
-    if (fn) this.worksGuide.bind(this.hudRoot);
+    if (fn) {
+      updateTemperature(this.hudRoot,fn.night.survival);
+      this.worksGuide.bind(this.hudRoot);
+    }
     // Reattach the loaded nodes instead of requesting the icons on every HUD rebuild.
     const [left, right] = this.hudRoot.querySelectorAll('.weapon-ghost');
     const activeIcon = this.hudRoot.querySelector('.active-weapon-icon-wrap')!;

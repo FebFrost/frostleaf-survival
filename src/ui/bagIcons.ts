@@ -10,4 +10,4 @@ const paths: Record<string,string> = {
   food:'M12 8C2 2-2 16 8 22l4-1 4 1C26 16 22 2 12 8zm0-1q0-6 7-6-1 6-7 6z'
 };
 export const glyph = (id:string) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="${paths[id]}"/></svg>`;
-export const supplyArt = (id:string) => `<img alt="" src="./assets/firstNight/${id==='food'?'ration':id}.png">`;
+export const supplyArt = (id:string) => `<img alt="" src="./assets/firstNight/${id==='food'?'ration':id==='coat'?'coat_field':id}.png">`;

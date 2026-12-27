@@ -40,10 +40,12 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
     expect(exit.z).toBe(w.getZone().zMin);
     if (w.currentZoneId === 'fn_watch') {
       expect(exit).toMatchObject({ x:440, z:500, width:90, kind:'door', requires:['fn_warmed'] });
+    } else if (w.currentZoneId === 'fn_range') {
+      expect(exit).toMatchObject({ x:1440, z:490, width:124, requires:['fn_pistol', 'fn_near', 'fn_far'] });
     } else {
       expect(exit.x).toBe(w.getZone().width - 108);
     }
-    go(exit.x);
+    go(exit.x, w.currentZoneId !== 'fn_control');
     if (w.player.z > w.getZone().zMin + 30) {
       expect(w.getActiveInteractPrompt()).toBeNull();
       expect(w.hint).toContain('墙门');
@@ -53,7 +55,9 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
     expect(w.currentZoneId).toBe(next);
   }
   function aim(x: number) {
-    return { x: (x - w.cameraX) * zoom, y: (508 - w.cameraY) * zoom };
+    const disk = w.getZone().objects.find(o => o.x === x && (o.kind === 'target_far' || o.kind === 'target_near'));
+    const y = (disk?.z ?? w.player.z) - (disk?.alt ?? 0) - 52;
+    return { x: (x - w.cameraX) * w.cameraZoom, y: (y - w.cameraY) * w.cameraZoom };
   }
   function shoot(x: number, focused: boolean) {
     const click = { rightClickJustPressed: true, rightHeld: false };
@@ -106,8 +110,24 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.currentZoneId).toBe('fn_range');
   });
 
+  it('cools without frost damage on a half-intensity run to shelter', () => {
+    const { w, go, use } = session(hz, 1.45, 0.5);
+    const entry = w.getZone('fn_control').exits[0];
+    w.enterZoneImmediate(entry.targetZone, entry.targetX, entry.targetZ);
+    const { hp } = w.player;
+    const start = w.night.survival.temperature;
+    go(1700);
+    use('fn_coat');
+    go(w.getZone().exits[0].x);
+    expect(w.night.survival.temperature).toBeLessThan(start);
+    expect(w.night.survival.temperature).toBeGreaterThanOrEqual(36);
+    expect(w.night.survival.trend).toBeLessThan(0);
+    expect(w.night.survival.frostSeconds).toBe(0);
+    expect(w.player.hp).toBe(hp);
+  });
+
   it('walks from empty hands through a fatal fall, live fire, cold and snow exit without a manual save', () => {
-    const { w, frame, wait, go, wall, until, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45, 0.5);
+    const { w, frame, wait, go, wall, until, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45);
     expect(w.night.weapons).toEqual([]);
     expect(w.inventory.slots.every(s => !s)).toBe(true);
     expect(w.hint).toContain('移动');
@@ -164,12 +184,15 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     shoot(1310, true);
     expect(w.night.flags.fn_far).toBe(true);
     leave('fn_control');
-    go(430);
+    expect(w.getZone()).toMatchObject({ zMin:525, zMax:595, floorY:560 });
+    expect(w.player.z).toBe(560);
+    go(430, false);
     use('fn_ordnance');
     expect(w.inventory.getCount('ammo_9mm')).toBe(30);
     expect(w.inventory.getCount('grenade')).toBe(2);
     expect(w.night.weapons).toEqual(['pistol']);
-    go(905);
+    go(905, false);
+    expect(w.hint).toContain('后墙风闸开关');
     expect(w.getActiveInteractPrompt()).toBeNull();
     wall();
     use('fn_power');
@@ -266,6 +289,36 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.night.flags.fn_far).toBe(true);
     expect(w.inventory.getCount('ammo_45')).toBe(0);
   });
+});
+
+it.each([1, 1.45])('frames the high target, door and lamp across the firing strip at zoom %s', zoom => {
+  const { w } = session(60, zoom);
+  const zone = w.getZone('fn_range');
+  expect(zone.objects.find(o => o.id === 'fn_refill')?.x).toBe(960);
+  const door = zone.exits[0];
+  for (let x = 921; x <= 1015; x++) {
+    w.enterZoneImmediate(zone.id, x, zone.floorY);
+    expect(w.cameraX).toBeLessThan(1310 - 33);
+    expect(w.cameraX + w.viewWidth).toBeGreaterThan(door.x + door.width / 2);
+    expect(w.cameraY).toBeLessThan(304 - 32);
+    expect(w.cameraY + w.viewHeight).toBeGreaterThan(door.z!);
+  }
+});
+
+it('keeps the far disk and its light on the high wall beyond a standing jump', () => {
+  const { w, frame } = session(60);
+  w.enterZoneImmediate('fn_range', 1310, 560);
+  const zone = w.getZone();
+  expect(zone.width).toBe(1720);
+  expect(zone.objects.find(o => o.id === 'fn_far')).toMatchObject({ x:1310, z:560, alt:204, radius:21 });
+  expect(zone.lights).toContainEqual(expect.objectContaining({ x:1310, y:304 }));
+  let peak = 0;
+  for (let i = 0; i < 90; i++) {
+    frame({ jumpJustPressed: i === 0 });
+    peak = Math.max(peak, w.player.alt);
+  }
+  expect(peak).toBeGreaterThan(0);
+  expect(peak).toBeLessThan(204);
 });
 
 it('blocks skipped steps and never awards repeated pickups', () => {

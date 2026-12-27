@@ -7,11 +7,13 @@ const chasm = { x: 1010, width: 70, zMin: 490, zMax: 640 };
 const wall = chasm.zMin;
 const meds = { x: 1270, z: lane };
 const food = { x: 1418, z: 540 };
+const highTarget = { x: 1310, z: lane, alt: 204, radius: 21 };
+const controlWall = 525;
 const watchEntry = { zoneId: 'fn_watch', x: 440, z: 560 };
 const watchFire = { x: 220, z: 525 };
 const spawn = (zoneId: string): NightSpawn => ({ zoneId, x: 145, z: lane });
-const lamp = (x: number, color = 0xffb770) =>
-  ({ x, y: 432, z: 499, radius: 226, color, intensity: 0.88 });
+const lamp = (x: number, color = 0xffb770, wallZ = wall) =>
+  ({ x, y: wallZ - 58, z: wallZ + 9, radius: 226, color, intensity: 0.88 });
 
 function room(id: string, name: string, subtitle: string, width: number, biome: NightZone['biome'],
   index: number, objects: NightObject[], next: NightSpawn, label: string, requires: string[], hint: string): NightZone {
@@ -46,18 +48,23 @@ export function createTutorial(snowSpawn: NightSpawn): NightMap {
       items: [{ id: 'pistol', count: 1 }, { id: 'ammo_45', count: 16 }] },
     { id: 'fn_near', kind: 'target_near', label: '近靶', x: 660, z: lane, width: 82, height: 106, radius: 32 },
     { id: 'fn_refill', kind: 'sign', label: '远射线 · 缺弹自动补给', x: 960, z: wall },
-    { id: 'fn_far', kind: 'target_far', label: '远靶', x: 1310, z: lane, width: 52, height: 106, radius: 18,
+    { id: 'fn_far', kind: 'target_far', label: '远靶', ...highTarget, width: 52, height: 106,
       requires: ['fn_near'] },
   ], spawn('fn_control'), '进入控制室', ['fn_pistol', 'fn_near', 'fn_far'], '用手枪依次命中近靶和远靶');
-  range.lights = [lamp(295), lamp(660, 0xff715a), lamp(960), lamp(1310, 0x6de8ff)];
+  range.exits[0].x = 1440;
+  range.lights = [lamp(295), lamp(660, 0xff715a), lamp(960),
+    { ...lamp(highTarget.x, 0x6de8ff), y: highTarget.z - highTarget.alt - 52 }];
 
   const control = room('fn_control', '风闸控制室', '扳下墙边的开关', 1350, 'hospital', 2, [
     { id: 'fn_ordnance', kind: 'loot', label: '步枪弹与手雷', x: 430, z: lane,
       items: [{ id: 'ammo_9mm', count: 30 }, { id: 'grenade', count: 2 }] },
-    { id: 'fn_power', kind: 'switch', label: '风闸电源', x: 905, z: wall, radius: 30, requires: ['fn_ordnance'], hint: '先拿左边的步枪弹和手雷' },
+    { id: 'fn_power', kind: 'switch', label: '风闸电源', x: 905, z: controlWall, radius: 30, requires: ['fn_ordnance'], hint: '先拿左边的步枪弹和手雷' },
   ], spawn('fn_crossing'), '推开风闸', ['fn_ordnance', 'fn_power'], '拿走弹药，再打开风闸电源');
-  control.lights = [lamp(430), lamp(905, 0x7de1ff)];
-  control.props = [{ type: 'table', x: 658, z: 615, width: 115, height: 46 }];
+  control.zMin = controlWall;
+  control.zMax = 595;
+  control.exits[0].z = controlWall;
+  control.lights = [lamp(430, undefined, controlWall), lamp(905, 0x7de1ff, controlWall)];
+  control.props = [{ type: 'table', x: 658, z: 594, width: 115, height: 46 }];
 
   const crossing = room('fn_crossing', '背风道口', '风里有一扇亮着的窗', 2260, 'highway', 3, [
     { id: 'fn_coat', kind: 'loot', label: '巡路人的防寒衣', x: 1700, z: lane, items: [{ id: 'coat', count: 1 }] },
@@ -132,18 +139,18 @@ export function tutorialHint(w: FirstNightWorld): string {
       if (p.weaponSlot !== 2 || p.unarmed) return keyLabel('Digit2') + ' 切换手枪';
       if (p.reloading) return '装弹中 · 留在射击线附近';
       if (!p.mags.pistol) return keyLabel('KeyR') + ' 装填手枪';
-      if (Math.abs(p.z - lane) > 30) return (p.z > lane ? '↑' : '↓') + ' 与靶架站在同一排';
+      if (Math.abs(p.z - lane) > 30) return (p.z > lane ? '↑' : '↓') + (f.fn_near ? ' 回到通道中间' : ' 与靶架站在同一排');
       if (!f.fn_near) {
         if (p.x < 511 || p.x > 596) return (p.x < 511 ? '→ ' : '← ') + '走到近靶前的蓝线';
         return p.aiming ? '对准近靶红心 · 左键射击' : '指向近靶红心 · 左键开火并保持瞄准';
       }
-      if (p.x < 921) return '→ 向右走到黄色线';
+      if (p.x < 921) return '→ 向右走到黄色线 · 远靶在右上方';
       if (p.x > 1015) return '← 退回黄色线';
       if (!p.aiming) return '点一次右键瞄准 · 松开后准星继续收紧';
       return p.crosshairSpread > 0.045 ? '等准星收紧 · 再点右键退出' : '对准靶心点左键 · 再点右键退出';
     case 'fn_control':
       if (!f.fn_ordnance) return interact(430, '拿步枪弹和手雷');
-      if (!f.fn_power) return interact(905, '拉下风闸开关', wall);
+      if (!f.fn_power) return interact(905, '拉下后墙风闸开关', zone.zMin);
       break;
     case 'fn_crossing':
       if (p.x < 1320 && !f.fn_coat) return '风雪正在带走体温 · 按住 ' + sprint + ' 向右跑';

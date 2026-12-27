@@ -47,6 +47,8 @@ it('retains the canvas down position separately from later mouse movement until 
 it.each([20, 60, 120])('uses the down position for one full-spread shot then follows the cursor at %i Hz', hz => {
   for (const zoom of [1, 1.55]) for (const side of [-1, 1]) {
     const w = range();
+    // Keep both +/-220 clicks on screen at maximum zoom with the gate in view.
+    w.enterZoneImmediate('fn_range', 1000, 560);
     w.setCameraZoom(zoom);
     const p = w.player;
     const point = (dx: number) => ({x: (p.x + dx - w.cameraX)*zoom, y: (p.y - 92 - w.cameraY)*zoom});
@@ -159,7 +161,7 @@ it('asks for tighter aim on a premature far hit without suggesting an aim toggle
   w.night.flags.fn_near = true;
   const rng = vi.spyOn(Math, 'random').mockReturnValue(.5);
   try {
-    tick(w, {...click, aimScreen: {x: (1310-w.cameraX)*w.cameraZoom, y: (508-w.cameraY)*w.cameraZoom}});
+    tick(w, {...click, aimScreen: {x: (1310-w.cameraX)*w.cameraZoom, y: (304-w.cameraY)*w.cameraZoom}});
     tick(w, {}, 7);
   } finally { rng.mockRestore(); }
   expect(w.player.aiming).toBe(true);

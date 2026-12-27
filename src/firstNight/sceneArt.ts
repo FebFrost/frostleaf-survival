@@ -48,7 +48,9 @@ export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refr
   const bg = sceneName(zone.background), ground = sceneName(zone.groundPlane);
   const fallback = (bg === 'cabin_room_v2' || bg === 'loft_room_v2') && !loaded.has(bg)
     ? 'cabin_wall' : undefined;
-  for (const key of [bg, ground, fallback]) {
+  // Request each wide painting only on first visiting its room.
+  const wall = zone.id === 'fn_control' ? 'control_wall' : zone.id === 'fn_range' ? 'range_wall' : undefined;
+  for (const key of [bg, ground, fallback, wall]) {
     if (!key || loaded.has(key)) continue;
     // Do not wait for fallback art before showing a finished room.
     void textureFor(key).then(texture => {
@@ -59,6 +61,7 @@ export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refr
     background: bg ? loaded.get(bg) : undefined,
     ground: ground ? loaded.get(ground) : undefined,
     fallback: fallback ? loaded.get(fallback) : undefined,
+    wall: wall ? loaded.get(wall) : undefined,
   };
 }
 

@@ -1,7 +1,9 @@
 """Headless browser route. Only reads __FIRST_NIGHT_STATE__ and uses browser controls."""
 import os
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urljoin
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 def play(page):
@@ -130,20 +132,59 @@ def play(page):
     leave()
     interact("fn_pistol")
     rect=page.locator("#canvas-mount canvas").first.bounding_box()
-    def aim(x):
-        c=state()["camera"]
-        page.mouse.move(rect["x"]+(x-c["x"])*c["zoom"]*rect["width"]/1280,
-                        rect["y"]+(506-c["y"])*c["zoom"]*rect["height"]/720)
-    for x,tx,flag in [(535,660,"fn_near"),(990,1310,"fn_far")]:
+    def screen(w,x,y):
+        c=w["camera"]
+        return (rect["x"]+(x-c["x"])*c["zoom"]*rect["width"]/w["viewport"]["WIDTH"],
+                rect["y"]+(y-c["y"])*c["zoom"]*rect["height"]/w["viewport"]["HEIGHT"])
+    def center(target):
+        return target["x"],target["z"]-target.get("alt",0)-52
+    def aim(target):
+        page.mouse.move(*screen(state(),*center(target)))
+    def settle():
+        wait(f"w.time>{state()['time']+.55}")
+    def check_lamps(door,opened,target=None):
+        # Inspect the rendered lenses, independently of the quest flags.
+        w=state()
+        image=Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+        # Door lamp is 177 units above the sill at back-wall depth scale 0.88.
+        lights=[("gate",door["x"],door["z"]-177*.88)]
+        if target:
+            tx,ty=center(target)
+            lights.append(("target",tx+target["radius"]+20,ty))
+        for label,wx,wy in lights:
+            x,y=map(round,screen(w,wx,wy))
+            pixels=[image.getpixel((u,v)) for u in range(x-12,x+12) for v in range(y-6,y+6)]
+            red=sum(r>150 and r>g+55 for r,g,b in pixels)
+            green=sum(g>150 and g>r+45 for r,g,b in pixels)
+            print(w["zoneId"],label,"lamp red/green",red,green,flush=True)
+            assert (green if opened else red)>30
+    near,far,line=obj("fn_near"),obj("fn_far"),obj("fn_refill")
+    gate=state()["exits"][0]
+    assert center(far)==(1310,304) and far["radius"]==21
+    assert (gate["x"],gate["z"])==(1440,490)
+    for target in (near,far):
+        flag=target["id"]
         if flag=="fn_far":
-            move(950,sprint=False)
+            move(line["x"],sprint=False)
+            settle()
             held=state()
             assert held["player"]["aiming"] and "对准靶心点左键" in held["hint"]
+            assert abs(held["player"]["x"]-line["x"])<25
+            assert held["night"]["flags"]["fn_near"] and not held["night"]["flags"].get(flag)
+            for x,y in [(far["x"]-far["radius"],center(far)[1]-far["radius"]),
+                        (far["x"]+far["radius"],center(far)[1]+far["radius"]),
+                        (gate["x"]-gate["width"]/2,gate["z"]-180),
+                        (gate["x"]+gate["width"]/2,gate["z"])]:
+                sx,sy=screen(held,x,y)
+                assert rect["x"]<sx<rect["x"]+rect["width"] and rect["y"]<sy<rect["y"]+rect["height"]
             shot("05-walk")
+            check_lamps(gate,False,far)
             print("walk to yellow line still aiming PASS",flush=True)
-        move(x)
+            move(line["x"]+24)
+        else:
+            move(near["x"]-125)
         wait("w.player.attackCooldown<=0 && !w.player.reloading")
-        aim(tx)
+        aim(target)
         assert not state()["player"]["aiming"]
         if flag=="fn_far":
             assert "点一次右键瞄准" in state()["hint"]
@@ -153,13 +194,13 @@ def play(page):
             page.mouse.up(button="right")
             wait("w.player.aiming && w.player.crosshairSpread < .02")
             assert state()["player"]["crosshairSpread"] < initial
-            aim(tx)
+            aim(target)
             shot("05-aim")
         else:
             assert state()["equipped"]=="pistol"
             shot("05-ready")
         for attempt in range(4):
-            aim(tx)
+            aim(target)
             rounds=state()["player"]["mags"]["pistol"]
             page.mouse.down()
             page.mouse.up()
@@ -176,9 +217,16 @@ def play(page):
             page.mouse.down(button="right")
             page.mouse.up(button="right")
             wait("!w.player.aiming")
+            settle()
+            shot("05-gate-open")
+            check_lamps(gate,True,far)
             print("right-click aim, release, focus, hit and exit PASS",flush=True)
-    leave()
+    leave("fn_control")
+    power=obj("fn_power")
+    assert power["z"]==state()["exits"][0]["z"]==525
     interact("fn_ordnance")
+    assert all(any(s and s["id"]==i["id"] and s["count"]>=i["count"]
+                   for s in state()["inventory"]["slots"]) for i in obj("fn_ordnance")["items"])
     ex=state()["exits"][0]
     move(ex["x"])
     move(ex["z"],"z")
@@ -187,8 +235,14 @@ def play(page):
     key("e")
     wait(f"w.time>{before}+0.1")
     assert state()["zoneId"]=="fn_control" and state()["transitionState"]=="none"
+    settle()
+    shot("06-locked")
+    check_lamps(ex,False)
     interact("fn_power")
-    leave()
+    settle()
+    shot("06-powered")
+    check_lamps(ex,True)
+    leave("fn_crossing")
     move(obj("fn_coat")["x"])
     shot("06-cold")
     interact("fn_coat")

@@ -5,7 +5,8 @@ type Trend = -2 | -1 | 0 | 1 | 2;
 export const FOOD_HEAL = 8;
 export const FROST_THRESHOLD = 33;
 const EPS = 1e-8;
-const PERIOD = 3;
+const FROST_PERIOD = 5;
+const RECOVERY_PERIOD = 3;
 const REST_DELAY = 10;
 
 export function createSurvival(): SurvivalState {
@@ -37,8 +38,7 @@ function climate(ctx: SurvivalContext): { target: number; speed: number } {
   if (ctx.fire) return { target: 38.5, speed: 0.65 };
   if (!ctx.outdoor) return { target: 37, speed: 0.09 };
 
-  // Keep the crossing cold even at half intensity with a brief stop for the coat.
-  const outdoorScale = 0.77;
+  const outdoorScale = 0.57;
   const exposure = ctx.blizzard ? (ctx.coat ? 0.2 : 0.32) : (ctx.coat ? 0.03 : 0.12);
   return { target: 30, speed: exposure * outdoorScale * ctx.intensity * (1 + ctx.night * 0.5) };
 }
@@ -63,9 +63,9 @@ export function stepSurvival(state: SurvivalState, ctx: SurvivalContext, dt: num
   } else if (start <= FROST_THRESHOLD) {
     seconds += Math.min(dt, (FROST_THRESHOLD - start) / speed);
   }
-  const ticks = Math.floor((seconds + EPS) / PERIOD);
+  const ticks = Math.floor((seconds + EPS) / FROST_PERIOD);
   state.frostSeconds = state.temperature > FROST_THRESHOLD + EPS
-    ? 0 : Math.max(0, seconds - ticks * PERIOD);
+    ? 0 : Math.max(0, seconds - ticks * FROST_PERIOD);
   return ticks * 4;
 }
 
@@ -81,8 +81,8 @@ export function stepRecovery(
 
   let seconds = (state.restSeconds ?? 0) + dt;
   let healed = 0;
-  while (seconds + EPS >= REST_DELAY + PERIOD) {
-    seconds -= PERIOD;
+  while (seconds + EPS >= REST_DELAY + RECOVERY_PERIOD) {
+    seconds -= RECOVERY_PERIOD;
     healed += Math.min(5, missingHp - healed);
     state.hunger -= 3;
     if (healed >= missingHp || hungerBand(state) === 'hungry') {

@@ -16,7 +16,7 @@ function range() {
   expect(w.player.mags.pistol).toBe(8);
   return w;
 }
-const aim = (w:FirstNightWorld, x:number, y=508) => ({
+const aim = (w:FirstNightWorld, x:number, y=x===1310 ? 304 : 508) => ({
   x:(x-w.cameraX)*w.cameraZoom, y:(y-w.cameraY)*w.cameraZoom,
 });
 
@@ -115,6 +115,7 @@ it('measures physical disk strikes independently from tutorial credit at three r
         const n=300;
         for(let i=0;i<n;i++) {
           w.enterZoneImmediate('fn_range',target-distance,560);
+          w.setCameraZoom(1); // Keep the entire 540-unit shot in frame.
           w.night.flags.fn_near=far;
           w.night.flags.fn_far=false;
           w.player.attackCooldown=0;

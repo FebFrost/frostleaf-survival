@@ -1,46 +1,64 @@
 import { MemoryStorage } from '../core/save';
-import { NightJournal } from './journal';
+import { SNOW_ID, TUTORIAL_ID } from './contracts';
+import { tutorialRefill } from './tutorial';
 import type { FirstNightWorld } from './world';
 
-// One isolated journey per page load. Settings keep their usual storage.
-export const storage = new MemoryStorage();
-
-const entrances = {
+const stops: Record<string, [outside: string, inside?: string]> = {
+  hall: [TUTORIAL_ID],
+  range: ['fn_range'],
+  control: ['fn_control'],
+  cold: ['fn_crossing'],
+  trail: [SNOW_ID],
   works: ['fn_siding', 'fn_works'],
-  cabin: ['fn_snow_start', 'fn_snow_start_room'],
+  cabin: [SNOW_ID, 'fn_snow_start_room'],
   clinic: ['fn_clinic', 'fn_clinic_room'],
   stairs: ['fn_village', 'fn_village_house'],
-} as const;
+};
 
 export function getTrial(name: string | null) {
-  if (!name || !Object.hasOwn(entrances, name)) return null;
-  const [outside, inside] = entrances[name as keyof typeof entrances];
-  return { storage, prepare: (world: FirstNightWorld) => prepare(world, outside, inside) };
+  if (!name || !Object.hasOwn(stops, name)) return null;
+  const [outside, inside] = stops[name];
+  return {
+    storage: new MemoryStorage(),
+    prepare: name === 'hall' ? null : (world: FirstNightWorld) => prepare(world, outside, inside),
+  };
 }
 
-function prepare(world: FirstNightWorld, outside: string, inside: string) {
+function prepare(world: FirstNightWorld, outside: string, inside?: string) {
   world.startNew(1217);
-  // Use the real pickups so the inventory, equipment and collection flags agree.
-  for (const zone of Object.values(world.zones)) {
-    if (!zone.tutorial) continue;
+  // Follow the real exits, stopping before touching anything in the requested lesson.
+  while (world.getZone().tutorial && world.currentZoneId !== outside) {
+    const zone = world.getZone();
+    const exit = zone.exits[0];
     for (const obj of zone.objects) {
-      if (obj.kind === 'loot') {
-        world.enterZoneImmediate(zone.id, obj.x, obj.z, obj.alt);
+      if (!exit.requires?.includes(obj.id)) continue;
+      world.enterZoneImmediate(zone.id, obj.x, obj.z, obj.alt);
+      if (obj.kind === 'loot' || obj.kind === 'switch') {
         if (world.getActiveInteractPrompt()?.id !== obj.id || !world.tryInteract())
-          throw new Error('Trial pickup unavailable: ' + obj.id);
+          throw new Error('Trial interaction unavailable: ' + obj.id);
+        tutorialRefill(world);
+      } else if (obj.kind === 'fire') {
+        if (world.nearFire) world.night.flags[obj.id] = true;
+      } else {
+        world.hitObject(obj.id, obj.hp ?? 1);
       }
     }
-    for (const exit of zone.exits)
-      for (const flag of exit.requires ?? []) world.night.flags[flag] = true;
+    if (exit.requires?.some(id => !world.night.flags[id]))
+      throw new Error('Incomplete trial prerequisites: ' + exit.id);
+    world.enterZoneImmediate(exit.targetZone, exit.targetX, exit.targetZ, exit.targetAlt);
   }
   const yard = world.getZone(outside);
-  const door = yard.exits.find(e => e.kind === 'door' && e.targetZone === inside && !e.requires?.length);
-  if (!door) throw new Error('Missing trial entrance: ' + inside);
-  const anchor = { zoneId: yard.id, x: door.x, z: (door.z ?? yard.zMin) + 24 };
-  world.enterZoneImmediate(yard.id, anchor.x, anchor.z);
-  if (!new NightJournal(storage).write('manual', {
-    anchor, zoneId: yard.id, zoneName: yard.name, time: world.time,
-    night: world.night, player: world.player, inventory: world.inventory.serialize(),
-    runtime: world.zoneRuntimes,
-  })) throw new Error('Could not create trial checkpoint');
+  if (inside) {
+    const door = yard.exits.find(e => e.kind === 'door' && e.targetZone === inside && !e.requires?.length);
+    if (!door) throw new Error('Missing trial entrance: ' + inside);
+    world.enterZoneImmediate(outside, door.x, (door.z ?? yard.zMin) + 24);
+  } else if (outside === SNOW_ID) {
+    const sign = yard.objects.find(o => o.kind === 'sign')!;
+    // Leave space for the snow trail's directional chevrons beside the sign.
+    world.enterZoneImmediate(outside, sign.x - 194, yard.floorY);
+  } else if (outside === 'fn_crossing') {
+    const coat = yard.objects.find(o => o.items?.some(i => i.id === 'coat'))!;
+    world.enterZoneImmediate(outside, coat.x - 60, coat.z);
+  }
+  if (!world.saveManual()) throw new Error('Could not create trial checkpoint');
 }

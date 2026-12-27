@@ -1,4 +1,7 @@
 import type { PlayerState } from '../core/types';
+import { coverUnderfoot } from '../core/coverActions';
+import { CONFIG } from '../data/config';
+import { coverForZone } from '../data/cover';
 import type { NightPoint, NightState, NightZone } from './contracts';
 import type { NightSnapshot } from './journal';
 import { roomKey } from './roomView';
@@ -39,11 +42,28 @@ function landing(room: NightZone, zones: Record<string,NightZone>) {
   return inRoom(room,point) ? point : fallback;
 }
 
+// Old control-room saves can be on either removed strip or on the former table.
+// Retain X where possible, without clamping a player onto the wall switch/exit.
+function controlLanding(room:NightZone, p:NightPoint, data:NightSnapshot, zones:Record<string,NightZone>) {
+  const boxes = coverForZone(room).filter(b => b.solid && data.runtime[room.id]?.coverHp[b.id] !== 0);
+  const blocked = (x:number,z:number,alt:number) => boxes.some(b =>
+    b.top > alt && b.bottom < alt + CONFIG.PLAYER_HEIGHT && coverUnderfoot(b,x,z,CONFIG.PLAYER_WIDTH/2));
+  if (inRoom(room,p) && !blocked(p.x,p.z,p.alt ?? 0)) return;
+  const x = Math.max(40,Math.min(room.width-40,p.x));
+  for (const z of [room.floorY,room.zMax,room.zMin]) {
+    if (!blocked(x,z,0)) return {x,z,alt:0};
+  }
+  return landing(room, zones);
+}
+
 // v1 stores a runtime for every generated zone, including unvisited ones. Old
 // rooms predate the loft runtimes. Their loot IDs survive the move upstairs.
 export function migrateRooms(data: NightSnapshot, zones: Record<string,NightZone>) {
   const anchorRoom = zones[data.anchor.zoneId];
-  if (roomKey(anchorRoom) && !inRoom(anchorRoom,data.anchor)) {
+  if (anchorRoom.id === 'fn_control') {
+    const retry = controlLanding(anchorRoom,data.anchor,data,zones);
+    if (retry) Object.assign(data.anchor,retry);
+  } else if (roomKey(anchorRoom) && !inRoom(anchorRoom,data.anchor)) {
     Object.assign(data.anchor,landing(anchorRoom,zones));
   }
   const home = data.night.home;
@@ -53,12 +73,18 @@ export function migrateRooms(data: NightSnapshot, zones: Record<string,NightZone
   }
 
   const room = zones[data.zoneId];
-  if (!roomKey(room)) return;
   const p = data.player;
-  const legacy = Object.values(zones).some(z => z.nodeType === 'loft' && !data.runtime[z.id]);
-  if (!legacy && inRoom(room,p)) return;
+  if (room.id === 'fn_control') {
+    const point = controlLanding(room,p,data,zones);
+    if (!point) return;
+    Object.assign(p,point);
+  } else {
+    if (!roomKey(room)) return;
+    const legacy = Object.values(zones).some(z => z.nodeType === 'loft' && !data.runtime[z.id]);
+    if (!legacy && inRoom(room,p)) return;
+    Object.assign(p,landing(room,zones));
+  }
 
-  Object.assign(p,landing(room,zones));
   p.onGround = true;
   p.locomotion = 'IDLE';
   p.jumpBufferTimer = p.dropThroughTimer = p.movementHoldTimer = p.coyoteTimer = 0;

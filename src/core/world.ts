@@ -144,7 +144,7 @@ export class GameWorld {
       ? Math.max(-130, Math.min(130, p.aimOffsetX * 0.32))
       : p.facing * 45;
     const maxX = Math.max(0, zone.width - this.viewWidth);
-    const targetX = Math.max(0, Math.min(maxX, p.x + lead - this.viewWidth / 2));
+    let targetX = Math.max(0, Math.min(maxX, p.x + lead - this.viewWidth / 2));
     // Let the player cross the floor without bobbing the camera on each jump.
     const maxY = VIEWPORT.HEIGHT - this.viewHeight;
     const tower = this.cameraTop < 0;
@@ -152,9 +152,24 @@ export class GameWorld {
     const centerY = p.y - this.viewHeight * 0.59;
     const climbY = snap || p.onGround ? centerY
       : Math.max(centerY - 36, Math.min(this.cameraY, centerY + 62));
-    const targetY = tower
+    let targetY = tower
       ? Math.max(this.cameraTop, Math.min(maxY, climbY))
       : Math.max(0, Math.min(maxY, p.z - this.viewHeight * 0.73, p.y - 185));
+    if (nightCombat(this)) {
+      if (zone.id === 'fn_range') {
+        // Ease into a stable sightline before the firing stripe. The player
+        // can turn or back up without pushing the gate lamp under the HUD.
+        const t = Math.max(0, Math.min(1, (p.x - 550) / 320, (1300 - p.x) / 245));
+        const weight = t * t * (3 - 2 * t);
+        const right = zone.exits[0].x + 108;
+        targetX += (Math.max(0, Math.min(maxX, right - this.viewWidth)) - targetX) * weight;
+        const sightline = 304 - 196 / this.cameraZoom;
+        const feet = Math.min(p.z - this.viewHeight + 36, 304 - 164 / this.cameraZoom);
+        targetY += (Math.max(0, Math.min(maxY, Math.max(sightline, feet))) - targetY) * weight;
+      } else if (zone.id === 'fn_control') {
+        targetY = Math.max(0, zone.zMax + 72 - this.viewHeight);
+      }
+    }
     this.cameraX += (targetX - this.cameraX) * (snap ? 1 : 1 - Math.exp(-9 * dt));
     this.cameraY += (targetY - this.cameraY) * (snap ? 1 : 1 - Math.exp(-6 * dt));
     // Catch long falls before the player's feet pass beneath the HUD.

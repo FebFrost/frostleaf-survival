@@ -3,6 +3,7 @@ import { RELAY_TOWER } from '../data/relayTower';
 import { NightScenery } from '../firstNight/scenery';
 import { sceneArt } from '../firstNight/sceneArt';
 import { backgroundTravel, roomKey } from '../firstNight/roomView';
+import { tutorialWall } from '../firstNight/tutorialWall';
 import { RoomPainting } from '../firstNight/roomPainting';
 import type { FirstNightWorld } from '../firstNight/world';
 import { pitProjection } from './pitProjection';
@@ -826,7 +827,9 @@ export class HD2DRenderer {
     this.paintedWall?.destroy({ children: true, texture: true, textureSource: false });
     const room = first && roomKey(zone);
     this.paintedWall = room && custom?.background ? new RoomPainting(zone, room, bgTex)
-      : custom?.background || custom?.fallback ? undefined : roomWall(zone, bgTex);
+      : custom?.background || custom?.fallback ? undefined
+      : (first && tutorialWall(zone, bgTex, this.tex(zone.id === 'fn_tutorial' ? 'bg_base_1f' : 'bg_bunker'), custom?.wall))
+        ?? roomWall(zone, bgTex);
     this.bgTiling.visible = !this.paintedWall;
     if (this.paintedWall) this.groundContainer.addChild(this.paintedWall);
     this.bgTiling.texture = bgTex;
@@ -838,7 +841,8 @@ export class HD2DRenderer {
 
     // 2. Render bespoke 2.5D Perspective Ground Plane spanning [zone.zMin .. zone.zMax + 14]
     const gTex = custom?.ground ?? this.tex(whiteLine ? 'ground_' + zone.biome : this.groundKeyForZone(zone));
-    const groundSpanH = Math.max(108, zone.zMax - zone.zMin + 22);
+    const groundSpanH = first && zone.id === 'fn_control' ? zone.zMax - zone.zMin + 18
+      : Math.max(108, zone.zMax - zone.zMin + 22);
     if (!(this.paintedWall instanceof RoomPainting)) this.drawGround(world, zone, gTex, groundSpanH, !!custom?.ground);
     this.populateZone(world, zone, first);
   }
@@ -874,7 +878,7 @@ export class HD2DRenderer {
     });
     trim.rect(0, frontEdgeY, zone.width, Math.max(0, VIEWPORT.HEIGHT - frontEdgeY + 20)).fill({
       color: 0x070a11,
-      alpha: 0.86,
+      alpha: this.paintedWall && zone.id === 'fn_control' ? 0.45 : 0.86,
     });
 
     // Left & right zone edge boundary strips

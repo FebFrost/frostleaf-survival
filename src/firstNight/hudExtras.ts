@@ -2,7 +2,8 @@ import { settings } from '../engine/settings';
 import type { WeaponId } from '../core/types';
 import type { FirstNightWorld } from './world';
 import { equippedId, equipWeapon, handWeapon, NIGHT_WEAPONS } from './combat';
-import { FROST_THRESHOLD, hungerBand, temperatureBand, temperatureTrend } from './survival';
+import { FROST_THRESHOLD, hungerBand, temperatureTrend } from './survival';
+import type { SurvivalState } from './contracts';
 import './hudExtras.css';
 
 export function dawnCountdown(world: FirstNightWorld) {
@@ -20,14 +21,44 @@ export function nightObjective(world: FirstNightWorld) {
 }
 
 export function survivalNotice(world: FirstNightWorld) {
-  const s = world.night.survival;
-  const band = temperatureBand(s);
-  const trend = temperatureTrend(s);
-  const freezing = s.temperature <= FROST_THRESHOLD;
-  const temp = band !== 'normal' || trend !== 0
-    ? `<span class="${freezing ? 'danger' : ''}">${freezing ? '冻伤 ' : ''}${s.temperature.toFixed(1)}°C ${['↓↓','↓','→','↑','↑↑'][trend + 2]}</span>` : '';
-  const hunger = hungerBand(s) === 'hungry' ? '<span class="danger">饥饿</span>' : '';
-  return temp + hunger;
+  return hungerBand(world.night.survival) === 'hungry' ? '<span class="danger">饥饿</span>' : '';
+}
+
+// Give the cold range more travel. The fixed long index marks normal body temperature.
+export function temperaturePosition(t:number) {
+  return Math.max(0,Math.min(100,t <= 37 ? (t-30)*75/7 : 75+(t-37)*25/2));
+}
+
+export function temperatureGauge() {
+  return `<div class="night-thermo" role="meter" aria-label="体温" aria-valuemin="30" aria-valuemax="39">
+    <span class="thermo-alert">! 冻伤</span>
+    <svg class="thermo-cold" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none">
+      <path d="M12 0v24M2 6l20 12M2 18 22 6M8 2l4 4 4-4M8 22l4-4 4 4M2 11l5-2-1-5M22 13l-5 2 1 5M6 20l1-5-5-2M18 4l-1 5 5 2"/>
+    </svg>
+    <div class="thermo-track" style="--frost:${temperaturePosition(FROST_THRESHOLD)}%">
+      <i class="thermo-cursor"></i>
+    </div>
+    <svg class="thermo-hot" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M11 1c1 7-10 11-6 18q2 3 6 4c-4-4 1-6 2-11 5 6 3 9 1 11 7-2 8-9 5-15l-2 4Q17 5 11 1"/>
+    </svg>
+    <span class="thermo-value"></span>
+  </div>`;
+}
+
+export function updateTemperature(root:HTMLElement, state:SurvivalState) {
+  const gauge = root.querySelector<HTMLElement>('.night-thermo')!;
+  const t = state.temperature;
+  const trend = ['↓↓','↓','→','↑','↑↑'][temperatureTrend(state)+2];
+  const freezing = t <= FROST_THRESHOLD;
+  const label = `${t.toFixed(1)}°C ${trend}`;
+  const pos = temperaturePosition(t).toFixed(2)+'%';
+  if (gauge.style.getPropertyValue('--cursor') !== pos) gauge.style.setProperty('--cursor',pos);
+  const value = gauge.querySelector('.thermo-value')!;
+  if (value.textContent === label && freezing === gauge.classList.contains('freezing')) return;
+  value.textContent = label;
+  gauge.classList.toggle('freezing',freezing);
+  gauge.setAttribute('aria-valuenow',t.toFixed(1));
+  gauge.setAttribute('aria-valuetext',freezing ? '冻伤 '+label : label);
 }
 
 export function foodPill(count:number) {

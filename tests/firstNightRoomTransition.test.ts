@@ -20,6 +20,55 @@ function setup(storage = new MemoryStorage()) {
   return {w,storage,step,slot};
 }
 
+it.each([[905,490],[658,615],[1242,640],[658,590]])('migrates the old control-room player and checkpoint at %i,%i without losing the switch or supplies', (x,z) => {
+  const {w,storage,slot,step} = setup();
+  const room = w.zones.fn_control;
+  const supply = room.objects.find(o=>o.id==='fn_ordnance')!;
+  const power = room.objects.find(o=>o.id==='fn_power')!;
+  for (const o of [supply,power]) {
+    w.enterZoneImmediate(room.id,o.x,o.z);
+    expect(w.tryInteract()).toBe(true);
+  }
+  expect(w.saveManual()).toBe(true);
+  const old = slot();
+  old.anchor = {zoneId:room.id,x,z};
+  Object.assign(old.player,{x,z,alt:z===615 ? 40 : 0});
+  const original = JSON.stringify(old);
+  storage.setItem(key('manual'),original);
+  w.startNew(42);
+  expect(w.continueGame()).toBe(true);
+  expect(w.currentZoneId).toBe(room.id);
+  expect(w.player).toMatchObject({x,z:room.floorY,alt:0,onGround:true});
+  expect(w.night.flags).toMatchObject({fn_ordnance:true,fn_power:true});
+  expect(w.inventory.serialize()).toEqual(old.inventory);
+  expect(w.saveManual('manual2')).toBe(true);
+  expect(slot('manual2').anchor).toMatchObject({zoneId:room.id,x,z:room.floorY,alt:0});
+  expect(storage.getItem(key('manual'))).toBe(original);
+  Object.assign(w.player,{dead:true,hp:0,respawnTimer:.01});
+  step(2);
+  expect(w.currentZoneId).toBe(room.id);
+  expect(w.player).toMatchObject({dead:false,x,z:room.floorY});
+  for(let i=0;i<24;i++) w.step(1/60,{...idle,moveX:-1});
+  expect(w.player.x).toBeLessThan(x-20);
+  const door = room.exits[0];
+  w.enterZoneImmediate(room.id,door.x,door.z);
+  expect(w.tryInteract()).toBe(true);
+  step(40);
+  expect(w.currentZoneId).toBe(door.targetZone);
+});
+
+it('preserves a valid control-room position and the locked door in a fresh slot', () => {
+  const {w} = setup();
+  const room = w.zones.fn_control;
+  const door = room.exits[0];
+  w.enterZoneImmediate(room.id,door.x,door.z);
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame()).toBe(true);
+  expect(w.player).toMatchObject({x:door.x,z:door.z});
+  expect(w.tryInteract()).toBe(false);
+  expect(w.transitionState).toBe('none');
+});
+
 it.each([[900,560],[1192,490]])('recovers the old watch checkpoint and player at x=%i z=%i via the one-way entrance', (x,z) => {
   const {w,storage,slot,step} = setup();
   w.night.stage='home';

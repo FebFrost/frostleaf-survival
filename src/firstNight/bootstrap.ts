@@ -41,11 +41,11 @@ async function bootstrap() {
   input.onToggleMap = () => { if (!locked()) hud.toggleMap(); };
   input.onToggleDebug = () => { if (!locked()) hud.toggleDebug(); };
   input.onTogglePause = () => hud.togglePauseOrClose();
-  if (trial) {
+  if (trial?.prepare) {
     trial.prepare(world);
     hud.loadNightSave('manual');
     world.drainEvents();
-  } else if (action === '#new') hud.startNight();
+  } else if (trial || action === '#new') hud.startNight();
   else if (action === '#continue') hud.loadNightSave();
   // A full navigation can require the next input to unlock Web Audio.
   for (const event of ['keydown','pointerdown']) window.addEventListener(event, () => sound.unlock(), {once:true});
