@@ -3,6 +3,7 @@ import { RELAY_TOWER } from '../data/relayTower';
 import { NightScenery } from '../firstNight/scenery';
 import { sceneArt } from '../firstNight/sceneArt';
 import type { FirstNightWorld } from '../firstNight/world';
+import { pitProjection } from './pitProjection';
 import { relayHardware } from './relayHardware';
 import { keyHints } from './settings';
 import {
@@ -356,10 +357,14 @@ export class HD2DRenderer {
   private promptTitle!: Text;
   private promptSub!: Text;
   private curtainGraphics = new Graphics();
+  private causePlate = new Container();
+  private causeBg = new Graphics();
+  private causeText!: Text;
 
   // Entity pools
   private playerRoot = new Container();
   private playerShadow = new Graphics();
+  private pitMask = new Graphics();
   private playerSprite!: Sprite;
   private knuckles = new Graphics();
   private traces: { x: number; y: number; tx: number; ty: number; age: number }[] = [];
@@ -448,7 +453,7 @@ export class HD2DRenderer {
     // Player root (added inside depthContainer on every zone build)
     this.playerSprite = new Sprite(this.tex('fl_base_idle_0'));
     this.playerSprite.anchor.set(124 / 256, 242 / 256);
-    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.knuckles, this.reloadRing);
+    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.knuckles, this.reloadRing, this.pitMask);
 
     // Supply beacon root
     this.supplyBeaconSprite = new Sprite(this.tex('fx_beacon'));
@@ -505,7 +510,14 @@ export class HD2DRenderer {
     this.promptContainer.addChild(this.promptBg, this.promptTitle, this.promptSub);
     this.promptContainer.visible = false;
 
-    this.screenOverlay.addChild(this.promptContainer, this.crosshairGraphics, this.curtainGraphics);
+    this.causeText = new Text({ text: '', style: {
+      fontFamily: '"Bahnschrift", "Microsoft YaHei", sans-serif',
+      fontSize: 19, fontWeight: 'bold', fill: 0xfff3f1, letterSpacing: 1,
+    } });
+    this.causeText.anchor.set(0.5);
+    this.causePlate.addChild(this.causeBg, this.causeText);
+    this.causePlate.visible = false;
+    this.screenOverlay.addChild(this.promptContainer, this.crosshairGraphics, this.curtainGraphics, this.causePlate);
 
     this.app.stage.addChild(
       this.bgContainer,
@@ -1367,7 +1379,14 @@ export class HD2DRenderer {
     const zone = world.getZone();
     const w = world.getEquippedWeapon();
 
-    this.playerRoot.visible = true;
+    const first = 'night' in world ? world as FirstNightWorld : undefined;
+    const pit = first?.fallPit;
+    this.playerRoot.visible = !(pit && p.dead);
+    if (!this.playerRoot.visible) return;
+    if (!pit && this.playerSprite.mask) {
+      this.playerSprite.mask = null;
+      this.pitMask.clear();
+    }
 
     const dScale = world.getDepthScale(p.z, zone);
     const skin = world.getActiveSkin(); // 'base' (#04 sleeveless) or 'coat' (#02 red-black jacket)
@@ -1377,6 +1396,25 @@ export class HD2DRenderer {
     let deathFrame = -1;
     let punch = false;
     this.knuckles.clear();
+    this.playerRoot.position.set(p.x, p.z);
+    this.playerRoot.zIndex = this.computeEntityZIndex(zone, p.x, p.z, p.alt, 1);
+    if (pit && first) {
+      this.playerShadow.clear();
+      this.reloadRing.clear();
+      const fall = pitProjection(pit, p.x, p.z, first.fallDepth, !!first.getZone().tutorial);
+      const { left, right, rim, bottom } = fall;
+      this.pitMask.clear().rect(-128, -192, 256, 192 + rim);
+      if (bottom > rim) this.pitMask.rect(left, rim, right - left, bottom - rim);
+      this.pitMask.fill(0xffffff);
+      if (!this.playerSprite.mask) this.playerSprite.mask = this.pitMask;
+      const scale = dScale * PLAYER_SPRITE_SCALE * fall.scale;
+      this.playerSprite.texture = this.tex(`fl_${skin}_jump_${p.vAlt < -130 ? 3 : 2}`);
+      this.playerSprite.position.set(fall.dx, fall.dy);
+      this.playerSprite.scale.set(p.facing * scale, scale);
+      this.playerSprite.alpha = fall.alpha;
+      this.playerSprite.tint = 0xffffff;
+      return;
+    }
     if (p.dead) {
       const elapsed = Math.max(0, CONFIG.RESPAWN_DELAY - p.respawnTimer);
       deathFrame = Math.min(5, Math.floor((elapsed / 0.78) * 6));
@@ -1444,9 +1482,6 @@ export class HD2DRenderer {
       const f = Math.floor(this.animClock * 4.5) % 4;
       texKey = `fl_${skin}_idle_${f}`;
     }
-
-    this.playerRoot.position.set(p.x, p.z);
-    this.playerRoot.zIndex = this.computeEntityZIndex(zone, p.x, p.z, p.alt, 1);
 
     this.playerSprite.texture = this.tex(texKey);
     this.playerSprite.position.set(0, -p.alt);
@@ -1963,7 +1998,7 @@ export class HD2DRenderer {
     }
 
     const p = world.player;
-    if (!p.dead) {
+    if (!p.dead && !('night' in world && (world as FirstNightWorld).fallPit)) {
       drawRadial(p.x, p.y - 46, 130, 185, 220, 245, 0.75);
 
       if (p.flashlightOn && darkness > 0.18) {
@@ -2007,7 +2042,9 @@ export class HD2DRenderer {
     const zoom = world.cameraZoom;
 
     // 1. Floating world-space [E] Interact Prompt
-    const prompt = world.getActiveInteractPrompt();
+    const first = 'night' in world ? world as FirstNightWorld : undefined;
+    const pit = first?.fallPit;
+    const prompt = pit ? null : world.getActiveInteractPrompt();
     if (prompt && !p.dead) {
       this.promptContainer.visible = true;
       this.promptTitle.text = keyHints(prompt.label);
@@ -2039,7 +2076,7 @@ export class HD2DRenderer {
     const cg = this.crosshairGraphics;
     cg.clear();
     const freeAim = nightCombat(world) && world.getEquippedWeapon().type === 'ranged';
-    if ((p.aiming || freeAim) && !p.dead) {
+    if ((p.aiming || freeAim) && !p.dead && !pit) {
       const cx = (p.x + p.aimOffsetX - camX) * zoom;
       const cy = (p.y - 52 + p.aimOffsetY - camY) * zoom;
       const distance = Math.max(0, Math.hypot(p.aimOffsetX, p.aimOffsetY) - 34);
@@ -2068,6 +2105,24 @@ export class HD2DRenderer {
     }
     if (world.transitionAlpha > 0.01) {
       cur.rect(0, 0, VIEWPORT.WIDTH, VIEWPORT.HEIGHT).fill({ color: 0x05080f, alpha: world.transitionAlpha });
+    }
+
+    // Above the death curtain for the full respawn timer. A pit death
+    // remains anchored to the opening even after the actor is out of view.
+    const reason = p.dead && first?.deathReason;
+    const plate = this.causePlate;
+    plate.visible = !!reason;
+    if (reason) {
+      this.causeText.text = reason;
+      const half = this.causeText.width / 2 + 18;
+      const x = pit ? Math.max(pit.x + 30, Math.min(p.x, pit.x + pit.width - 30)) : p.x;
+      const y = pit ? Math.min(p.z - 84, pit.zMin - 14) : p.y - 115;
+      plate.position.set(Math.round(Math.max(half + 8, Math.min(VIEWPORT.WIDTH - half - 8, (x - camX) * zoom))),
+        Math.round(Math.max(64, Math.min(VIEWPORT.HEIGHT - 120, (y - camY) * zoom))));
+      this.causeBg.clear().rect(-half, -19, half * 2, 38).fill(0x10131a)
+        .rect(-half, -19, 4, 38).fill(0xe6323e)
+        .rect(-half, 18, half * 2, 1).fill(0xa64b56)
+        .poly([-6, 19, 6, 19, 0, 25]).fill(0xe6323e);
     }
   }
 }

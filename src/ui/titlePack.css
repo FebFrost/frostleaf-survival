@@ -9,10 +9,8 @@
   background:url('./titlePack.svg') center / contain no-repeat;
   filter:drop-shadow(0 2px 3px #000);
   pointer-events:none;
-  transition:opacity .14s;
 }
 .title-pack.painted { background-image:url('/assets/ui/field-pack.png') }
-.title-pack.hidden-drawer { opacity:0 }
 .title-pack kbd {
   position:absolute;
   right:-8%;

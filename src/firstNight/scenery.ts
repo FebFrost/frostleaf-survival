@@ -1,3 +1,4 @@
+import { timber } from './hallBarrier';
 import { nightSprite } from './sceneArt';
 import { drawIce } from './ice';
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
@@ -57,55 +58,6 @@ function shaft(root: Container, pit: NightPit, tex: Art) {
   edge.rect(x - 23, y + 2, 12, bottom - y - 4).fill(ink);
   for (let i = y + 5; i < bottom - 8; i += 16) edge.poly([x - 23, i + 5, x - 11, i, x - 11, i + 7, x - 23, i + 12]).fill(gold);
   for (let i = 0; i < 3; i++) chevron(edge, x - 68 + 14 * i, (zMin + zMax) / 2, gold);
-}
-
-function timber(root: Container, o: NightObject, tex: Art): Tick {
-  const h = o.height ?? 110, w = o.width ?? 54;
-  const wall = root.addChild(new Container());
-  foot(wall, w * .8);
-  for (const side of [-1, 1]) {
-    const sp = art(wall, tex('prop_platform_wood_face'), side * w * .32, -h / 2, h, 13);
-    sp.anchor.set(.5); sp.rotation = Math.PI / 2;
-  }
-  const broken: Sprite[] = [];
-  for (let i = 0; i < 6; i++) {
-    const plank = nightSprite(wall, 'broken_plank', w + 20 - (i % 3) * 3, h / 6 + 3);
-    plank.y = -(i + .5) * h / 6;
-    plank.anchor.set(.5);
-    plank.rotation = [-.09, .04, -.2, .12, -.03, .09][i];
-    plank.tint = i % 2 ? 0xffcb97 : 0xffe6bf;
-    if (i === 2 || i === 3) broken.push(plank);
-  }
-  const slash = pen(wall);
-  for (const d of [-1, 1]) {
-    line(slash, [-17, -h / 2 - d * 12, 17, -h / 2 + d * 12], 0xd3ad71, 5);
-  }
-  const split = wall.addChild(new Container());
-  const damaged = nightSprite(split, 'broken_plank', w + 17, 25);
-  damaged.y = -h * .44;
-  damaged.rotation = .32;
-  const chips = pen(split);
-  for (const d of [-1, 1]) {
-    chips.poly([d * 24, -h * .42, d * 7, -h * .35, d * 18, -h * .36, d * 17, -h * .3]).fill(0xc98a54);
-  }
-  const debris = root.addChild(new Container());
-  for (let i = 0; i < 9; i++) {
-    const sp = art(debris, tex('prop_platform_wood_face'), (i * 29) % 77 - 38, 4 - i, 12 + i * 2, 6);
-    sp.rotation = Math.sin(i * 11) * .37;
-  }
-  let previous: number | undefined, hit = 0;
-  return (s, t, dt) => {
-    const hpLost = s.damage[o.id] ?? 0;
-    if (previous !== undefined && previous !== hpLost) hit = .2;
-    previous = hpLost; hit = Math.max(0, hit - dt);
-    wall.x = hit * 25 * Math.sin(t * 66);
-    wall.visible = !s.flags[o.id];
-    split.visible = hpLost > 0;
-    slash.visible = !split.visible;
-    for (const p of broken) p.visible = !split.visible;
-    debris.visible = !wall.visible || split.visible;
-    debris.scale.set(wall.visible ? .55 : 1);
-  };
 }
 
 function target(root: Container, o: NightObject, floor: Container, zone: NightZone): Tick {
@@ -259,7 +211,8 @@ function cabin(root: Container, ex: NightZone['exits'][number], home: boolean, t
 }
 
 function gate(root: Container, ex: NightZone['exits'][number], tex: Art, light: LightDef): Tick {
-  foot(root, 76);
+  const base = pen(root);
+  base.poly([-63, -2, 63, -2, 72, 6, -70, 6]).fill({color:0x050811,alpha:.52});
   const frame = pen(root);
   frame.rect(-63, -173, 126, 174).fill(ink).rect(-49, -152, 98, 149).fill(0x030813);
   for (const d of [-1, 1]) {
@@ -275,7 +228,10 @@ function gate(root: Container, ex: NightZone['exits'][number], tex: Art, light: 
   }
   for (let i = 0; i < 3; i++) chevron(path, -18 + i * 14, -68, green);
   const door = art(root, tex('prop_doorway_door'), 50, 0, 100, 154);
-  door.anchor.x = 1;
+  door.anchor.set(1, 290 / 292);
+  art(root, tex('prop_platform_steel_top'), 0, 3, 128, 6);
+  const sill = pen(root);
+  sill.rect(-64, 2, 128, 2).fill(0x17181e).rect(-61, 1, 122, 1).fill(0x939795);
   const lamp = pen(root);
   lamp.rect(-24, -183, 48, 12).fill(ink).rect(-21, -181, 42, 7).fill(0xffffff);
   let progress: number | undefined;
@@ -356,7 +312,8 @@ export class NightScenery {
       }
     }
     for (const ex of zone.exits) {
-      const z = ex.z ?? zone.zMin + 12;
+      const front = ex.kind === 'door' && (ex.z ?? zone.zMin) > (zone.zMin + zone.zMax) / 2;
+      const z = ex.kind === 'door' ? (front ? zone.zMax : zone.zMin) : ex.z ?? zone.zMin + 12;
       if (ex.kind === 'hatch' || ex.kind === 'edge') {
         light(ex.x, ex.kind === 'edge' ? zone.zMin - 48 : z, 72, gold, .47).nightOnly = true;
       }
@@ -379,7 +336,7 @@ export class NightScenery {
       }
       if (ex.kind !== 'door') continue;
       const root = place(ex.x, z, ex.alt);
-      root.zIndex = zone.zMin - 1;
+      root.zIndex = z - 1;
       const house = l.zoneById(ex.targetZone)?.nodeType === 'shelter';
       if (zone.zoneType === 'outdoor') {
         root.scale.set(l.scale(z) * 1.11);
@@ -387,13 +344,16 @@ export class NightScenery {
         if (house || ex.requires?.length) for (const d of [-1, 1])
           light(ex.x + d * 75 * root.scale.x, z - 79 * root.scale.y, 104, 0xff9235, .65);
       } else if (ex.requires?.length) {
-        const lamp = light(ex.x, z - 175 * l.scale(z), 100, red, .85);
+        const lamp = light(ex.x, root.y - 177 * root.scale.y, 100, red, .85);
         this.ticks.push(gate(root, ex, l.tex, lamp));
       }
       const control = zone.objects.find(o => o.kind === 'switch' && ex.requires?.includes(o.id));
       if (control) {
         const wire = pen(floor);
-        const path = [control.x, control.z - 83, control.x, zone.zMin - 135, ex.x - 90, zone.zMin - 135, ex.x - 90, z - 50, ex.x, z - 50];
+        const exitY = root.y - 50 * root.scale.y;
+        const trunk = root.y - 153 * root.scale.y;
+        const path = [control.x, control.z - (control.alt ?? 0) - 89 * l.scale(control.z), control.x, trunk,
+          ex.x - 90, trunk, ex.x - 90, exitY, ex.x, exitY];
         line(wire, path, ink, 7);
         const core = pen(floor);
         line(core, path, 0xffffff, 2);
@@ -410,7 +370,7 @@ export class NightScenery {
           break;
         case 'barrier':
           root.scale.set(1);
-          this.ticks.push(timber(root, o, l.tex));
+          this.ticks.push(timber(root, floor, zone, o, l.tex, l.scale));
           break;
         case 'loot': {
           const source = light(o.x, y - 25, 86, 0xffda93, .5);

@@ -261,11 +261,6 @@ body {
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.title-controls-drawer.hidden-drawer {
-  opacity: 0;
-  pointer-events: none;
-}
-
 .drawer-kicker {
   font-family: var(--font-mono);
   font-size: 10px;

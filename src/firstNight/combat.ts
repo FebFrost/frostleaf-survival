@@ -6,6 +6,7 @@ import type { NightState, NightZone } from './contracts';
 
 type CombatWorld = GameWorld & {
   night: NightState;
+  readonly falling: boolean;
   hitObject(id: string, damage: number): void;
 };
 type Hand = 'main' | 'off';
@@ -53,7 +54,7 @@ function select(world: CombatWorld, id: WeaponId | null, slot = id ? NIGHT_WEAPO
 }
 
 export function assignHand(world: CombatWorld, hand: Hand, id: WeaponId | null): boolean {
-  if (world.player.dead) return false;
+  if (world.player.dead || world.falling) return false;
   if (id && !world.night.weapons.includes(id)) return false;
   const hands = world.player.hands ??= { main: null, off: null };
   const other = hand === 'main' ? 'off' : 'main';
@@ -64,7 +65,7 @@ export function assignHand(world: CombatWorld, hand: Hand, id: WeaponId | null):
 }
 
 export function equipWeapon(world: CombatWorld, id: WeaponId | null): boolean {
-  if (world.player.dead) return false;
+  if (world.player.dead || world.falling) return false;
   if (!id) { select(world, null); return true; }
   const preferred = NIGHT_WEAPONS[id].type === 'ranged' ? 'main' : 'off';
   const other = preferred === 'main' ? 'off' : 'main';
@@ -78,7 +79,7 @@ export function equipWeapon(world: CombatWorld, id: WeaponId | null): boolean {
 }
 
 export function switchNightWeapon(world: CombatWorld, input: InputSnapshot) {
-  if (world.player.dead) return;
+  if (world.player.dead || world.falling) return;
   const slot = input.weaponSlotJustPressed;
   if (slot) {
     if (!equipWeapon(world, SLOT_TO_WEAPON[slot])) select(world, null, slot);

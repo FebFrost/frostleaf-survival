@@ -1340,9 +1340,14 @@ export class GameWorld {
           );
         }
       } else {
-        const ez = ex.z ?? zone.zMin + 12;
+        // First Night wall doors use the rendered sill. Hatches and stairs retain their own Z.
+        const wallDoor = ex.kind === 'door' && nightCombat(this);
+        const ez = ex.z ?? (wallDoor ? zone.zMin : zone.zMin + 12);
         const dz = Math.abs(p.z - ez);
-        if (dx <= ex.width * 0.68 && dz <= 58) {
+        // The cabin jambs span 126 of 630 source pixels, drawn at 315 wide and scaled by 1.11.
+        const frameWidth = zone.zoneType === 'outdoor' ? Math.min(70, ex.width) : ex.width;
+        const halfWidth = wallDoor ? frameWidth * this.getDepthScale(ez, zone) / 2 : ex.width * 0.68;
+        if (dx <= halfWidth && dz <= (wallDoor ? 30 : 58)) {
           consider(
             {
               kind: 'exit',

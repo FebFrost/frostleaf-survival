@@ -113,12 +113,14 @@ function room(out: NightZone, name: string, x: number, source: string, home: boo
     inside.background = './assets/firstNight/cabin_wall.png';
   }
   inside.nodeType = home ? 'shelter' : 'interior';
-  const z = out.zMin+12;
+  // Both doors sit on the back wall. Land in the lane beyond the return prompt.
+  const z = out.zMin;
+  const landingDepth = 60;
   out.exits.push({id:out.id+'_enter', kind:'door',x,z,width:105,targetZone:id,
-    targetX:185,targetZ:inside.floorY,label:'进入'+name+(home ? ' · 可安家':'')});
+    targetX:185,targetZ:inside.zMin+landingDepth,label:'进入'+name+(home ? ' · 可安家':'')});
   out.lights.push({x,y:z-75,z,radius:180,color:home ? 0xffc56a : 0x87c4d4,intensity:0.78});
-  inside.exits.push({id:id+'_leave',kind:'door',x:145,z:inside.zMin+10,width:105,
-    targetZone:out.id,targetX:x,targetZ:z+36,label:'返回'+out.name});
+  inside.exits.push({id:id+'_leave',kind:'door',x:145,z:inside.zMin,width:105,
+    targetZone:out.id,targetX:x,targetZ:z+landingDepth,label:'返回'+out.name});
   if (old) {
     const original = ZONE_DEFS[house];
     inside.platforms = structuredClone(original.platforms);

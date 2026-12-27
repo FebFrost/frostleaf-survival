@@ -5,7 +5,7 @@ import type { WeaponId } from '../core/types';
 import { CONFIG } from '../data/config';
 import { ITEM_DEFS } from '../data/items';
 import { keyHints } from '../engine/settings';
-import { TUTORIAL_ID, type NightObject, type NightPoint, type NightSlot, type NightSpawn, type NightState, type NightZone } from './contracts';
+import { TUTORIAL_ID, type NightObject, type NightPit, type NightPoint, type NightSlot, type NightSpawn, type NightState, type NightZone } from './contracts';
 import { coldSpeed, createSurvival, eatFood, FOOD_HEAL, stepRecovery, stepSurvival } from './survival';
 import { createTutorial, tutorialHint, tutorialRefill } from './tutorial';
 import { createSnow, randomSnowSeed } from './snow';
@@ -13,6 +13,12 @@ import { combatCover, equipWeapon, NIGHT_WEAPONS } from './combat';
 import { NightJournal } from './journal';
 
 const DURATION = 180;
+export const FALL_DEATH_DEPTH = 152;
+const BRIDGE_RETRY: NightSpawn = { zoneId:TUTORIAL_ID, x:850, z:560 };
+function pitAt(zone: NightZone, p: NightPoint) {
+  return zone.pits?.find(pit => p.x >= pit.x && p.x <= pit.x + pit.width &&
+    p.z >= pit.zMin && p.z <= pit.zMax) ?? null;
+}
 const supplies = ['food', 'medicine', 'coat'];
 const distance = (a: NightPoint, b: NightPoint) =>
   Math.hypot(a.x-b.x, (a.z-b.z)*CONFIG.INTERACT_Z_SCALE, (a.alt ?? 0)-(b.alt ?? 0));
@@ -29,6 +35,12 @@ export class FirstNightWorld extends GameWorld {
   private anchor!: NightSpawn;
   private journal: NightJournal;
   private saveDue = false;
+  fallPit: NightPit | null = null;
+  deathReason = '';
+
+  get falling() { return this.fallPit !== null && !this.player.dead; }
+  get fallDepth() { return this.fallPit ? -this.player.alt : 0; }
+  private get canAct() { return !this.player.dead && !this.fallPit; }
 
   constructor(storage?: StorageBackend) {
     // Even inherited legacy slot methods cannot address the browser's prototype saves.
@@ -38,15 +50,16 @@ export class FirstNightWorld extends GameWorld {
   }
 
   override activeCover() { return combatCover(this, super.activeCover()); }
-  override useQuickHeal() { return !this.player.dead && super.useQuickHeal(); }
-  override activateInventorySlot(index:number) { return !this.player.dead && super.activateInventorySlot(index); }
-  override throwGrenade(moveZ = 0) { return !this.player.dead && super.throwGrenade(moveZ); }
-  override startReload() { return !this.player.dead && super.startReload(); }
+  override useQuickHeal() { return this.canAct && super.useQuickHeal(); }
+  override activateInventorySlot(index:number) { return this.canAct && super.activateInventorySlot(index); }
+  override throwGrenade(moveZ = 0) { return this.canAct && super.throwGrenade(moveZ); }
+  override startReload() { return this.canAct && super.startReload(); }
+  override enterAim() { if (this.canAct) super.enterAim(); }
   override resetNewGame() { this.startNew(); }
   override getZone(id = this.currentZoneId) { return this.zones[id]; }
   override getActiveSkin() { return this.night.coat ? 'coat' as const : 'base' as const; }
   override toggleOutfit() {
-    if (this.player.dead) return this.getActiveSkin();
+    if (!this.canAct) return this.getActiveSkin();
     if (!this.night.hasCoat) this.toast('还没找到外套');
     else {
       this.night.coat = !this.night.coat;
@@ -60,6 +73,8 @@ export class FirstNightWorld extends GameWorld {
   private resetMap(map: ReturnType<typeof maps>) {
     this.zones = map.zones;
     this.resetSession(this.zones);
+    this.fallPit = null;
+    this.deathReason = '';
     this.resting = false;
     this.inventory = new InventorySystem();
     this.hitstopTimer = 0;
@@ -98,6 +113,7 @@ export class FirstNightWorld extends GameWorld {
     }
   }
   get hint() {
+    if (this.fallPit) return '';
     const z = this.getZone();
     if (z.tutorial) return tutorialHint(this);
     if (this.night.survival.temperature <= 33) return '极寒 · 找火堆或进屋';
@@ -116,7 +132,7 @@ export class FirstNightWorld extends GameWorld {
   }
 
   override getActiveInteractPrompt(): InteractPrompt | null {
-    if (this.player.dead || this.transitionState !== 'none') return null;
+    if (!this.canAct || this.transitionState !== 'none') return null;
     const zone = this.getZone();
     let best = super.getActiveInteractPrompt();
     let d = best ? distance(best, this.player) : Infinity;
@@ -207,7 +223,7 @@ export class FirstNightWorld extends GameWorld {
   }
 
   eat() {
-    if (this.player.dead || !this.night.food) return false;
+    if (!this.canAct || !this.night.food) return false;
     this.night.food--;
     eatFood(this.night.survival);
     this.player.hp = Math.min(this.player.maxHp,this.player.hp + FOOD_HEAL);
@@ -217,7 +233,7 @@ export class FirstNightWorld extends GameWorld {
   }
 
   hitObject(id:string, damage:number) {
-    if (this.player.dead) return;
+    if (!this.canAct) return;
     const o = this.getZone().objects.find(obj => obj.id === id);
     const n = this.night;
     if (!o || !['barrier','target_near','target_far'].includes(o.kind) || n.flags[id]
@@ -233,9 +249,46 @@ export class FirstNightWorld extends GameWorld {
 
   protected override groundSpeedFactor() { return coldSpeed(this.night.survival); }
 
-  protected override onPlayerDeath() {
+  private beginFall(pit: NightPit, descent: number) {
+    const p = this.player;
+    this.fallPit = pit;
+    this.projectiles = [];
+    if (this.currentZoneId === TUTORIAL_ID) this.anchor = BRIDGE_RETRY;
+    this.resting = false;
+    this.cancelReload();
+    this.hitstopTimer = 0;
+    p.aiming = p.onGround = false;
+    p.actionPose = p.recoilWeapon = undefined;
+    p.meleeAnimTimer = p.attackCooldown = p.jumpBufferTimer = p.coyoteTimer = 0;
+    p.locomotion = 'AIRBORNE';
+    p.alt = 0;
+    // A missed jump retains downward momentum, capped so the fall stays readable.
+    p.vAlt = -Math.min(48, Math.max(0, descent));
+  }
+
+  private advanceFall(dt:number) {
+    const pit = this.fallPit!, p = this.player;
+    // Horizontal momentum decays inside the opening. No ground solver or camera follow.
+    const retain = Math.exp(-8 * dt);
+    p.x = Math.max(pit.x, Math.min(pit.x + pit.width, p.x + p.vx * (1-retain)/8));
+    p.z = Math.max(pit.zMin, Math.min(pit.zMax, p.z + p.vz * (1-retain)/8));
+    p.vx *= retain;
+    p.vz *= retain;
+    p.alt = Math.max(-FALL_DEATH_DEPTH, p.alt + p.vAlt * dt - CONFIG.GRAVITY * dt * dt / 2);
+    p.vAlt -= CONFIG.GRAVITY * dt;
+    p.y = p.z - p.alt;
+    p.vy = -p.vAlt;
+    if (this.fallDepth >= FALL_DEATH_DEPTH) {
+      p.vx = p.vz = p.vAlt = p.vy = 0;
+      this.onPlayerDeath(this.currentZoneId === TUTORIAL_ID ? '断桥坠落'
+        : this.getZone().nodeType === 'pond' ? '冰面塌陷' : '坠入冰隙');
+    }
+  }
+
+  protected override onPlayerDeath(reason = '战斗负伤') {
     const p = this.player, n = this.night;
     if (p.dead) return;
+    this.deathReason = reason;
     p.hp = 0;
     p.dead = true;
     p.aiming = false;
@@ -249,13 +302,15 @@ export class FirstNightWorld extends GameWorld {
     if (!n.completed) n.elapsed = 0;
     this.syncClock();
     this.emit('sfx',{name:'player_death'});
-    this.toast(n.home ? '你倒下了 · 回家重试' : '你倒下了 · 返回安全点');
   }
 
   protected override completeRespawn() {
     const n = this.night, a = n.home ?? this.anchor;
     const p = this.player;
+    this.fallPit = null;
+    this.deathReason = '';
     p.dead = false;
+    p.locomotion = 'IDLE';
     p.respawnTimer = 0;
     p.hp = p.maxHp;
     p.invulnTimer = 3;
@@ -273,9 +328,22 @@ export class FirstNightWorld extends GameWorld {
   }
 
   override step(dt:number, input:InputSnapshot) {
+    if (!(dt > 0)) return;
+    dt = Math.min(dt,0.05);
     const p = this.player, n = this.night;
     const before = this.currentZoneId, hp = p.hp;
     const paused = p.dead || this.hitstopTimer > 0 || this.transitionState !== 'none';
+    if (!paused && !this.fallPit && p.onGround && p.alt <= 0) {
+      const pit = pitAt(this.getZone(),p);
+      if (pit) this.beginFall(pit,-p.vAlt);
+    }
+    if (this.falling) {
+      this.time += dt;
+      this.advanceFall(dt);
+      return;
+    }
+    const descent = -p.vAlt;
+    const firstEvent = this.events.length;
     super.step(dt,input);
     if (before !== this.currentZoneId) {
       this.resting = false;
@@ -283,14 +351,18 @@ export class FirstNightWorld extends GameWorld {
       this.syncClock();
     }
     if (p.dead) this.projectiles = [];
-    if (paused || p.dead || this.transitionState !== 'none') return;
+    if (p.dead || this.transitionState !== 'none') return;
     const zone = this.getZone();
-    if (p.onGround && p.alt <= 0 && zone.pits?.some(pit => p.x >= pit.x && p.x <= pit.x + pit.width &&
-      p.z >= pit.zMin && p.z <= pit.zMax)) {
-      if (zone.id === TUTORIAL_ID) this.anchor = {zoneId:zone.id,x:850,z:560};
-      this.onPlayerDeath();
+    const pit = p.onGround && p.alt <= 0 && pitAt(zone,p);
+    if (pit) {
+      // The shared movement solver provisionally landed on the ground plane this tick.
+      this.events = this.events.filter((ev,i) => i < firstEvent || ev.type !== 'sfx' ||
+        !['land_snow','land_concrete','step_concrete','step_snow'].includes(String(ev.payload?.name)));
+      this.beginFall(pit,descent);
+      this.advanceFall(dt);
       return;
     }
+    if (paused) return;
 
     if (zone.tutorial) tutorialRefill(this);
     const fire = this.nearFire;
@@ -309,8 +381,8 @@ export class FirstNightWorld extends GameWorld {
       p.hurtFlashTimer = 0.32;
       this.emit('sfx',{name:'player_hurt'});
       this.emit('damage_number',{x:p.x,y:p.y-92,value:damage,playerHit:true});
+      if (p.hp <= 0) { this.onPlayerDeath('极寒失温'); return; }
       this.toast('极寒冻伤 · 靠近火堆或进屋');
-      if (p.hp <= 0) { this.onPlayerDeath(); return; }
     }
     p.hp += stepRecovery(n.survival,moving,damage > 0 || hp > p.hp,p.maxHp-p.hp,seconds);
 
@@ -336,6 +408,7 @@ export class FirstNightWorld extends GameWorld {
   }
 
   private persist(slot:NightSlot) {
+    if (!this.canAct || this.player.alt < 0 || pitAt(this.getZone(),this.player)) return false;
     return this.journal.write(slot,{
       night:this.night, player:this.player, inventory:this.inventory.serialize(),
       zoneId:this.currentZoneId, zoneName:this.getZone().name, anchor:this.anchor,
@@ -362,14 +435,34 @@ export class FirstNightWorld extends GameWorld {
     this.resetMap(map);
     this.time = data.time;
     this.night = data.night;
-    this.anchor = data.anchor;
+    // Older saves may use coordinates now occupied by a pit. Never respawn inside one.
+    const safe = (id:string, point:NightPoint) => {
+      const zone = this.zones[id];
+      return point.x >= 40 && point.x <= zone.width-40 && point.z >= zone.zMin && point.z <= zone.zMax &&
+        Number.isFinite(point.alt ?? 0) && (point.alt ?? 0) >= 0 && !pitAt(zone,point);
+    };
+    if (safe(data.anchor.zoneId,data.anchor)) this.anchor = data.anchor;
+    const n = this.night;
+    if (n.home && !safe(n.home.zoneId,n.home)) {
+      n.home = null;
+      if (!n.completed) {
+        n.elapsed = 0;
+        if (n.stage === 'survive') n.stage = 'home';
+      }
+    }
     this.inventory.deserialize(data.inventory);
     for (const id of Object.keys(this.zones)) {
       if (data.runtime[id]) this.zoneRuntimes[id] = data.runtime[id];
     }
     const p = data.player;
     this.player = p;
-    this.enterZoneImmediate(data.zoneId,p.x,p.z,p.alt);
+    if (safe(data.zoneId,p)) this.enterZoneImmediate(data.zoneId,p.x,p.z,p.alt);
+    else {
+      const retry = n.home ?? (data.zoneId === TUTORIAL_ID && n.flags.fn_boards ? BRIDGE_RETRY : this.anchor);
+      p.locomotion = 'IDLE';
+      p.jumpBufferTimer = p.movementHoldTimer = p.coyoteTimer = 0;
+      this.enterZoneImmediate(retry.zoneId,retry.x,retry.z,retry.alt);
+    }
     this.syncClock();
     this.toast('已读取 · ' + this.getZone().name);
     return true;

@@ -28,6 +28,9 @@ function session() {
   function fall() {
     world.enterZoneImmediate(TUTORIAL_ID,1020,560);
     advance(.05);
+    expect(world.falling).toBe(true);
+    expect(world.player.dead).toBe(false);
+    advance(.5);
     expect(world.player.dead).toBe(true);
   }
   return { storage, world, advance, use, gear, fall };

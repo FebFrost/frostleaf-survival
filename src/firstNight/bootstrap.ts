@@ -23,11 +23,18 @@ async function bootstrap() {
   input.attach(canvas);
   const hud = new HudController(world,sound);
   const effects = nightEffects(world,hud);
-  input.uiBlocked = hud.isBlocked();
-  hud.onUiBlockingChanged = blocked => { input.uiBlocked = blocked; };
-  input.onToggleInventory = () => hud.toggleInventory();
-  input.onToggleMap = () => hud.toggleMap();
-  input.onToggleDebug = () => hud.toggleDebug();
+  const hudRoot = document.getElementById('hud-root')!;
+  const locked = () => world.falling || world.player.dead;
+  function syncInput() {
+    const blocked = locked() || hud.isBlocked();
+    if (input.uiBlocked !== blocked) input.uiBlocked = blocked;
+    if (hudRoot.inert !== locked()) hudRoot.inert = locked();
+  }
+  syncInput();
+  hud.onUiBlockingChanged = syncInput;
+  input.onToggleInventory = () => { if (!locked()) hud.toggleInventory(); };
+  input.onToggleMap = () => { if (!locked()) hud.toggleMap(); };
+  input.onToggleDebug = () => { if (!locked()) hud.toggleDebug(); };
   input.onTogglePause = () => hud.togglePauseOrClose();
   if (action === '#new') hud.startNight();
   else if (action === '#continue') hud.loadNightSave();
@@ -43,6 +50,7 @@ async function bootstrap() {
     return structuredClone({
       titleOpen:hud.titleOpen, activeModal:hud.activeModal, zoneId:zone.id, zoneName:zone.name,
       player:p, night:world.night, objects:zone.objects, exits:zone.exits, pits:zone.pits ?? [],
+      fallPit:world.fallPit, falling:world.falling, fallDepth:world.fallDepth, deathReason:world.deathReason,
       interaction:world.getActiveInteractPrompt(), objective:world.objective, hint:world.hint,
       nearFire:world.nearFire, remaining:world.remaining, resting:world.resting,
       time:world.time, clock:world.getClockString(), day:world.dayCount, equipped:equippedId(world),
@@ -57,6 +65,7 @@ async function bootstrap() {
     const dt = Math.min(ticker.deltaMS/1000,0.05);
     const snapshot = input.sampleAndReset();
     if (!hud.isBlocked()) world.step(dt,snapshot);
+    syncInput();
     const events = world.drainEvents();
     for (const ev of events) if (ev.type === 'sfx')
       sound.play(String(ev.payload?.name ?? ''),Number(ev.payload?.volume ?? 0.65));

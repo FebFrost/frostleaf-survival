@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../src/core/save';
 import type { InputSnapshot } from '../src/core/world';
 import { InputManager } from '../src/engine/input';
-import { FirstNightWorld } from '../src/firstNight/world';
+import { FirstNightWorld, FALL_DEATH_DEPTH } from '../src/firstNight/world';
 import { SNOW_ID, TUTORIAL_ID } from '../src/firstNight/contracts';
 
 const idle = new InputManager().sampleAndReset();
@@ -21,6 +21,15 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
     wait(0.3);
     expect(Math.abs(x - w.player.x), w.currentZoneId + ' → ' + x).toBeLessThan(23);
   }
+  function until(done: () => boolean, input: Partial<InputSnapshot> = {}) {
+    for (let i = 0; i < 5 * hz && !done(); i++) frame(input);
+    expect(done()).toBe(true);
+  }
+  function wall() {
+    const z = w.getZone().zMin;
+    until(() => w.player.z <= z + 5, { moveZ: -1 });
+    wait(0.2);
+  }
   function use(id: string) {
     expect(w.getActiveInteractPrompt()?.id).toBe(id);
     frame({ interactJustPressed: true });
@@ -28,7 +37,13 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
   }
   function leave(next: string) {
     const exit = w.getZone().exits[0];
+    expect(exit.z).toBe(w.getZone().zMin);
     go(exit.x);
+    if (w.player.z > w.getZone().zMin + 30) {
+      expect(w.getActiveInteractPrompt()).toBeNull();
+      expect(w.hint).toContain('墙门');
+    }
+    wall();
     use(exit.id);
     expect(w.currentZoneId).toBe(next);
   }
@@ -53,20 +68,47 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
       expect(w.player.aiming).toBe(false);
     }
   }
-  return { w, frame, wait, go, use, leave, shoot };
+  return { w, frame, wait, go, wall, until, use, leave, shoot };
 }
 
 describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
+  it.each([
+    { side: 'zMin', moveZ: 1, foodArrow: '↓', doorHint: '↑ 靠近上方墙门' },
+    { side: 'zMax', moveZ: -1, foodArrow: '↑', doorHint: '↓ 靠近下方墙门' },
+  ] as const)('guides a player along $side to rations and then the matching wall', ({ side, moveZ, foodArrow, doorHint }) => {
+    const { w, go, until, use } = session(hz);
+    const hall = w.getZone(), exit = hall.exits[0];
+    const food = hall.objects.find(o => o.id === 'fn_food')!;
+    // Mirror only this session's door to exercise the lower-wall rule.
+    exit.z = hall[side];
+    Object.assign(w.night.flags, { fn_boards: true, fn_meds: true });
+    w.enterZoneImmediate(hall.id, 1270, hall[side]);
+    go(food.x);
+    expect(w.getActiveInteractPrompt()).toBeNull();
+    expect(w.hint).toBe(foodArrow + ' 靠近值班口粮');
+    until(() => w.getActiveInteractPrompt()?.id === food.id, { moveZ });
+    expect(w.hint).toContain('E 领取值班口粮');
+    use(food.id);
+    until(() => moveZ * (w.player.z - hall.floorY) >= 0, { moveZ });
+    go(exit.x);
+    expect(w.hint).toContain(doorHint);
+    until(() => w.getActiveInteractPrompt()?.id === exit.id, { moveZ: -moveZ });
+    expect(w.hint).toBe('E ' + exit.label);
+    use(exit.id);
+    expect(w.currentZoneId).toBe('fn_range');
+  });
+
   it('walks from empty hands through a fatal fall, retry, live fire, cold, manual save and snow exit', () => {
-    const { w, frame, wait, go, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45, 0.5);
+    const { w, frame, wait, go, wall, until, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45, 0.5);
     expect(w.night.weapons).toEqual([]);
     expect(w.inventory.slots.every(s => !s)).toBe(true);
-    go(370);
-    use('fn_food');
-    expect(w.drainEvents().filter(e => String(e.payload?.text).includes('吃口粮'))).toHaveLength(1);
-    expect(w.eat()).toBe(true);
-    expect(w.inventory.getCount('medicine')).toBe(0);
-    wait(1.4, { moveX: 1, sprintHeld: true });
+    expect(w.hint).toContain('移动');
+    expect(w.hint).not.toContain('口粮');
+    const run = { moveX: 1, sprintHeld: true };
+    const pit = w.getZone().pits![0];
+    go(575);
+    expect(w.hint).toContain('出拳');
+    expect(w.night.food).toBe(0);
     expect(w.player.x).toBeLessThan(600);
     for (let i = 0; i < 2; i++) {
       frame({ leftClickJustPressed: true });
@@ -75,19 +117,32 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.night.flags.fn_boards).toBe(true);
     go(850);
     expect(w.hint).toContain('致命');
-    wait(1, { moveX: 1, sprintHeld: true });
-    expect(w.player.dead).toBe(true);
+    until(() => w.falling, run);
+    expect(w.hint).toBe('');
+    expect(w.player.hp).toBeGreaterThan(0);
+    expect(w.fallDepth).toBeGreaterThan(0);
+    until(() => w.player.dead);
+    expect(w.fallDepth).toBe(FALL_DEATH_DEPTH);
+    expect(w.hint).toBe('');
     expect(w.player.hp).toBe(0);
-    wait(2);
-    expect(w.player.x).toBe(850);
+    until(() => !w.player.dead);
+    expect([w.player.x, w.player.z]).toEqual([850, 560]);
     expect(w.night.deaths).toBe(1);
-    expect(w.night.food).toBe(1);
-    wait(0.45, { moveX: 1, sprintHeld: true });
-    frame({ moveX: 1, sprintHeld: true, jumpJustPressed: true });
-    wait(1, { moveX: 1, sprintHeld: true });
-    expect(w.player.dead).toBe(false);
+    expect(w.night.food).toBe(0);
+    until(() => w.player.x >= pit.x - 60, run);
+    frame({ ...run, jumpJustPressed: true });
+    until(() => w.player.x > pit.x + pit.width && w.player.onGround, run);
+    expect(w.fallPit).toBeNull();
+    expect(w.hint).toContain('急救包');
     go(1270);
     use('fn_meds');
+    expect(w.inventory.getCount('medicine')).toBe(2);
+    expect(w.hint).toContain('值班口粮');
+    go(1418);
+    use('fn_food');
+    expect(w.night.food).toBe(2);
+    expect(w.drainEvents().filter(e => String(e.payload?.text).includes('吃口粮'))).toHaveLength(1);
+    expect(w.eat()).toBe(true);
     leave('fn_range');
     go(295);
     use('fn_pistol');
@@ -105,6 +160,8 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.inventory.getCount('grenade')).toBe(2);
     expect(w.night.weapons).toEqual(['pistol']);
     go(905);
+    expect(w.getActiveInteractPrompt()).toBeNull();
+    wall();
     use('fn_power');
     expect(w.night.flags.fn_power).toBe(true);
     leave('fn_crossing');
@@ -162,7 +219,7 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
 });
 
 it('blocks skipped steps and never awards repeated pickups', () => {
-  const { w, go, use } = session(60);
+  const { w, use } = session(60);
   for (const id of [TUTORIAL_ID, 'fn_range', 'fn_control', 'fn_crossing', 'fn_watch']) {
     const exit = w.getZone(id).exits[0];
     w.enterZoneImmediate(id, exit.x, exit.z);
@@ -170,44 +227,61 @@ it('blocks skipped steps and never awards repeated pickups', () => {
     expect(w.tryInteract()).toBe(false);
     expect(w.transitionState).toBe('none');
   }
-  w.enterZoneImmediate('fn_control', 905, 510);
+  w.enterZoneImmediate('fn_control', 905, w.getZone('fn_control').zMin);
   expect(w.tryInteract()).toBe(false);
   expect(w.night.flags.fn_power).toBeFalsy();
-  go(430);
+  w.enterZoneImmediate('fn_control', 430, 560);
   use('fn_ordnance');
   expect(w.tryInteract()).toBe(false);
   expect(w.inventory.getCount('grenade')).toBe(2);
   expect(w.drainEvents().filter(e => String(e.payload?.text).includes('投手雷'))).toHaveLength(1);
 });
 
-it('routes a player who ran past the food back across the gap and allows a second crossing', () => {
-  const { w, frame, wait, go, use, leave } = session(60);
-  function cross(dir: number) {
-    const run = { moveX: dir, sprintHeld: true };
-    frame({ ...run, jumpJustPressed: true });
-    wait(1, run);
-    wait(0.3);
-    expect(w.player.dead).toBe(false);
-  }
-  go(575);
-  for (let i = 0; i < 2; i++) {
-    frame({ leftClickJustPressed: true });
-    wait(0.55);
-  }
-  go(935);
-  cross(1);
-  go(1270);
+it('recovers missed supplies on the landing side without confusing either pickup with the door', () => {
+  const { w, go, use, wall, leave } = session(60);
+  const hall = w.getZone(), exit = hall.exits[0];
+  expect(hall.objects.find(o => o.id === 'fn_food')).toMatchObject({ x: 1418, z: 540 });
+  expect(hall.lights.some(l => l.x === 1418)).toBe(true);
+  w.night.flags.fn_boards = true;
+  // The previous interaction corner lies outside both the frame and the pack.
+  w.enterZoneImmediate(hall.id, exit.x - 84, hall.zMin + 30);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  expect(w.tryInteract()).toBe(false);
+  const halfWidth = Math.floor(exit.width * w.getDepthScale(hall.zMin, hall) / 2);
+  w.enterZoneImmediate(hall.id, exit.x - halfWidth, hall.zMin + 30);
+  expect(w.getActiveInteractPrompt()?.id).toBe(exit.id);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.night.food).toBe(0);
+  w.enterZoneImmediate(hall.id, 1344, hall.floorY);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  w.enterZoneImmediate(hall.id, exit.x, exit.z);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.hint).toContain('← 拿急救包');
+  w.enterZoneImmediate(hall.id, 1270, 560);
   use('fn_meds');
-  expect(w.hint).toContain('口粮');
-  go(1532);
-  use('fn_tutorial_out');
-  expect(w.currentZoneId).toBe(TUTORIAL_ID);
-  go(1150);
-  expect(w.hint).toContain('向左');
-  cross(-1);
-  go(370);
+  go(exit.x);
+  wall();
+  expect(w.tryInteract()).toBe(false);
+  expect(w.hint).toContain('← 领取值班口粮');
+  w.enterZoneImmediate(hall.id, 1418, 540);
   use('fn_food');
-  go(935);
-  cross(1);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.night.food).toBe(2);
+  leave('fn_range');
+});
+
+it('loads a hall save with rations already collected at the former pickup, even after eating', () => {
+  const { w, wait, use, leave } = session(60);
+  Object.assign(w.night.flags, { fn_food: true, got_food: true, fn_foodHint: true, fn_boards: true });
+  w.night.food = 1;
+  w.enterZoneImmediate(TUTORIAL_ID, 850, 560);
+  for (let i = 0; i < 40 && !w.saveInfo('auto'); i++) wait(1);
+  expect(w.continueGame('auto')).toBe(true);
+  w.enterZoneImmediate(TUTORIAL_ID, 1270, 560);
+  use('fn_meds');
+  w.enterZoneImmediate(TUTORIAL_ID, 1418, 540);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  expect(w.tryInteract()).toBe(false);
+  expect(w.night.food).toBe(1);
   leave('fn_range');
 });

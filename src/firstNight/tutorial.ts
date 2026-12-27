@@ -4,6 +4,9 @@ import type { FirstNightWorld } from './world';
 
 const lane = 560;
 const chasm = { x: 1010, width: 70, zMin: 490, zMax: 640 };
+const wall = chasm.zMin;
+const meds = { x: 1270, z: lane };
+const food = { x: 1418, z: 540 };
 const spawn = (zoneId: string): NightSpawn => ({ zoneId, x: 145, z: lane });
 const lamp = (x: number, color = 0xffb770) =>
   ({ x, y: 432, z: 499, radius: 226, color, intensity: 0.88 });
@@ -20,27 +23,27 @@ function room(id: string, name: string, subtitle: string, width: number, biome: 
     isSafe: true, threatLevel: 0, resourceTier: '应急储备', ambientDarkness: outdoor ? 0 : 0.24,
     mapPos: { x: index, y: 0 }, platforms: [], stations: [], lootNodes: [], initialSpawns: [],
     props: [], lights: [], objects,
-    exits: [{ id: id + '_out', x: width - 108, z: 526, width: 124, kind: 'door', label,
+    exits: [{ id: id + '_out', x: width - 108, z: wall, width: 124, kind: 'door', label,
       targetZone: next.zoneId, targetX: next.x, targetZ: next.z, targetAlt: next.alt, requires, hint }],
   };
 }
 
 export function createTutorial(snowSpawn: NightSpawn): NightMap {
   const hall = room(TUTORIAL_ID, '地下候车室', '断轨以东还有灯光', 1640, 'bunker', 0, [
-    { id: 'fn_food', kind: 'loot', label: '值班口粮', x: 370, z: lane, items: [{ id: 'food', count: 2 }] },
     { id: 'fn_boards', kind: 'barrier', label: '松动木障', x: 622, z: lane, width: 54, height: 132, hp: 2 },
-    { id: 'fn_warning', kind: 'sign', label: '断桥 · 坠落致命', x: 876, z: 508 },
-    { id: 'fn_meds', kind: 'loot', label: '急救包', x: 1270, z: lane, items: [{ id: 'medicine', count: 2 }] },
-  ], spawn('fn_range'), '进入警备靶场', ['fn_food', 'fn_boards', 'fn_meds'], '先拿齐口粮和急救包');
+    { id: 'fn_warning', kind: 'sign', label: '断桥 · 坠落致命', x: 876, z: wall },
+    { id: 'fn_meds', kind: 'loot', label: '急救包', ...meds, radius: 64, items: [{ id: 'medicine', count: 2 }] },
+    { id: 'fn_food', kind: 'loot', label: '值班口粮', ...food, radius: 38, items: [{ id: 'food', count: 2 }] },
+  ], spawn('fn_range'), '进入警备靶场', ['fn_boards', 'fn_meds', 'fn_food'], '先拿齐急救包和值班口粮');
   hall.pits = [{ ...chasm }];
-  hall.lights = [lamp(370), lamp(955, 0xff523d), lamp(1270, 0x80edca)];
+  hall.lights = [lamp(955, 0xff523d), lamp(meds.x, 0x80edca), lamp(food.x)];
   hall.props = [{ type: 'barrel', x: 92, z: 508, width: 52, height: 64 }];
 
   const range = room('fn_range', '警备靶场', '两盏靶灯转绿后放行', 1720, 'base_2f', 1, [
     { id: 'fn_pistol', kind: 'loot', label: '手枪与手枪弹', x: 295, z: lane,
       items: [{ id: 'pistol', count: 1 }, { id: 'ammo_45', count: 16 }] },
     { id: 'fn_near', kind: 'target_near', label: '近靶', x: 660, z: lane, width: 82, height: 106, radius: 32 },
-    { id: 'fn_refill', kind: 'sign', label: '远射线 · 缺弹自动补给', x: 960, z: 508 },
+    { id: 'fn_refill', kind: 'sign', label: '远射线 · 缺弹自动补给', x: 960, z: wall },
     { id: 'fn_far', kind: 'target_far', label: '远靶', x: 1310, z: lane, width: 52, height: 106, radius: 18,
       requires: ['fn_near'] },
   ], spawn('fn_control'), '进入控制室', ['fn_pistol', 'fn_near', 'fn_far'], '用手枪依次命中近靶和远靶');
@@ -49,7 +52,7 @@ export function createTutorial(snowSpawn: NightSpawn): NightMap {
   const control = room('fn_control', '风闸控制室', '扳下墙边的开关', 1350, 'hospital', 2, [
     { id: 'fn_ordnance', kind: 'loot', label: '步枪弹与手雷', x: 430, z: lane,
       items: [{ id: 'ammo_9mm', count: 30 }, { id: 'grenade', count: 2 }] },
-    { id: 'fn_power', kind: 'switch', label: '风闸电源', x: 905, z: 510, requires: ['fn_ordnance'], hint: '先拿左边的步枪弹和手雷' },
+    { id: 'fn_power', kind: 'switch', label: '风闸电源', x: 905, z: wall, radius: 30, requires: ['fn_ordnance'], hint: '先拿左边的步枪弹和手雷' },
   ], spawn('fn_crossing'), '推开风闸', ['fn_ordnance', 'fn_power'], '拿走弹药，再打开风闸电源');
   control.lights = [lamp(430), lamp(905, 0x7de1ff)];
   control.props = [{ type: 'table', x: 658, z: 615, width: 115, height: 46 }];
@@ -93,26 +96,25 @@ export function tutorialHint(w: FirstNightWorld): string {
   const p = w.player, f = w.night.flags;
   const e = keyLabel('KeyE'), sprint = keyLabel('ShiftLeft'), jump = keyLabel('Space');
   const arrow = (x: number) => x < p.x - 44 ? '← ' : x > p.x + 44 ? '→ ' : '';
-  const exit = w.getZone().exits[0];
+  const zone = w.getZone(), exit = zone.exits[0];
   const prompt = w.getActiveInteractPrompt();
   const interact = (x: number, action: string, z = lane) => {
-    const direction = prompt?.x === x ? '' : arrow(x) || (p.z > z ? '↑ ' : '↓ ');
+    const direction = prompt?.x === x ? '' : Math.abs(x - p.x) > 20 ? (x < p.x ? '← ' : '→ ') : (p.z > z ? '↑ ' : '↓ ');
+    if (direction && prompt) return direction + action;
     return direction + e + ' ' + action;
   };
   switch (w.currentZoneId) {
     case TUTORIAL_ID:
-      if (p.dead) return '坠落致命 · 回到断桥前重试';
-      if (!f.fn_food && p.x < 270 && !f.fn_boards) return movementKeys() + ' 移动 · 留意左上生命值 · 向右找口粮';
-      if (f.fn_boards && ((f.fn_food && p.x > 730 && p.x < chasm.x) ||
-        (!f.fn_food && p.x > chasm.x && p.x < 1270))) {
-        if (!f.fn_food) return '坠落致命 · 向左 ' + sprint + ' + ' + jump + ' 跳回取口粮';
-        return '坠落致命 · 向右按住 ' + sprint + '，到边缘按 ' + jump;
-      }
-      if (!f.fn_food && p.x > chasm.x) return '← 原路跳回断桥左侧，取回口粮';
-      if (!f.fn_food) return interact(370, '拾取口粮');
+      if (p.dead || w.fallPit) return '';
+      if (p.x < 270 && !f.fn_boards) return movementKeys() + ' 移动 · 留意左上生命值 · 向右走';
       if (!f.fn_boards) return '→ 贴近木障，指向木板点左键出拳';
-      if (p.x < chasm.x) return '→ 前方断桥 · ' + sprint + ' 冲刺，' + jump + ' 跳过';
-      if (!f.fn_meds) return interact(1270, '拿急救包 · ' + keyLabel('KeyH') + ' 治疗');
+      if (p.x < chasm.x + chasm.width) return '坠落致命 · 向右按住 ' + sprint + '，到边缘按 ' + jump;
+      if (!f.fn_meds) return interact(meds.x, '拿急救包 · ' + keyLabel('KeyH') + ' 治疗');
+      if (!f.fn_food) {
+        if (prompt?.id !== 'fn_food' && Math.abs(p.x - food.x) <= 20)
+          return (p.z < food.z ? '↓ ' : '↑ ') + '靠近值班口粮';
+        return interact(food.x, '领取值班口粮', food.z);
+      }
       break;
     case 'fn_range':
       if (!f.fn_pistol) return interact(295, '拿手枪和子弹');
@@ -131,7 +133,7 @@ export function tutorialHint(w: FirstNightWorld): string {
       return p.crosshairSpread > 0.045 ? '等准星收紧 · 再点右键退出' : '对准靶心点左键 · 再点右键退出';
     case 'fn_control':
       if (!f.fn_ordnance) return interact(430, '拿步枪弹和手雷');
-      if (!f.fn_power) return interact(905, '拉下风闸开关', 510);
+      if (!f.fn_power) return interact(905, '拉下风闸开关', wall);
       break;
     case 'fn_crossing':
       if (p.x < 1320 && !f.fn_coat) return '风雪正在带走体温 · 按住 ' + sprint + ' 向右跑';
@@ -145,5 +147,9 @@ export function tutorialHint(w: FirstNightWorld): string {
       break;
     default: return '';
   }
-  return interact(exit.x, exit.label, exit.z);
+  if (prompt?.id !== exit.id) {
+    const lower = exit.z === zone.zMax;
+    return (arrow(exit.x) || (lower ? '↓ ' : '↑ ')) + (lower ? '靠近下方墙门 · ' : '靠近上方墙门 · ') + exit.label;
+  }
+  return e + ' ' + exit.label;
 }

@@ -1,7 +1,7 @@
 import { hasNightSave, openNight, testSeed } from '../firstNight/menuLink';
 import './titlePack.css';
 import type { FirstNightWorld } from '../firstNight/world';
-import { dialogueHints, keyHints, keyLabel, movementKeys, weaponKeys } from '../engine/settings';
+import { dialogueHints, keyHints, keyLabel, weaponKeys } from '../engine/settings';
 import { openSettings } from './settingsDialog';
 import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
 import { QUEST_DEFS } from '../data/quests';
@@ -93,6 +93,12 @@ export class HudController {
 
   private hudTickAcc = 0;
   private lastHudHash = '';
+  private lastNightLock: 'falling' | 'dead' | null = null;
+
+  private get nightLock() {
+    if (this.firstNight?.falling) return 'falling';
+    return this.firstNight?.player.dead ? 'dead' : null;
+  }
 
   onUiBlockingChanged?: (blocked: boolean) => void;
   onStartGame?: () => void;
@@ -171,22 +177,12 @@ export class HudController {
             <button class="title-nav-item red-hover" id="btn-title-settings">
               <span class="nav-arrow">▸</span><span>游戏设置</span>
             </button>
-            <button class="title-nav-item red-hover" id="btn-title-controls" aria-controls="title-controls-drawer" aria-expanded="true">
-              <span class="nav-arrow">▸</span><span>操作档案说明</span>
-            </button>
           </div>
 
-          ${previewPack ? `<div class="title-pack${painted ? ' painted' : ''}" id="title-controls-drawer" role="img" aria-label="Tab 打开背包">
+          <div class="title-controls-drawer" id="title-controls-drawer" hidden inert></div>
+          ${previewPack ? `<div class="title-pack${painted ? ' painted' : ''}" role="img" aria-label="Tab 打开背包">
             <kbd>Tab</kbd>
-          </div>` : `<div class="title-controls-drawer" id="title-controls-drawer">
-            <div class="drawer-kicker">// FIELD MANUAL · CONTROLS</div>
-            <ul class="title-feature-list">
-              <li>${movementKeys()} 或方向键移动 · ${keyLabel('ShiftLeft')} 疾跑 · ${keyLabel('Space')} 跳跃 · ${keyLabel('KeyC')} + ${keyLabel('Space')} 下落</li>
-              <li>滚轮或 ${weaponKeys()} 切武器 · 右键瞄准 · 左键攻击 · ${keyLabel('KeyR')} 装弹</li>
-              <li>${keyLabel('KeyE')} 交互（${this.firstNight ? '拾取、开门、存档、设家' : '门、搜刮、制作、交易'}）· ${keyLabel('KeyF')} 手电</li>
-              <li>${keyLabel('KeyQ')} 手榴弹 · ${keyLabel('KeyH')} 急救 · ${keyLabel('KeyV')} 换装 · ${keyLabel('KeyI')} 背包存档 · ${keyLabel('KeyM')} 地图 · Esc 暂停</li>
-            </ul>
-          </div>`}
+          </div>` : ''}
         </div>
 
         <div class="title-footer-bar">
@@ -216,18 +212,10 @@ export class HudController {
       });
     }
     this.titleRoot.querySelector('#btn-title-settings')?.addEventListener('click', () => {
-      const hidden = this.titleRoot.querySelector('#title-controls-drawer')?.classList.contains('hidden-drawer');
       openSettings(this.sound, () => {
         this.renderTitleScreen();
-        if (hidden) this.setControlsDrawer(false);
         this.titleRoot.querySelector<HTMLElement>('#btn-title-settings')?.focus();
       });
-    });
-
-    this.titleRoot.querySelector('#btn-title-controls')?.addEventListener('click', () => {
-      this.sound.unlock();
-      this.sound.play('ui_click', 0.45);
-      this.setControlsDrawer(this.titleRoot.querySelector('#btn-title-controls')?.getAttribute('aria-expanded') !== 'true');
     });
 
     const start = (rail: boolean) => {
@@ -271,13 +259,6 @@ export class HudController {
       this.forceHudRefresh();
       this.onStartGame?.();
     });
-  }
-
-  private setControlsDrawer(visible: boolean): void {
-    const drawer = this.titleRoot.querySelector('#title-controls-drawer');
-    drawer?.classList.toggle('hidden-drawer', !visible);
-    drawer?.setAttribute('aria-hidden', String(!visible));
-    this.titleRoot.querySelector('#btn-title-controls')?.setAttribute('aria-expanded', String(visible));
   }
 
   startNight(): void {
@@ -378,7 +359,8 @@ export class HudController {
 
   openModal(kind: ModalKind): void {
     if (this.titleOpen) return;
-    if (this.firstNight?.player.dead && (kind === 'map' || kind === 'inventory')) return;
+    if (this.nightLock && (kind === 'map' || kind === 'inventory')) return;
+    if (this.nightLock === 'falling' && kind === 'debug') return;
     this.sound.play('ui_click', 0.45);
     this.activeModal = kind;
     this.renderModal();
@@ -395,7 +377,7 @@ export class HudController {
   toggleInventory(defaultTab: 'bag' | 'quests' | 'saves' = 'bag'): void {
     if (this.titleOpen) return;
     if (this.activeModal === 'inventory') this.closeModal();
-    else if (!this.firstNight?.player.dead) {
+    else if (!this.nightLock) {
       this.invTab = defaultTab;
       if (defaultTab === 'quests') {
         this.unreadQuestIds.clear();
@@ -452,7 +434,8 @@ export class HudController {
 
     // 3. Throttled HUD diff refresh
     this.hudTickAcc += dt;
-    if (this.hudTickAcc >= 0.08) {
+    // Update input targets on the first frame of a fall or respawn.
+    if (this.hudTickAcc >= 0.08 || this.lastNightLock !== this.nightLock) {
       this.hudTickAcc = 0;
       this.refreshHudIfChanged();
     }
@@ -510,7 +493,7 @@ export class HudController {
       notifSig,
       fn ? fn.objective : this.world.rail.guide,
       fn ? fn.night.stage : this.world.quests.white_roll.count,
-      fn?.night.home?.zoneId, fn?.night.hasCoat, fn?.night.food, fn && p.dead,
+      fn?.night.home?.zoneId, fn?.night.hasCoat, fn?.night.food, this.nightLock,
       dock?.id, dock?.hand, dock?.prev, dock?.next,
       hold && Math.ceil(hold.duration - hold.elapsed),
     ].join('#');
@@ -531,6 +514,7 @@ export class HudController {
       return;
     }
     this.lastHudHash = hash;
+    this.lastNightLock = this.nightLock;
     this.lastNotice = notice;
 
     const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
@@ -705,9 +689,10 @@ export class HudController {
       activeIcon.append(this.weaponIcon(w.id));
       right.append(this.weaponIcon(SLOT_TO_WEAPON[nextSlot]));
     }
-    if (fn?.player.dead) {
+    if (this.nightLock) {
       this.hudRoot.querySelectorAll<HTMLElement>('.hud-bottom-compact, #btn-quest-entry, #btn-hud-outfit, #btn-hud-inv, #btn-hud-map, #hud-minimap-btn')
         .forEach(el => el.inert = true);
+      if (this.nightLock === 'falling') this.hudRoot.querySelector<HTMLElement>('#btn-hud-f1')!.inert = true;
     }
 
     // Bind Quest hover-to-pin -> X dismiss & collapsed quest entry

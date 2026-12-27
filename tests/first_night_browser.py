@@ -33,10 +33,15 @@ def play(page):
         page.keyboard.up(k)
         page.keyboard.up("Shift")
         wait("Math.abs(w.player.vx)+Math.abs(w.player.vz)<1")
-    def interact(x,flag,z=None):
-        move(x)
-        if z: move(z,"z")
-        wait("w.interaction !== null")
+    def obj(id):
+        return next(o for o in state()["objects"] if o["id"]==id)
+    def interact(flag):
+        o=obj(flag)
+        move(o["x"])
+        move(o["z"],"z")
+        wait("w.interaction?.id === '"+flag+"'")
+        if flag in ("fn_meds","fn_food","fn_power"):
+            shot("04-"+flag)
         key("e")
         wait("!!w.night.flags."+flag)
     def leave(target=None):
@@ -45,6 +50,9 @@ def play(page):
         move(ex["x"])
         if ex["kind"]!="edge": move(ex["z"],"z")
         wait("w.interaction?.id === '"+ex['id']+"'")
+        if ex["targetZone"]=="fn_range":
+            assert abs(state()["player"]["z"]-ex["z"])<=30
+            shot("04-wall")
         key("e")
         wait("w.zoneId === '"+ex["targetZone"]+"' && w.transitionState==='none'")
         print(state()["zoneId"],flush=True)
@@ -72,9 +80,11 @@ def play(page):
     key("2")
     wait("w.time>0.25")
     assert state()["equipped"] is None
-    interact(370,"fn_food")
+    assert "移动" in state()["hint"] and "口粮" not in state()["hint"]
+    board=obj("fn_boards")
+    pit=state()["pits"][0]
     page.keyboard.down("d")
-    wait("w.player.x>=573")
+    wait(f"w.player.x>={board['x']-board['width']/2-22}")
     page.keyboard.up("d")
     for _ in range(2):
         page.mouse.click(890,500)
@@ -82,20 +92,43 @@ def play(page):
         wait("w.player.attackCooldown<=0")
     wait("w.night.flags.fn_boards")
     page.keyboard.down("d")
-    wait("w.player.dead")
+    wait("w.falling && w.fallDepth>0 && !w.player.dead && !w.hint")
     page.keyboard.up("d")
-    wait("!w.player.dead && w.night.deaths===1")
-    assert state()["player"]["x"]==850
+    falling=state()
+    assert falling["player"]["alt"]==-falling["fallDepth"]
+    shot("04-fall")
+    wait("w.player.dead && !!w.deathReason && !w.hint")
+    dead=state()
+    assert dead["fallDepth"]>falling["fallDepth"]
+    shot("04-death")
+    wait("!w.player.dead && !w.fallPit && w.night.deaths===1")
+    assert (state()["player"]["x"],state()["player"]["z"])==(850,560)
+    print("fall",falling["fallDepth"],"death",dead["fallDepth"],dead["deathReason"],"retry PASS",flush=True)
     page.keyboard.down("Shift")
     page.keyboard.down("d")
-    wait("w.player.x>952")
+    wait(f"w.player.x>={pit['x']-60}")
     key("Space")
-    wait("w.player.x>1180")
+    wait(f"w.player.x>{pit['x']+pit['width']} && w.player.onGround")
     page.keyboard.up("d")
     page.keyboard.up("Shift")
-    interact(1270,"fn_meds")
+    assert "急救包" in state()["hint"] and not state()["night"]["food"]
+    interact("fn_meds")
+    assert "值班口粮" in state()["hint"]
+    move(pit["zMin"],"z")
+    move(obj("fn_food")["x"])
+    for edge,arrow in [("zMin","↓"),("zMax","↑")]:
+        move(pit[edge],"z")
+        assert state()["hint"]==arrow+" 靠近值班口粮" and state()["interaction"] is None
+        print(edge,state()["player"]["z"],state()["hint"],flush=True)
+        shot("04-food-"+edge)
+    interact("fn_food")
+    assert state()["night"]["food"]==2
+    ex=state()["exits"][0]
+    move(ex["x"])
+    assert state()["interaction"] is None and "↑ 靠近上方墙门" in state()["hint"]
+    print("meds, food, door",obj("fn_meds")["x"],obj("fn_food")["x"],ex["x"],ex["z"],flush=True)
     leave()
-    interact(295,"fn_pistol")
+    interact("fn_pistol")
     rect=page.locator("#canvas-mount canvas").first.bounding_box()
     def aim(x):
         c=state()["camera"]
@@ -103,7 +136,7 @@ def play(page):
                         rect["y"]+(506-c["y"])*c["zoom"]*rect["height"]/720)
     for x,tx,flag in [(535,660,"fn_near"),(950,1310,"fn_far")]:
         move(x)
-        page.wait_for_timeout(500)
+        wait("w.player.attackCooldown<=0 && !w.player.reloading")
         aim(tx)
         if flag=="fn_far":
             assert not state()["player"]["aiming"]
@@ -129,24 +162,28 @@ def play(page):
             wait("!w.player.aiming")
             print("right-click aim, release, focus, hit and exit PASS",flush=True)
     leave()
-    interact(430,"fn_ordnance")
-    move(1240)
+    interact("fn_ordnance")
+    ex=state()["exits"][0]
+    move(ex["x"])
+    move(ex["z"],"z")
+    wait("w.interaction?.id === '"+ex["id"]+"'")
+    before=state()["time"]
     key("e")
-    page.wait_for_timeout(350)
+    wait(f"w.time>{before}+0.1")
     assert state()["zoneId"]=="fn_control" and state()["transitionState"]=="none"
-    interact(905,"fn_power",510)
+    interact("fn_power")
     leave()
-    move(1650)
+    move(obj("fn_coat")["x"])
     shot("06-cold")
-    interact(1700,"fn_coat")
+    interact("fn_coat")
     key("v")
     wait("!w.night.coat && w.night.hasCoat")
     key("v")
     wait("w.night.coat")
     leave()
-    move(450)
+    move(obj("fn_warmed")["x"])
     wait("w.nearFire && w.night.flags.fn_warmed")
-    interact(900,"fn_save")
+    interact("fn_save")
     saved=state()
     key("Escape")
     wait("w.activeModal==='pause'")
@@ -171,7 +208,10 @@ def play(page):
     shot("08-snow")
     key("Escape")
     leave("fn_snow_start_room")
-    move(355)
+    home=next(o for o in state()["objects"] if o["kind"]=="home")
+    move(home["x"])
+    move(home["z"],"z")
+    wait("w.interaction?.id === '"+home["id"]+"'")
     key("e")
     wait("w.night.home && w.remaining<180")
     key("e")

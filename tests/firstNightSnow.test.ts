@@ -59,6 +59,13 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
       for (const e of z.exits) {
         const t=zones[e.targetZone], back=t.exits.find(b=>b.targetZone===id);
         if (!back || Math.abs(back.x-e.targetX)>100 || Math.abs(back.z!-e.targetZ!)>60) throw Error(e.id);
+        if (e.kind==='door') {
+          if (e.z!==z.zMin || back.kind!=='door' || e.targetZ!<=t.zMin+30) throw Error(e.id);
+          if (z.cell && !z.lights.some(l=>l.x===e.x && l.z===e.z && l.y===e.z!-75)) throw Error(e.id);
+          if (t.objects.some(o=>Math.hypot(o.x-e.targetX,o.z-e.targetZ!)<=CONFIG.INTERACT_RADIUS))
+            throw Error('Occupied landing '+e.id);
+          for (let dz=0;dz<=60;dz+=5) clear(z,{x:e.x,z:z.zMin+dz});
+        }
         clear(t,{x:e.targetX,z:e.targetZ!});
         visited.add(t.id);
       }
@@ -98,12 +105,23 @@ it('uses real interaction prompts to traverse every sample exit, claim homes and
     expect(world.night.home).toBeNull();
     for (const z of Object.values(world.zones).filter(z=>!z.tutorial)) {
       for (const e of z.exits) {
+        if (e.kind==='door') {
+          for (const depth of [z.floorY,z.zMin+31,z.zMin+30]) {
+            world.enterZoneImmediate(z.id,e.x,depth);
+            expect(world.getActiveInteractPrompt()?.id===e.id,e.id).toBe(depth===z.zMin+30);
+          }
+        }
         world.enterZoneImmediate(z.id,e.x,e.z);
         expect(world.getActiveInteractPrompt()?.id).toBe(e.id);
         expect(world.tryInteract()).toBe(true);
         for(let i=0;i<32;i++) world.step(1/60,idle);
         expect(world.currentZoneId).toBe(e.targetZone);
         expect(world.player.dead).toBe(false);
+        if (e.kind==='door') {
+          expect(world.transitionState).toBe('none');
+          expect(world.getActiveInteractPrompt()).toBeNull();
+          expect(world.tryInteract()).toBe(false);
+        }
       }
       for (const o of z.objects.filter(o=>['home','loot','save'].includes(o.kind))) {
         world.enterZoneImmediate(z.id,o.x,o.z,o.alt);
@@ -141,7 +159,7 @@ it('walks from the snow entrance to the first home, saves and returns via the vi
     expect(w.night.deaths).toBe(0);
   }
   const home = 'fn_snow_start_room';
-  walk(800,490); use(home);
+  walk(800,w.getZone().zMin); use(home);
   expect(w.night.home).toBeNull();
   walk(355,585); use(home);
   expect(w.night.home?.zoneId).toBe(home);
@@ -150,11 +168,11 @@ it('walks from the snow entrance to the first home, saves and returns via the vi
   expect(w.continueGame('manual')).toBe(true);
   expect(w.night.seed).toBe(1217);
   expect(w.night.home?.zoneId).toBe(home);
-  walk(145,540); use(SNOW_ID);
+  walk(145,w.getZone().zMin); use(SNOW_ID);
   walk(800,610); walk(2165,610); use('fn_road');
   walk(700,610); walk(2325,590); use('fn_village');
-  walk(850,585); walk(1140,492); use('fn_village_house');
-  walk(145,538); use('fn_village');
+  walk(850,585); walk(1140,w.getZone().zMin); use('fn_village_house');
+  walk(145,w.getZone().zMin); use('fn_village');
   walk(1140,585); walk(75,585); use('fn_road');
   walk(2210,590); walk(75,590); use(SNOW_ID);
   walk(1950,590); walk(560,590); walk(435,492); use('fn_convoy');
