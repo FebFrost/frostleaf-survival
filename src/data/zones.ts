@@ -1,4 +1,6 @@
+import { RELAY_TOWER } from './relayTower';
 import type { ZoneDef } from '../core/types';
+import { WHITE_LINE_ZONES } from './whiteLineZones';
 
 const BASIC_LOOT = [
   { id: 'material', min: 2, max: 5, weight: 45 },
@@ -40,9 +42,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { x: 1180, width: 195, zMin: 510, zMax: 566, height: 88, style: 'steel' },
     ],
     lights: [
-      { x: 540, y: 295, z: 504, radius: 245, color: 0xffb85c, intensity: 0.9, nightOnly: true },
+      { x: 370, y: 295, z: 504, radius: 245, color: 0xffb85c, intensity: 0.9, nightOnly: true },
       { x: 960, y: 520, z: 576, radius: 265, color: 0xff9340, intensity: 1.0, flicker: true },
-      { x: 1380, y: 295, z: 504, radius: 245, color: 0x56d8ff, intensity: 0.78, nightOnly: true },
+      { x: 1470, y: 295, z: 504, radius: 245, color: 0x56d8ff, intensity: 0.78, nightOnly: true },
     ],
     exits: [
       {
@@ -94,15 +96,16 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 540, z: 504, type: 'street_lamp', width: 106, height: 264 },
+      { x: 370, z: 504, type: 'street_lamp', width: 106, height: 264 },
       { x: 960, z: 576, type: 'campfire', width: 58, height: 98 },
       { x: 1070, z: 626, type: 'barrel', width: 56, height: 68 },
-      { x: 1380, z: 504, type: 'street_lamp', width: 106, height: 264, flip: true },
+      { x: 1470, z: 504, type: 'street_lamp', width: 106, height: 264, flip: true },
       { x: 1620, z: 622, type: 'rock', width: 98, height: 50 },
     ],
     initialSpawns: [
       {
         kind: 'survivor',
+        giftId: 'gift_outpost_guide',
         x: 1035,
         z: 584,
         neutral: true,
@@ -168,10 +171,13 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { id: 'base_medbay', x: 1090, z: 542, kind: 'medbay', label: '医疗休整床（满血治疗）', prop: 'bed' },
     ],
     props: [
-      { x: 620, z: 620, type: 'table', width: 96, height: 58 },
-      { x: 1350, z: 524, type: 'stairs', width: 131, height: 116 },
+      { x: 620, z: 620, type: 'table', width: 106.2, height: 43.2 },
+      { x: 1350, z: 524, type: 'stairs', width: 186.2, height: 165.2 },
     ],
-    initialSpawns: [],
+    initialSpawns: [
+      { kind: 'worker', x: 960, z: 613, neutral: true, giftId: 'north_worker_aid',
+        dialogue: '「我这条胳膊已经包过了。你把备用急救包带上，医院里有个破面罩的家伙，扑过来时往旁边让。」' },
+    ],
   },
 
   base_2f: {
@@ -252,17 +258,20 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { id: 'base_workbench', x: 390, z: 534, kind: 'workbench', label: '战术制作台', prop: 'workbench' },
     ],
     props: [
-      { x: 180, z: 528, type: 'stairs', width: 131, height: 116, flip: true },
-      { x: 1120, z: 616, type: 'table', width: 96, height: 58 },
-      { x: 1340, z: 528, type: 'stairs', width: 131, height: 116 },
+      { x: 180, z: 528, type: 'stairs', width: 186.2, height: 165.2, flip: true },
+      { x: 1120, z: 616, type: 'table', width: 106.2, height: 43.2 },
+      { x: 1340, z: 528, type: 'stairs', width: 186.2, height: 165.2 },
     ],
-    initialSpawns: [],
+    initialSpawns: [
+      { kind: 'quilter', x: 790, z: 612, neutral: true, giftId: 'north_quilter_parts',
+        dialogue: '「棉衣上的扣子是我从铁皮上剪的。剩下这些边角料给你，左边的工作台能用上。」' },
+    ],
   },
 
   base_roof: {
     id: 'base_roof',
     name: '办事处天台哨塔 3F',
-    subtitle: '安全区 · 开放式高台瞭望点',
+    subtitle: '安全区 · 右侧通往折光检修塔',
     zoneType: 'outdoor',
     biome: 'base_roof',
     background: './assets/backgrounds/bg_outpost.png',
@@ -279,14 +288,18 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     weather: 'blizzard',
     mapPos: { x: 0, y: -3 },
     platforms: [
-      { x: 520, width: 220, zMin: 514, zMax: 572, height: 86, style: 'steel' },
+      { x: 520, width: 252, zMin: 514, zMax: 572, height: 86, style: 'steel' },
       { x: 860, width: 210, zMin: 512, zMax: 572, height: 148, style: 'steel' },
     ],
     lights: [
-      { x: 965, y: 310, radius: 280, color: 0x4de6ff, intensity: 0.95, flicker: true },
+      { x: 1150, y: 340, z: 516, radius: 280, color: 0x4de6ff, intensity: 0.95, flicker: true },
       { x: 300, y: 450, radius: 210, color: 0xffb357, intensity: 0.8, nightOnly: true },
     ],
     exits: [
+      {
+        id: 'roof_to_relay', kind: 'door', x: 1260, z: 524, width: 112,
+        targetZone: 'relay_tower', targetX: 205, targetZ: 550, label: '折光检修塔 · 登高取救援箱',
+      },
       {
         id: 'roof_to_2f',
         x: 190,
@@ -317,11 +330,11 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 190, z: 512, type: 'stairs', width: 131, height: 116 },
+      { x: 190, z: 512, type: 'stairs', width: 186.2, height: 165.2 },
       { x: 630, z: 604, type: 'barrel', width: 56, height: 68 },
       { x: 1150, z: 516, type: 'street_lamp', width: 106, height: 264 },
     ],
-    initialSpawns: [],
+    initialSpawns: [{ kind: 'traveller', x: 405, z: 578, neutral: true }],
   },
 
   frost_forest: {
@@ -420,6 +433,7 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
       { kind: 'hound', x: 690, z: 590 },
       {
         kind: 'survivor',
+        giftId: 'gift_forest_scout',
         x: 945,
         z: 578,
         neutral: true,
@@ -450,15 +464,15 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     weather: 'snow',
     mapPos: { x: 1, y: 0 },
     platforms: [
-      { x: 445, width: 224, zMin: 538, zMax: 572, height: 82, style: 'car' },
+      { x: 445, width: 224, zMin: 538, zMax: 572, height: 82, style: 'car', vehicle: 'suv' },
       { x: 900, width: 250, zMin: 482, zMax: 542, height: 106, style: 'concrete' },
-      { x: 1550, width: 248, zMin: 590, zMax: 624, height: 68, style: 'car' },
-      { x: 1860, width: 220, zMin: 482, zMax: 542, height: 146, style: 'concrete' },
+      { x: 1550, width: 252, zMin: 554, zMax: 594, height: 68, style: 'car', vehicle: 'sedan' },
+      { x: 1860, width: 220, zMin: 492, zMax: 594, height: 146, style: 'concrete' },
     ],
     lights: [
       { x: 350, y: 270, z: 478, radius: 245, color: 0xffc168, intensity: 0.85, flicker: true, nightOnly: true },
       { x: 1280, y: 410, z: 478, radius: 240, color: 0x62d9ff, intensity: 0.78, flicker: true },
-      { x: 2040, y: 270, z: 478, radius: 245, color: 0xffc168, intensity: 0.85, flicker: true, nightOnly: true },
+      { x: 2170, y: 270, z: 478, radius: 245, color: 0xffc168, intensity: 0.85, flicker: true, nightOnly: true },
     ],
     exits: [
       {
@@ -470,6 +484,17 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
         targetZ: 576,
         label: '← 罗德岛驻地 [安全]',
         kind: 'edge',
+      },
+      {
+        id: 'highway_to_yard',
+        x: 232,
+        z: 481,
+        width: 104,
+        targetZone: 'white_yard',
+        targetX: 178,
+        targetZ: 566,
+        label: '白线编组场 [L2]',
+        kind: 'door',
       },
       {
         id: 'highway_to_hospital',
@@ -533,9 +558,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     props: [
       { x: 350, z: 478, type: 'street_lamp', width: 106, height: 264 },
       { x: 760, z: 500, type: 'barrel', width: 56, height: 68 },
-      { x: 1160, z: 634, type: 'rock', width: 98, height: 50 },
+      { x: 1200, z: 634, type: 'rock', width: 98, height: 50 },
       { x: 1470, z: 502, type: 'barrel', width: 56, height: 68 },
-      { x: 2040, z: 478, type: 'street_lamp', width: 106, height: 264, flip: true },
+      { x: 2170, z: 478, type: 'street_lamp', width: 106, height: 264, flip: true },
     ],
     initialSpawns: [
       { kind: 'zombie', x: 780, z: 545 },
@@ -631,6 +656,7 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     props: [
       { x: 760, z: 582, type: 'campfire', width: 58, height: 98 },
       { x: 960, z: 632, type: 'barrel', width: 56, height: 68 },
+      { x: 1260, z: 602, type: 'scavenge_crate', width: 110, height: 61.5 },
       { x: 1740, z: 640, type: 'bush', width: 84, height: 60 },
     ],
     initialSpawns: [
@@ -725,12 +751,12 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 350, z: 622, type: 'table', width: 96, height: 58 },
-      { x: 760, z: 624, type: 'bed', width: 110, height: 64 },
+      { x: 350, z: 622, type: 'table', width: 106.2, height: 43.2 },
+      { x: 784, z: 632, type: 'bed', width: 192, height: 59.25 },
       { x: 1360, z: 620, type: 'barrel', width: 56, height: 68 },
     ],
     initialSpawns: [
-      { kind: 'zombie', x: 780, z: 604 },
+      { kind: 'miner', x: 780, z: 596 },
       { kind: 'raider', x: 1050, z: 556, alt: 152 },
     ],
   },
@@ -825,13 +851,13 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 460, z: 622, type: 'hospital_bed', width: 118, height: 58 },
-      { x: 960, z: 622, type: 'hospital_bed', width: 118, height: 58, flip: true },
-      { x: 1410, z: 540, type: 'table', width: 96, height: 58 },
+      { x: 460, z: 622, type: 'hospital_bed', width: 168.7, height: 84 },
+      { x: 960, z: 622, type: 'hospital_bed', width: 168.7, height: 84, flip: true },
+      { x: 1490, z: 540, type: 'table', width: 106.2, height: 43.2 },
     ],
     initialSpawns: [
       { kind: 'zombie', x: 760, z: 598 },
-      { kind: 'zombie', x: 1080, z: 560 },
+      { kind: 'mask', x: 1080, z: 560 },
       { kind: 'hound', x: 1380, z: 618 },
       { kind: 'raider', x: 1620, z: 575 },
     ],
@@ -857,9 +883,9 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     weather: 'dust',
     mapPos: { x: 1, y: -2 },
     platforms: [
-      { x: 480, width: 220, zMin: 542, zMax: 590, height: 88, style: 'steel' },
-      { x: 940, width: 280, zMin: 542, zMax: 592, height: 136, style: 'steel' },
-      { x: 1440, width: 280, zMin: 542, zMax: 592, height: 92, style: 'steel' },
+      { x: 480, width: 300, zMin: 542, zMax: 590, height: 88, style: 'steel' },
+      { x: 866, width: 422, zMin: 542, zMax: 592, height: 136, style: 'steel' },
+      { x: 1374, width: 346, zMin: 542, zMax: 592, height: 92, style: 'steel' },
     ],
     lights: [
       { x: 220, y: 310, radius: 190, color: 0xff453a, intensity: 0.72, flicker: true },
@@ -910,17 +936,19 @@ export const ZONE_DEFS: Record<string, ZoneDef> = {
     ],
     stations: [],
     props: [
-      { x: 150, z: 544, type: 'stairs', width: 131, height: 116, flip: true },
+      { x: 150, z: 544, type: 'stairs', width: 186.2, height: 165.2, flip: true },
       { x: 740, z: 626, type: 'barrel', width: 56, height: 68 },
       { x: 1320, z: 626, type: 'barrel', width: 56, height: 68 },
     ],
     initialSpawns: [
-      { kind: 'zombie', x: 640, z: 604 },
+      { kind: 'blackice', x: 640, z: 604 },
       { kind: 'hound', x: 920, z: 568 },
       { kind: 'raider', x: 1260, z: 616 },
       { kind: 'raider', x: 1560, z: 582 },
     ],
   },
+  ...WHITE_LINE_ZONES,
+  relay_tower: RELAY_TOWER,
 };
 
 export const ZONE_LIST: ZoneDef[] = Object.values(ZONE_DEFS);

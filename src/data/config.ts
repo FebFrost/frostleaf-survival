@@ -4,6 +4,7 @@ export const VIEWPORT = {
 } as const;
 
 export const CONFIG = {
+  CAMERA_ZOOM: 1.45,
   // Movement (2.5D Belt-Scroller: X horizontal + Z depth plane + Alt jump elevation)
   WALK_SPEED: 135,
   RUN_SPEED: 255,
@@ -15,7 +16,7 @@ export const CONFIG = {
   AIR_ACCEL: 950,
   AIR_DECEL: 350,
   JUMP_VELOCITY: 445,
-  RUN_JUMP_VELOCITY: 465,
+  RUN_JUMP_VELOCITY: 516, // ~119 px high, clears the bunker gap from the visible edge
   GRAVITY: 1120,
   COYOTE_TIME: 0.1,
   JUMP_BUFFER_TIME: 0.1,

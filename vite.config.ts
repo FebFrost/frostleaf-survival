@@ -10,6 +10,7 @@ export default defineConfig({
     },
   },
   build: {
+    rollupOptions: { input: ['index.html', 'first-night.html'] },
     target: 'es2022',
   },
 });

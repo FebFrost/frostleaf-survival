@@ -1,5 +1,6 @@
 import './ui/styles.css';
 import { GameWorld } from './core/world';
+import { CONFIG } from './data/config';
 import { SoundEngine } from './engine/audio';
 import { InputManager } from './engine/input';
 import { HD2DRenderer } from './engine/renderer';
@@ -16,6 +17,8 @@ declare global {
       playerY: number;
       playerZ: number;
       playerAlt: number;
+      camera: { x: number; y: number; zoom: number };
+      crosshair: { x: number; y: number } | null;
       zoneZMin: number;
       zoneZMax: number;
       hp: number;
@@ -26,6 +29,8 @@ declare global {
       flashlightOn: boolean;
       activeSkin: 'base' | 'coat';
       monsterCount: number;
+      rail: { step: number; tags: number; remaining: number | null; route?: string };
+      interaction: string | null;
       fps: number;
       nightFactor: number;
     };
@@ -37,6 +42,7 @@ async function bootstrap() {
   if (!mount) throw new Error('Missing #canvas-mount');
 
   const world = new GameWorld();
+  world.setCameraZoom(new URLSearchParams(location.search).get('wide') === '1' ? 1 : CONFIG.CAMERA_ZOOM);
   const sound = new SoundEngine();
   const input = new InputManager();
   const renderer = new HD2DRenderer();
@@ -44,6 +50,7 @@ async function bootstrap() {
   input.attach(canvas);
 
   const hud = new HudController(world, sound);
+  input.uiBlocked = hud.isBlocked();
   hud.onUiBlockingChanged = (blocked) => {
     input.uiBlocked = blocked;
   };
@@ -66,6 +73,11 @@ async function bootstrap() {
     playerY: Math.round(world.player.y),
     playerZ: Math.round(world.player.z),
     playerAlt: Math.round(world.player.alt),
+    camera: { x: world.cameraX, y: world.cameraY, zoom: world.cameraZoom },
+    crosshair: world.player.aiming ? {
+      x: (world.player.x + world.player.aimOffsetX - world.cameraX) * world.cameraZoom,
+      y: (world.player.y - 52 + world.player.aimOffsetY - world.cameraY) * world.cameraZoom,
+    } : null,
     zoneZMin: world.getZone().zMin,
     zoneZMax: world.getZone().zMax,
     hp: world.player.hp,
@@ -76,6 +88,13 @@ async function bootstrap() {
     flashlightOn: world.player.flashlightOn,
     activeSkin: world.getActiveSkin(),
     monsterCount: world.getRuntime().monsters.filter((m) => m.state !== 'dead').length,
+    rail: {
+      step: world.rail.step,
+      tags: world.quests.white_roll.count,
+      remaining: world.rail.hold ? world.rail.hold.duration - world.rail.hold.elapsed : null,
+      route: world.rail.route,
+    },
+    interaction: world.getActiveInteractPrompt()?.id ?? null,
     fps: Math.round(fps),
     nightFactor: Number(world.getNightFactor().toFixed(2)),
   });

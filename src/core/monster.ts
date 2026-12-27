@@ -1,4 +1,5 @@
 import type { MonsterEntity, MonsterKind } from './types';
+import { isCivilian, northSpecs } from './northExtra';
 
 let monsterUidCounter = 1;
 
@@ -19,6 +20,27 @@ export interface MonsterSpec {
 }
 
 export const MONSTER_SPECS: Record<MonsterKind, MonsterSpec> = {
+  ...northSpecs,
+  clacker: {
+    name: '扣轨蟹',
+    maxHp: 116, speed: 74, damage: 21, attackRange: 238, detectRange: 500,
+    width: 80, height: 55, knockbackTaken: 0.22, xpReward: 64,
+    windupDuration: 0.68, attackCooldown: 1.65,
+    drops: [
+      { id: 'material', chance: 1, min: 3, max: 5 },
+      { id: 'ammo_45', chance: 0.42, min: 3, max: 6 },
+    ],
+  },
+  wisp: {
+    name: '鸣灯蛾',
+    maxHp: 42, speed: 97, damage: 12, attackRange: 390, detectRange: 540,
+    width: 48, height: 48, knockbackTaken: 1.1, xpReward: 44,
+    windupDuration: 0.85, attackCooldown: 2.1,
+    drops: [
+      { id: 'material', chance: 0.8, min: 1, max: 2 },
+      { id: 'medicine', chance: 0.32, min: 1, max: 1 },
+    ],
+  },
   zombie: {
     name: '感染者',
     maxHp: 58,
@@ -41,7 +63,7 @@ export const MONSTER_SPECS: Record<MonsterKind, MonsterSpec> = {
   hound: {
     name: '霜原野狗',
     maxHp: 38,
-    speed: 172,
+    speed: 192,
     damage: 11,
     attackRange: 48,
     detectRange: 460,
@@ -103,7 +125,7 @@ export function createMonster(
   const spec = MONSTER_SPECS[kind];
   const scale = 1 + Math.max(0, threatLevel - 1) * 0.16;
   const maxHp = Math.round(spec.maxHp * scale);
-  const alt = opts?.alt ?? 0;
+  const alt = opts?.alt || (kind === 'wisp' ? 46 : 0);
   // Deterministic slight lane offset so enemy packs fan out naturally across Z depth
   const uidNum = monsterUidCounter++;
   const laneOffset = ((uidNum % 3) - 1) * 18;
@@ -131,7 +153,7 @@ export function createMonster(
     knockbackTaken: spec.knockbackTaken,
     xpReward: Math.round(spec.xpReward * scale),
     state: 'idle',
-    neutral: opts?.neutral ?? kind === 'survivor',
+    neutral: opts?.neutral ?? (kind === 'survivor' || isCivilian(kind)),
     dialogue: opts?.dialogue,
     gifted: false,
     aiTimer: 0.2,
@@ -160,6 +182,8 @@ export function applyDamageToMonster(
   if (m.neutral) m.neutral = false;
   m.hp = Math.max(0, m.hp - amount);
   m.flashTimer = 0.14;
+  // The boiler shell carries momentum through light hits once the dash begins.
+  if (m.hp > 0 && m.kind === 'clacker' && m.state === 'attack') return false;
   m.stunTimer = 0.15;
   m.vx = dir * knockback * m.knockbackTaken;
   if (m.hp <= 0) {

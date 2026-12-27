@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>霜叶 · 场景素材实验室</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141617;color:#ece9e1;font:14px/1.5 "Microsoft YaHei",sans-serif;--hot:#ffb461;--line:#3b3e3e}
+main{max-width:1580px;margin:auto;padding:24px 3vw}header,.row,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:22px}h1{font-size:22px;margin:0;font-weight:600}small,output,.num{font:13px/1.5 Consolas,monospace;color:var(--hot)}.push{margin-left:auto}
+button,select{font:inherit;color:inherit;background:#26292a;padding:7px 13px;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}button:disabled{opacity:.45;cursor:default}
+input{accent-color:var(--hot);vertical-align:middle}input[type=range]{width:150px}label,p{color:#b1b5b5}p{margin:9px 0}
+.workspace{display:grid;grid-template-columns:236px minmax(0,1fr);gap:22px}aside{height:calc(100vh - 120px);overflow:auto;scrollbar-color:#606362 transparent}
+aside button{display:flex;width:100%;align-items:center;text-align:left;gap:12px;padding:6px;border:1px solid transparent;background:none}
+aside button[aria-pressed=true]{background:#312a23}aside img{width:42px;height:38px;object-fit:contain}aside span{margin-left:auto;color:#aaa;font:12px Consolas}
+h2{margin:0;font-size:19px}h3{font-size:12px;letter-spacing:.16em;color:#aaa;margin:15px 6px 6px}
+section{min-width:0}.controls{padding:14px 0}#bench{display:block;width:100%;height:414px;border:1px solid var(--line);border-radius:5px}
+#game{background:black}#game canvas{display:block;width:100%!important;height:auto!important}
+[hidden]{display:none!important}.rule{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#locations button{font-size:13px;padding:5px 10px}.num{font-size:16px}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}aside{height:145px;display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr))}h3{display:none}main{padding:12px}#bench{height:350px}header{gap:7px}}
+</style>
+<main>
+  <header><small>FROSTLEAF / 02</small><h1>场景素材实验室</h1><button class="push" id="scaleTab">比例台</button><button id="sceneTab">实机场景</button><button id="export">导出试调</button></header>
+  <div class="workspace">
+    <div><select id="zone" aria-label="地图筛选"><option value="">全部地图</option></select><aside id="list"></aside></div>
+    <section>
+      <div class="row"><h2 id="name"></h2><small id="file"></small><label class="push"><input id="coat" type="checkbox"> 大衣装</label></div>
+      <div id="scaleView">
+        <div class="controls"><label>素材缩放 <input type="range" id="ratio" min="50" max="180" value="100"></label><output id="value"></output><button id="reset">还原本项</button><label class="push">对照物 <select id="compare"></select></label></div>
+        <canvas id="bench"></canvas>
+        <div class="row rule"><span class="num" id="size"></span><span id="relative"></span><small class="push" id="zoom"></small></div>
+        <p>虚线标记霜叶头顶和半身。试调仅用于比例台，保存在本机浏览器，可导出 JSON。实机场景使用项目当前尺寸。</p>
+      </div>
+      <div id="sceneView" hidden>
+        <div class="controls"><label>镜头 <input type="range" id="camera" min="0"></label><label><input id="night" type="checkbox"> 夜间</label><label><input id="opened" type="checkbox"> 搜空 / 破障</label><label><input id="mark" type="checkbox" checked> 标出落点</label><label><input id="stand" type="checkbox"> 站上平台</label><button id="pause" class="push">暂停</button></div>
+        <div id="game" style="position:relative"><div id="marker" style="position:absolute;width:22px;height:9px;border:2px solid #ffb461;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></div></div>
+        <p id="status">正在加载游戏贴图…</p>
+      </div>
+      <h3 class="rule">地图落点 · 点击查看实景</h3><div id="locations" class="row"></div>
+      <p id="note"></p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/propLab.ts"></script>
+</html>

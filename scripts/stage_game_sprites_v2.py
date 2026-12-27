@@ -1,6 +1,7 @@
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
+from player_edges import repair
 
 PROJ = Path(r"F:\AntiGravityWorkingDirectory\frostleaf-survival")
 SRC_ROOT = PROJ / "public" / "compare" / "actions_v1"
@@ -94,7 +95,7 @@ def stage_all():
 
                 canvas = Image.new("RGBA", (OUT_SIZE, OUT_SIZE), (0, 0, 0, 0))
                 canvas.alpha_composite(resized, (paste_x, paste_y))
-                canvas.save(dst_dir / f"{act}_{i}.png")
+                repair(canvas).save(dst_dir / f"{act}_{i}.png")
                 total_written += 1
 
     print(f"Staged {total_written} aligned 256x256 sprites into {DST_ROOT}!")

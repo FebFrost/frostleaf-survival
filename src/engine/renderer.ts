@@ -1,3 +1,10 @@
+import { nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
+import { RELAY_TOWER } from '../data/relayTower';
+import { NightScenery } from '../firstNight/scenery';
+import { sceneArt } from '../firstNight/sceneArt';
+import type { FirstNightWorld } from '../firstNight/world';
+import { relayHardware } from './relayHardware';
+import { keyHints } from './settings';
 import {
   Application,
   Assets,
@@ -11,10 +18,25 @@ import {
   TilingSprite,
 } from 'pixi.js';
 import { CONFIG, VIEWPORT } from '../data/config';
+import { WHITE_LINE_ZONES } from '../data/whiteLineZones';
+import { drawRailMarkers } from './railMarkers';
+import { clearCover, createCoverTexture, updateCover, type ForegroundCover } from './foregroundCover';
+import { coverForZone, timberPosts } from '../data/cover';
+import { CoverFeedback } from './coverFeedback';
 import { ITEM_DEFS } from '../data/items';
 import { MONSTER_SPECS } from '../core/monster';
 import type { GameEvent, MonsterEntity, PlatformDef, ZoneDef } from '../core/types';
 import type { GameWorld } from '../core/world';
+import { StillLifeEffects } from './stillLifeEffects';
+import { doorBoards, roomWall } from './roomDoors';
+import { alignPropLights, beaconSize, doorScale, lootSize, propFootZ, stationSize } from './propLayout';
+import { drawStairFrame, stairAnchor } from './stairway';
+import { drawCombatFx } from './combatFx';
+import { sampleHoundGait } from './houndGait';
+import { drawColdlight, drawRailWarning, railFrame, railTextures } from './railEnemyArt';
+import { isCivilian, isInfected } from '../core/northExtra';
+import { civilianFrame } from '../core/civilianPatrol';
+import { drawNorthAttack, northTextures } from './northExtraArt';
 
 interface Particle {
   x: number;
@@ -28,7 +50,7 @@ interface Particle {
   color: number;
   alpha: number;
   gravity: number;
-  kind: 'snow' | 'dust' | 'spark' | 'casing' | 'explosion' | 'slash';
+  kind: 'snow' | 'dust' | 'spark' | 'casing' | 'explosion' | 'slash' | 'muzzle';
   angle?: number;
   facing?: number;
 }
@@ -52,6 +74,10 @@ interface TransientLight {
 }
 
 const FROSTLEAF_V2_ACTIONS: Record<string, number> = {
+  throw: 6,
+  heal: 6,
+  land: 6,
+  loot: 6,
   idle: 4,
   walk: 8,
   run: 8,
@@ -103,8 +129,17 @@ function buildEnemiesV2Manifest(): Record<string, string> {
 }
 
 const TEXTURE_MANIFEST: Record<string, string> = {
+  bg_relay_tower: RELAY_TOWER.background,
+  ...Object.fromEntries(Object.values(WHITE_LINE_ZONES).flatMap(z => [
+    ['bg_' + z.id, z.background], ['ground_' + z.id, z.groundPlane],
+  ])),
+  prop_ticket_desk: './assets/props/ticket_desk.png',
+  prop_pump_valve: './assets/props/pump_valve.png',
+  prop_signal_radio: './assets/props/signal_radio.png',
   ...buildFrostleafV2Manifest(),
   ...buildEnemiesV2Manifest(),
+  ...railTextures,
+  ...northTextures,
   // Backgrounds
   bg_outpost: './assets/backgrounds/bg_outpost.png',
   bg_village: './assets/backgrounds/bg_village.png',
@@ -204,8 +239,6 @@ const TEXTURE_MANIFEST: Record<string, string> = {
   prop_safe_open: './assets/props/safe_open.png',
   prop_floorboard_loose: './assets/props/floorboard_loose.png',
   prop_floorboard_pried: './assets/props/floorboard_pried.png',
-  prop_barricade_intact: './assets/props/barricade_intact.png',
-  prop_barricade_broken: './assets/props/barricade_broken.png',
   prop_lore_note: './assets/props/lore_note.png',
   prop_platform_steel_top: './assets/props/platform_steel_top.png',
   prop_platform_steel_face: './assets/props/platform_steel_face.png',
@@ -230,6 +263,15 @@ const TEXTURE_MANIFEST: Record<string, string> = {
 };
 
 const ADOPTED_HD_PROPS = new Set([
+  'prop_bed',
+  'prop_ticket_desk',
+  'prop_pump_valve',
+  'prop_signal_radio',
+  'prop_table',
+  'prop_doorway_door',
+  'prop_scavenge_crate',
+  'prop_safe_open',
+  'prop_floorboard_pried',
   'prop_street_lamp',
   'prop_campfire',
   'prop_tree',
@@ -256,14 +298,15 @@ const ADOPTED_HD_PROPS = new Set([
 
 const PROP_ANCHOR_Y: Record<string, number> = {
   prop_barrel: 0.988,
-  prop_barricade_broken: 0.99,
-  prop_barricade_intact: 0.99,
-  prop_bed: 0.731,
+  prop_ticket_desk: 0.992,
+  prop_pump_valve: 0.992,
+  prop_signal_radio: 0.992,
+  prop_bed: 77 / 79,
   prop_bush: 0.982,
   prop_campfire: 0.992,
-  prop_doorway_door: 0.869,
+  prop_doorway_door: 290 / 292,
   prop_floorboard_loose: 0.964,
-  prop_floorboard_pried: 0.929,
+  prop_floorboard_pried: 0.964,
   prop_hospital_bed: 0.983,
   prop_lore_note: 0.985,
   prop_medical_supply_crate: 0.978,
@@ -271,11 +314,11 @@ const PROP_ANCHOR_Y: Record<string, number> = {
   prop_rock: 0.978,
   prop_safe_locked: 0.984,
   prop_safe_open: 0.984,
-  prop_scavenge_crate: 0.812,
+  prop_scavenge_crate: 74 / 76,
   prop_service_counter: 0.987,
-  prop_stairs: 0.992,
+  prop_stairs: stairAnchor,
   prop_street_lamp: 0.994,
-  prop_table: 0.756,
+  prop_table: 94 / 96,
   prop_tree: 0.994,
   prop_workbench: 0.987,
 };
@@ -287,6 +330,7 @@ export class HD2DRenderer {
   // Scene hierarchy (2.5D Belt-Scroller Depth Sorted!)
   private bgContainer = new Container();
   private skyOverlay = new Graphics();
+  private relayLayer?: Container;
   private bgTiling!: TilingSprite;
   private worldContainer = new Container();
   private groundContainer = new Container(); // Ground plane, AO seams, platform shadows, floorboards
@@ -317,16 +361,26 @@ export class HD2DRenderer {
   private playerRoot = new Container();
   private playerShadow = new Graphics();
   private playerSprite!: Sprite;
+  private knuckles = new Graphics();
+  private traces: { x: number; y: number; tx: number; ty: number; age: number }[] = [];
   private reloadRing = new Graphics();
   private monsterNodes = new Map<string, { root: Container; shadow: Graphics; sprite: Sprite; hpBar: Graphics; badge: Text }>();
   private dropNodes = new Map<string, { root: Container; shadow: Graphics; glow: Graphics; sprite: Sprite }>();
   private lootSprites = new Map<string, Sprite>();
-  private barricadeSprites = new Map<string, Sprite>();
+  // World-space extents are constant between map changes. Avoid Pixi bounds queries per frame.
+  private cover: ForegroundCover[] = [];
+  private readonly coverFeedback = new CoverFeedback();
+  private coverTexture!: Texture;
+  private readonly stillLifeEffects = new StillLifeEffects();
+  private barricadeSprites = new Map<string, Container>();
+  private paintedWall?: Container;
+  private sceneLights: ZoneDef['lights'] = [];
   private supplyBeaconRoot = new Container();
   private supplyBeaconSprite!: Sprite;
   private supplyBeaconGlow = new Graphics();
 
   private builtZoneId = '';
+  private nightScenery?: NightScenery;
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
   private transientLights: TransientLight[] = [];
@@ -361,6 +415,8 @@ export class HD2DRenderer {
             key.startsWith('fl_base_') ||
             key.startsWith('fl_coat_') ||
             key.startsWith('en_') ||
+            key in railTextures ||
+            key in northTextures ||
             ADOPTED_HD_PROPS.has(key)
           ) {
             tex.source.scaleMode = 'linear';
@@ -392,7 +448,7 @@ export class HD2DRenderer {
     // Player root (added inside depthContainer on every zone build)
     this.playerSprite = new Sprite(this.tex('fl_base_idle_0'));
     this.playerSprite.anchor.set(124 / 256, 242 / 256);
-    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.reloadRing);
+    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.knuckles, this.reloadRing);
 
     // Supply beacon root
     this.supplyBeaconSprite = new Sprite(this.tex('fx_beacon'));
@@ -426,6 +482,7 @@ export class HD2DRenderer {
     gCtx.fillRect(0, 0, 128, 128);
     this.softGlowTexture = Texture.from(gCanvas);
     this.softGlowTexture.source.scaleMode = 'linear';
+    this.coverTexture = createCoverTexture();
 
     // Screen overlay & interact prompt (Scheme III: stark white + crimson accent, zero blue borders!)
     this.promptTitle = new Text({
@@ -484,6 +541,8 @@ export class HD2DRenderer {
   }
 
   private bgKeyForZone(zone: ZoneDef): string {
+    if (zone.id === RELAY_TOWER.id) return 'bg_relay_tower';
+    if (zone.id in WHITE_LINE_ZONES) return 'bg_' + zone.id;
     if (zone.biome === 'outpost' || zone.biome === 'base_roof') return 'bg_outpost';
     if (zone.biome === 'village') return 'bg_village';
     if (zone.biome === 'base_1f') return 'bg_base_1f';
@@ -496,6 +555,7 @@ export class HD2DRenderer {
   }
 
   private groundKeyForZone(zone: ZoneDef): string {
+    if (zone.id in WHITE_LINE_ZONES) return 'ground_' + zone.id;
     if (zone.biome === 'outpost') return 'ground_outpost';
     if (zone.biome === 'forest') return 'ground_forest';
     if (zone.biome === 'highway') return 'ground_highway';
@@ -534,6 +594,11 @@ export class HD2DRenderer {
     const deckBackY = plat.zMin - plat.height;
     const deckFrontY = plat.zMax - plat.height;
     const deckDepth = Math.max(16, plat.zMax - plat.zMin);
+    // The grating and wood grain include translucent patches. Back them
+    // with the deck material so distant windows cannot show through.
+    if (plat.style !== 'car') {
+      body.rect(plat.x, deckBackY, plat.width, deckDepth).fill(plat.style === 'wood' ? 0x503b2d : 0x27323c);
+    }
 
     // 1. Soft ground shadow directly under the platform footprint (in groundContainer)
     shadow
@@ -542,18 +607,11 @@ export class HD2DRenderer {
 
     // 2. 2.5D Elevated Platform / Wrecked Vehicle (strictly aligned: walkable deck = [deckBackY..deckFrontY], fascia hangs BELOW deckFrontY!)
     if (plat.style === 'car') {
-      const useSuv = Math.round(plat.x / 500) % 2 === 0;
-      const tex = this.tex(useSuv ? 'prop_vehicle_suv' : 'prop_vehicle_sedan');
+      const tex = this.tex(`prop_vehicle_${plat.vehicle ?? 'sedan'}`);
       const sp = new Sprite(tex);
-      sp.anchor.set(0.5, 0.99);
-      const midZ = (plat.zMin + plat.zMax) * 0.5;
-      const groundY = plat.zMax + 4;
-      const roofY = midZ - plat.height;
-      const targetH = Math.max(88, Math.round(groundY - roofY + 8));
-      const ratio = tex.width > 0 && tex.height > 0 ? tex.width / tex.height : useSuv ? 2.03 : 2.91;
-      sp.height = targetH;
-      sp.width = Math.max(plat.width, Math.round(targetH * ratio));
-      sp.position.set(plat.x + plat.width * 0.5, groundY);
+      sp.scale.set(plat.width / tex.width);
+      // The first two rows are transparent. Align the snow with the roof centre.
+      sp.position.set(plat.x, (deckBackY + deckFrontY) / 2 - 2 * sp.scale.y);
       container.addChild(sp);
     } else if (plat.style === 'wood') {
       const faceH = 20;
@@ -563,12 +621,7 @@ export class HD2DRenderer {
       const legHBack = Math.max(6, plat.zMin - legTopBack);
 
       // Compute support post X positions (outer posts + intermediate posts on wide lofts)
-      const spans = Math.max(1, Math.round(plat.width / 230));
-      const postXs: number[] = [];
-      for (let i = 0; i <= spans; i++) {
-        const px = i === 0 ? plat.x + 12 : i === spans ? plat.x + plat.width - 22 : plat.x + Math.round((plat.width * i) / spans) - 5;
-        postXs.push(px);
-      }
+      const postXs = timberPosts(plat.x, plat.width);
 
       // Rear shaded timber support posts (continuous to zMin)
       for (const px of postXs) {
@@ -714,14 +767,23 @@ export class HD2DRenderer {
   private rebuildZoneVisuals(world: GameWorld): void {
     const zone = world.getZone();
     this.builtZoneId = zone.id;
+    this.sceneLights = alignPropLights(zone, z => world.getDepthScale(z, zone));
 
     // Detach persistent roots before clearing depthContainer
     if (this.playerRoot.parent) this.playerRoot.parent.removeChild(this.playerRoot);
     if (this.supplyBeaconRoot.parent) this.supplyBeaconRoot.parent.removeChild(this.supplyBeaconRoot);
 
+    this.relayLayer?.destroy({ children: true });
+    this.relayLayer = undefined;
     this.groundContainer.removeChildren();
+    this.cover.forEach(clearCover);
+    this.coverFeedback.clear();
     this.depthContainer.removeChildren();
     this.lootSprites.clear();
+    this.cover.length = 0;
+    this.stillLifeEffects.clear();
+    this.nightScenery?.destroy();
+    this.nightScenery = undefined;
     this.barricadeSprites.clear();
 
     for (const n of this.monsterNodes.values()) n.root.destroy({ children: true });
@@ -730,16 +792,26 @@ export class HD2DRenderer {
     this.dropNodes.clear();
 
     // 1. Align background vertically so wall/horizon base meets zone.zMin cleanly
-    const bgTex = this.tex(this.bgKeyForZone(zone));
+    // Seeded cells keep the source biome but get their own zone IDs.
+    const first = 'night' in world ? world as FirstNightWorld : undefined;
+    const custom = first && sceneArt(first.zones, first.getZone(), () => {
+      if (this.nightScenery?.zone === zone) this.builtZoneId = '';
+    });
+    const whiteLine = first && zone.biome in WHITE_LINE_ZONES;
+    const bgTex = custom?.background ?? this.tex(whiteLine ? 'bg_' + zone.biome : this.bgKeyForZone(zone));
+    this.paintedWall?.destroy({ children: true, texture: true, textureSource: false });
+    this.paintedWall = custom?.background ? undefined : roomWall(zone, bgTex);
+    this.bgTiling.visible = !this.paintedWall;
+    if (this.paintedWall) this.groundContainer.addChild(this.paintedWall);
     this.bgTiling.texture = bgTex;
-    const bgScale = VIEWPORT.HEIGHT / bgTex.height;
+    // Cover the entire parallax travel with one painting, preserving aspect.
+    const travel = Math.max(0, zone.width - VIEWPORT.WIDTH) * (zone.zoneType === 'outdoor' ? 0.35 : 0.82);
+    const bgScale = Math.max(VIEWPORT.HEIGHT / bgTex.height, (VIEWPORT.WIDTH + travel) / bgTex.width);
     this.bgTiling.tileScale.set(bgScale);
-    // Original 1280x720 backgrounds place wall-base near y≈565; shift up gently so zMin connects naturally
-    const bgShiftY = Math.max(-115, Math.min(0, zone.zMin - 565));
-    this.bgTiling.position.set(0, bgShiftY);
+    this.bgTiling.tilePosition.y = zone.zMin - 565 * bgScale;
 
     // 2. Render bespoke 2.5D Perspective Ground Plane spanning [zone.zMin .. zone.zMax + 14]
-    const gTex = this.tex(this.groundKeyForZone(zone));
+    const gTex = custom?.ground ?? this.tex(whiteLine ? 'ground_' + zone.biome : this.groundKeyForZone(zone));
     const groundSpanH = Math.max(108, zone.zMax - zone.zMin + 22);
     const groundSprite = new TilingSprite({
       texture: gTex,
@@ -752,15 +824,16 @@ export class HD2DRenderer {
 
     // 3. Wall-to-floor AO seam + crisp foreground apron below zMax (protects bottom weapon HUD clarity!)
     const trim = new Graphics();
-    // Soft multi-band wall-base contact shadow at zMin
-    trim.rect(0, zone.zMin - 10, zone.width, 10).fill({ color: 0x090d16, alpha: 0.48 });
-    trim.rect(0, zone.zMin, zone.width, 8).fill({ color: 0x090d16, alpha: 0.28 });
-    trim.rect(0, zone.zMin + 8, zone.width, 10).fill({ color: 0x090d16, alpha: 0.12 });
-    // Subtle frost/curb highlight right along the back boundary
-    trim.rect(0, zone.zMin - 2, zone.width, 2).fill({
-      color: zone.zoneType === 'outdoor' ? 0xd2e7f7 : 0x7b8b9e,
-      alpha: 0.42,
-    });
+    // The lake continues through the horizon, with no wall casting a shadow.
+    if (!custom?.ground || zone.zoneType !== 'outdoor') {
+      trim.rect(0, zone.zMin - 10, zone.width, 10).fill({ color: 0x090d16, alpha: 0.48 });
+      trim.rect(0, zone.zMin, zone.width, 8).fill({ color: 0x090d16, alpha: 0.28 });
+      trim.rect(0, zone.zMin + 8, zone.width, 10).fill({ color: 0x090d16, alpha: 0.12 });
+      trim.rect(0, zone.zMin - 2, zone.width, 2).fill({
+        color: zone.zoneType === 'outdoor' ? 0xd2e7f7 : 0x7b8b9e,
+        alpha: 0.42,
+      });
+    }
 
     // Foreground curb + dark subterranean apron below zMax + 12 (leaves clean space for compact weapon HUD)
     const frontEdgeY = zone.zMax + 12;
@@ -774,8 +847,11 @@ export class HD2DRenderer {
     });
 
     // Left & right zone edge boundary strips
-    trim.rect(0, 0, 12, VIEWPORT.HEIGHT).fill({ color: 0x0b1019, alpha: 0.85 });
-    trim.rect(zone.width - 12, 0, 12, VIEWPORT.HEIGHT).fill({ color: 0x0b1019, alpha: 0.85 });
+    trim.rect(0, world.cameraTop, 12, VIEWPORT.HEIGHT - world.cameraTop).fill({ color: 0x0b1019, alpha: 0.85 });
+    trim.rect(zone.width - 12, world.cameraTop, 12, VIEWPORT.HEIGHT - world.cameraTop).fill({ color: 0x0b1019, alpha: 0.85 });
+    if (zone.id === RELAY_TOWER.id || zone.id === 'base_roof') {
+      this.relayLayer = this.groundContainer.addChild(relayHardware(zone));
+    }
     this.groundContainer.addChild(trim);
 
     // 4. 2.5D Elevated Platforms (ground shadows in groundContainer, prisms in depthContainer)
@@ -784,29 +860,39 @@ export class HD2DRenderer {
       this.groundContainer.addChild(shadow);
       body.zIndex = plat.zMax;
       this.depthContainer.addChild(body);
+      this.cover.push({ node: body, left: plat.x, right: plat.x + plat.width,
+        top: plat.zMin - plat.height, bottom: plat.zMax });
     }
 
     // 5. Exits & Doors
+    if (first) {
+      this.nightScenery = new NightScenery(first.getZone(), {
+        ground: this.groundContainer, depth: this.depthContainer,
+        lights: this.sceneLights, effects: this.stillLifeEffects,
+        tex: key => this.tex(key), scale: z => world.getDepthScale(z, zone),
+        order: (x,z,alt) => this.computeEntityZIndex(zone,x,z,alt,-1),
+        zoneById: id => first.getZone(id),
+      });
+    }
     for (const ex of zone.exits) {
+      if (this.nightScenery?.handlesExit(ex)) continue;
       const ez = ex.z ?? zone.zMin + 12;
       const eAlt = ex.alt ?? 0;
       const dScale = world.getDepthScale(ez, zone);
       if (ex.kind === 'door') {
-        const door = new Sprite(this.tex('prop_doorway_door'));
-        door.anchor.set(0.5, PROP_ANCHOR_Y.prop_doorway_door ?? 0.9);
-        door.position.set(ex.x, ez - eAlt);
-        door.width = 96 * dScale;
-        door.height = 128 * dScale;
-        door.zIndex = ez - 4;
-        this.depthContainer.addChild(door);
+        if (!this.paintedWall) {
+          const door = new Sprite(this.tex('prop_doorway_door'));
+          door.anchor.set(0.5, PROP_ANCHOR_Y.prop_doorway_door);
+          door.position.set(ex.x, ez - eAlt);
+          door.scale.set(doorScale * dScale);
+          door.zIndex = ez - 4;
+          this.depthContainer.addChild(door);
+        }
 
         if (ex.barricadeMaxHp) {
-          const bar = new Sprite(this.tex('prop_barricade_intact'));
-          bar.anchor.set(0.5, PROP_ANCHOR_Y.prop_barricade_intact ?? 0.99);
-          bar.position.set(ex.x, ez - eAlt);
-          bar.width = 62 * dScale;
-          bar.height = 114 * dScale;
-          bar.zIndex = ez - 2;
+          const bar = doorBoards(this.paintedWall ? 142 : 90 * dScale);
+          bar.position.set(ex.x, this.paintedWall ? zone.zMin - 6 : ez - eAlt);
+          bar.zIndex = this.paintedWall ? zone.zMin - 1 : ez - 2;
           this.depthContainer.addChild(bar);
           this.barricadeSprites.set(ex.id, bar);
         }
@@ -820,16 +906,25 @@ export class HD2DRenderer {
         const sz = zone.zMin + 14;
         const sign = new Graphics();
         sign.ellipse(ex.x, sz + 2, 14, 4).fill({ color: 0x05080f, alpha: 0.4 });
-        sign.rect(ex.x - 3, sz - 66, 6, 66).fill(0x2d3847);
-        sign.roundRect(ex.x - 28, sz - 72, 56, 22, 3).fill(0x141923).stroke({ color: 0xe6323e, width: 1.5 });
+        sign.rect(ex.x - 3, sz - 66, 6, 66).fill(0x333840);
+        sign.rect(ex.x - 2, sz - 55, 2, 55).fill(0x787979);
+        sign.roundRect(ex.x - 28, sz - 72, 56, 22, 3).fill(0x353d40).stroke({ color: 0x10181c, width: 2 });
+        sign.rect(ex.x - 26, sz - 73, 52, 3).fill(0xc8d9e3);
+        const direction = ex.x < zone.width / 2 ? -1 : 1;
+        for (const offset of [-10, 4]) {
+          const x = ex.x + direction * offset;
+          sign.moveTo(x, sz - 67).lineTo(x + 7 * direction, sz - 61).lineTo(x, sz - 55)
+            .stroke({ color: 0xffcc77, width: 4 });
+        }
         sign.zIndex = sz;
         this.depthContainer.addChild(sign);
       }
     }
 
     // 6. Static Props (with pixel-flush ground shadow + depth scale + Z-sort!)
-    for (const pr of zone.props) {
-      const pz = pr.z ?? zone.zMin + 16;
+    const propBoxes = coverForZone(zone);
+    for (const [index, pr] of zone.props.entries()) {
+      const pz = propFootZ(zone, pr);
       const pAlt = pr.alt ?? 0;
       const dScale = world.getDepthScale(pz, zone);
       const texKey = `prop_${pr.type}`;
@@ -838,7 +933,7 @@ export class HD2DRenderer {
       wrap.zIndex = this.computeEntityZIndex(zone, pr.x, pz, pAlt, 0);
 
       const sh = new Graphics();
-      sh.ellipse(0, -pAlt + 1, Math.max(14, pr.width * 0.34 * dScale), Math.max(4, pr.width * 0.09 * dScale)).fill({
+      if (pr.type !== 'stairs') sh.ellipse(0, -pAlt + 1, Math.max(14, pr.width * 0.34 * dScale), Math.max(4, pr.width * 0.09 * dScale)).fill({
         color: 0x05080f,
         alpha: 0.38,
       });
@@ -849,9 +944,29 @@ export class HD2DRenderer {
       sp.width = pr.width * dScale;
       sp.height = pr.height * dScale;
       if (pr.flip) sp.scale.x = -Math.abs(sp.scale.x);
+      if (pr.type === 'stairs') drawStairFrame(sh, sp);
 
       wrap.addChild(sh, sp);
+      if (pr.type === 'scavenge_crate') {
+        // Braced cover uses the crate texture but cannot be looted.
+        const braces = wrap.addChild(new Container());
+        braces.position.set(-sp.width * 0.06, -pAlt - sp.height * 0.43);
+        for (const tilt of [-0.45, 0.45]) {
+          const plank = braces.addChild(new Graphics());
+          plank.rotation = tilt;
+          const half = sp.width * 0.35;
+          plank.rect(-half, -4, half * 2, 9).fill(0x251e1c);
+          plank.rect(-half, -3, half * 2, 6).fill(0x93643e);
+          plank.rect(-half, -3, half * 2, 1).fill(0xe4b579);
+          for (const x of [4 - half, half - 4]) plank.circle(x, 0, 1.5).fill(0x262a31);
+        }
+      }
+      const box = propBoxes.find(b => b.propIndex === index);
+      if (box?.maxHp) this.coverFeedback.bind(box.id, wrap, sp, box.maxHp);
+      if (pr.type === 'campfire') this.stillLifeEffects.attach('campfire', sp);
       this.depthContainer.addChild(wrap);
+      this.cover.push({ node: wrap, left: pr.x - sp.width / 2, right: pr.x + sp.width / 2,
+        top: pz - pAlt - sp.height * (pr.type === 'stairs' ? stairAnchor : 1), bottom: pz - pAlt });
     }
 
     // 7. Interactive Base Stations (depth-sorted + flush anchored!)
@@ -860,15 +975,9 @@ export class HD2DRenderer {
       const sAlt = st.alt ?? 0;
       const dScale = world.getDepthScale(sz, zone);
       const texKey = `prop_${st.prop}`;
-      const w =
-        (st.prop === 'service_counter'
-          ? 126
-          : st.prop === 'workbench'
-            ? 109
-            : st.prop === 'quest_board'
-              ? 108
-              : 104) * dScale;
-      const h = (st.prop === 'quest_board' ? 94 : st.prop === 'bed' ? 74 : 76) * dScale;
+      const [width, height] = stationSize[st.prop];
+      const w = width * dScale;
+      const h = height * dScale;
 
       const wrap = new Container();
       wrap.position.set(st.x, sz);
@@ -885,6 +994,7 @@ export class HD2DRenderer {
 
       wrap.addChild(sh, sp);
       this.depthContainer.addChild(wrap);
+      this.cover.push({ node: wrap, left: st.x - w / 2, right: st.x + w / 2, top: sz - sAlt - h, bottom: sz - sAlt });
     }
 
     // 8. Loot Nodes (Crates, Safes, Loose Floorboards, Lore Terminals — pixel-flush on ground/platforms!)
@@ -892,26 +1002,8 @@ export class HD2DRenderer {
       const nz = node.z ?? zone.floorY;
       const nAlt = node.alt ?? 0;
       const dScale = world.getDepthScale(nz, zone);
-      let key = 'prop_scavenge_crate';
-      let w = 56;
-      let h = 54;
-      if (node.kind === 'medical_crate') {
-        key = 'prop_medical_supply_crate';
-        w = 62;
-        h = 44;
-      } else if (node.kind === 'safe') {
-        key = 'prop_safe_locked';
-        w = 46;
-        h = 61;
-      } else if (node.kind === 'floorboard') {
-        key = 'prop_floorboard_loose';
-        w = 91;
-        h = 26;
-      } else if (node.kind === 'lore') {
-        key = 'prop_lore_note';
-        w = 48;
-        h = 66;
-      }
+      const [asset, w, h] = lootSize[node.kind];
+      const key = `prop_${asset}`;
 
       const sp = new Sprite(this.tex(key));
       sp.anchor.set(0.5, PROP_ANCHOR_Y[key] ?? 0.9);
@@ -919,8 +1011,11 @@ export class HD2DRenderer {
       sp.height = h * dScale;
 
       if (node.kind === 'floorboard') {
-        sp.position.set(node.x, nz + 4);
-        this.groundContainer.addChild(sp);
+        sp.position.set(node.x, nz - nAlt + 4);
+        if (nAlt > 0) {
+          sp.zIndex = this.computeEntityZIndex(zone, node.x, nz, nAlt, 0);
+          this.depthContainer.addChild(sp);
+        } else this.groundContainer.addChild(sp);
       } else {
         const wrap = new Container();
         wrap.position.set(node.x, nz);
@@ -931,7 +1026,10 @@ export class HD2DRenderer {
         sp.position.set(0, -nAlt);
 
         wrap.addChild(sh, sp);
+        if (node.kind === 'lore') this.stillLifeEffects.attach('lore_note', sp);
         this.depthContainer.addChild(wrap);
+        this.cover.push({ node: wrap, left: node.x - sp.width / 2, right: node.x + sp.width / 2,
+          top: nz - nAlt - sp.height, bottom: nz - nAlt });
       }
       this.lootSprites.set(node.id, sp);
     }
@@ -939,11 +1037,13 @@ export class HD2DRenderer {
     // Re-attach persistent entity roots into depthContainer
     this.depthContainer.addChild(this.playerRoot);
     this.depthContainer.addChild(this.supplyBeaconRoot);
+    this.stillLifeEffects.attach('supply_beacon', this.supplyBeaconSprite);
   }
 
   consumeEvents(events: GameEvent[]): void {
     for (const ev of events) {
       const p = ev.payload ?? {};
+      if (ev.type === 'cover_hit') this.coverFeedback.hit(p);
       if (ev.type === 'shake') {
         const intensity = Number(p.intensity ?? 4);
         const dur = Number(p.duration ?? 0.14);
@@ -952,10 +1052,17 @@ export class HD2DRenderer {
           this.shakeDuration = dur;
           this.shakeTimer = dur;
         }
+      } else if (ev.type === 'bullet_trace') {
+        this.traces.push({ x: Number(p.x), y: Number(p.y), tx: Number(p.tx), ty: Number(p.ty), age: 0 });
       } else if (ev.type === 'muzzle_flash') {
         const x = Number(p.x ?? 0);
         const y = Number(p.y ?? 0);
         this.transientLights.push({ x, y, radius: 145, color: 'rgba(255, 224, 130, 0.95)', life: 0.08, maxLife: 0.08 });
+        this.particles.push({
+          kind: 'muzzle', x, y, angle: Number(p.angle ?? 0),
+          life: 0.105, maxLife: 0.105, size: 42, color: 0xffb347,
+          alpha: 1, vx: 0, vy: 0, gravity: 0,
+        });
         for (let i = 0; i < 6; i++) {
           const ang = Number(p.angle ?? 0) + (Math.random() - 0.5) * 0.6;
           const spd = 110 + Math.random() * 140;
@@ -1016,8 +1123,8 @@ export class HD2DRenderer {
           y: Number(p.y ?? 0),
           vx: 0,
           vy: 0,
-          life: 0.16,
-          maxLife: 0.16,
+          life: 0.24,
+          maxLife: 0.24,
           size: 56,
           color: p.weaponId === 'axe' ? 0x7de8ff : 0xf0b260,
           alpha: 0.9,
@@ -1103,9 +1210,10 @@ export class HD2DRenderer {
   render(world: GameWorld, dt: number): void {
     this.animClock += dt;
     const zone = world.getZone();
-    if (this.builtZoneId !== zone.id) {
+    if (this.builtZoneId !== zone.id || (this.nightScenery && this.nightScenery.zone !== zone)) {
       this.rebuildZoneVisuals(world);
     }
+    this.nightScenery?.update((world as FirstNightWorld).night, this.animClock, dt);
 
     // Camera shake
     let shakeX = 0;
@@ -1117,12 +1225,33 @@ export class HD2DRenderer {
       shakeY = (Math.random() * 2 - 1) * mag;
     }
 
-    const camX = world.cameraX;
-    this.worldContainer.position.set(-Math.round(camX) + shakeX, shakeY);
+    const zoom = world.cameraZoom;
+    // Keep the pointer and the firing ray fixed during recoil. Clamp shake
+    // at the level edges so every world layer covers the same viewport.
+    const shakeScale = world.player.aiming ? 0 : 1 / zoom;
+    const camX = Math.max(0, Math.min(zone.width - world.viewWidth, world.cameraX - shakeX * shakeScale));
+    const camY = Math.max(world.cameraTop, Math.min(VIEWPORT.HEIGHT - world.viewHeight, world.cameraY - shakeY * shakeScale));
+    this.worldContainer.scale.set(zoom);
+    this.worldContainer.position.set(-camX * zoom, -camY * zoom);
+    this.bgContainer.scale.set(zoom);
+    const tower = zone.id === RELAY_TOWER.id;
+    this.bgContainer.position.set(0, tower ? 0 : -camY * zoom);
+    this.glowContainer.scale.set(zoom);
+    this.glowContainer.position.set(0, -camY * zoom);
 
     // Multi-layer Parallax Background (outdoor 0.35x scroll, indoor 0.82x scroll!)
     const parallaxRatio = zone.zoneType === 'outdoor' ? 0.35 : 0.82;
-    this.bgTiling.tilePosition.x = -camX * parallaxRatio;
+    if (tower) {
+      // Pan a single painting from the valley to the aurora. Leave a pixel
+      // of bleed at each edge so linear sampling never wraps the panorama.
+      const bg = this.bgTiling.texture;
+      const scale = Math.max(1, (world.viewWidth + 4) / bg.width, (world.viewHeight + 4) / bg.height);
+      const ascent = Math.min(1, Math.max(0, (VIEWPORT.HEIGHT - world.viewHeight - camY) / 632));
+      this.bgTiling.tileScale.set(scale);
+      this.bgTiling.tilePosition.set(
+        -2 - (bg.width * scale - world.viewWidth - 4) * camX / (zone.width - world.viewWidth),
+        -2 - (bg.height * scale - world.viewHeight - 4) * (1 - ascent));
+    } else this.bgTiling.tilePosition.x = -camX * parallaxRatio;
 
     // Atmospheric Day/Dusk/Night Sky Grade
     this.skyOverlay.clear();
@@ -1185,7 +1314,7 @@ export class HD2DRenderer {
       const bar = this.barricadeSprites.get(ex.id);
       if (!bar) continue;
       const hp = rt.barricadeHp[ex.id] ?? 0;
-      bar.texture = this.tex(hp > 0 ? 'prop_barricade_intact' : 'prop_barricade_broken');
+      bar.visible = hp > 0;
     }
 
     // Supply Drop Beacon (2.5D depth-sorted!)
@@ -1194,8 +1323,8 @@ export class HD2DRenderer {
       this.supplyBeaconRoot.visible = true;
       this.supplyBeaconRoot.position.set(world.supplyDrop.x, world.supplyDrop.z);
       this.supplyBeaconRoot.zIndex = world.supplyDrop.z + 0.6;
-      this.supplyBeaconSprite.width = 58 * dScale;
-      this.supplyBeaconSprite.height = 56 * dScale;
+      this.supplyBeaconSprite.width = beaconSize[0] * dScale;
+      this.supplyBeaconSprite.height = beaconSize[1] * dScale;
       this.supplyBeaconGlow.clear();
       const pulse = 0.25 + 0.2 * Math.sin(this.animClock * 6);
       this.supplyBeaconGlow
@@ -1207,9 +1336,14 @@ export class HD2DRenderer {
     } else {
       this.supplyBeaconRoot.visible = false;
     }
+    this.stillLifeEffects.update(this.animClock);
 
     // Render Player (Frostleaf)
     this.renderPlayer(world);
+    const actor = world.player;
+    for (const box of this.cover) {
+      updateCover(box, this.coverTexture, actor.x, actor.y, this.playerRoot.zIndex);
+    }
 
     // Render Monsters & Monster UI (2.5D depth-sorted!)
     this.renderMonsters(world);
@@ -1222,10 +1356,10 @@ export class HD2DRenderer {
     this.renderWeather(zone, dt);
 
     // Render Dynamic Lighting & Glow!
-    this.renderLighting(world, camX, dt);
+    this.renderLighting(world, camX, camY, dt);
 
     // Render Crosshair, World Interact Prompt & Zone Fade Curtain
-    this.renderScreenOverlay(world, camX);
+    this.renderScreenOverlay(world, camX, camY);
   }
 
   private renderPlayer(world: GameWorld): void {
@@ -1238,13 +1372,29 @@ export class HD2DRenderer {
     const dScale = world.getDepthScale(p.z, zone);
     const skin = world.getActiveSkin(); // 'base' (#04 sleeveless) or 'coat' (#02 red-black jacket)
 
-    // Pick crisp Frostleaf v2 dual-skin sprite frame (14 action sets: death, hurt, axe/crowbar, reload pistol/mp5, jump, aim, move, idle)
+    // Combat interrupts the short field actions on either skin.
     let texKey = `fl_${skin}_idle_0`;
     let deathFrame = -1;
+    let punch = false;
+    this.knuckles.clear();
     if (p.dead) {
       const elapsed = Math.max(0, CONFIG.RESPAWN_DELAY - p.respawnTimer);
       deathFrame = Math.min(5, Math.floor((elapsed / 0.78) * 6));
       texKey = `fl_${skin}_death_${deathFrame}`;
+    } else if (p.meleeAnimTimer > 0 && world.isUnarmed()) {
+      // Reuse the bent forearm and forward reach, skipping the overhand throw.
+      const t = 1 - p.meleeAnimTimer / p.meleeAnimDuration;
+      punch = t >= PUNCH_CONTACT && t < 0.62;
+      texKey = `fl_${skin}_throw_${punch ? 2 : 1}`;
+      if (punch) {
+        const hand = this.knuckles;
+        hand.position.set(0, -p.alt);
+        hand.scale.set(p.facing * dScale, dScale);
+        hand.roundRect(28, -62, 11, 10, 3).fill(0x221d27);
+        hand.roundRect(29, -61, 9, 8, 2).fill(skin === 'coat' ? 0xb64029 : 0xffe1bf);
+        hand.moveTo(35,-58).lineTo(38,-58).moveTo(35,-56).lineTo(38,-56)
+          .moveTo(30,-56).lineTo(34,-56).lineTo(34,-53).stroke({ width: 1, color: 0x843b34 });
+      }
     } else if (p.hurtFlashTimer > 0) {
       const prog = Math.max(0, Math.min(0.999, 1 - p.hurtFlashTimer / 0.32));
       const f = Math.min(3, Math.floor(prog * 4));
@@ -1259,6 +1409,10 @@ export class HD2DRenderer {
       const prog = Math.max(0, Math.min(0.999, p.reloadTimer / Math.max(0.05, p.reloadDuration)));
       const f = Math.min(5, Math.floor(prog * 6));
       texKey = `fl_${skin}_reload_${gun}_${f}`;
+    } else if (p.actionPose) {
+      const { kind, remaining, duration } = p.actionPose;
+      const progress = Math.max(0, Math.min(0.999, 1 - remaining / duration));
+      texKey = `fl_${skin}_${kind}_${Math.floor(progress * FROSTLEAF_V2_ACTIONS[kind])}`;
     } else if (!p.onGround) {
       let jf = 1;
       if (p.vAlt > 320) jf = 0;
@@ -1266,7 +1420,7 @@ export class HD2DRenderer {
       else if (p.vAlt > -130) jf = 2;
       else jf = 3;
       texKey = `fl_${skin}_jump_${jf}`;
-    } else if (p.aiming && w.type === 'ranged') {
+    } else if ((p.aiming || nightCombat(world)) && w.type === 'ranged') {
       const gun = w.id === 'mp5' ? 'mp5' : 'pistol';
       if (Math.hypot(p.vx, p.vz) > 8) {
         const f = Math.floor(this.animClock * 9.5) % 8;
@@ -1274,8 +1428,10 @@ export class HD2DRenderer {
       } else {
         // Responsive recoil frame right after shot, subtle breathing otherwise
         let af = Math.floor(this.animClock * 3.2) % 2;
-        if (w.cooldown > 0 && p.attackCooldown > w.cooldown * 0.52) af = 2;
-        else if (w.cooldown > 0 && p.attackCooldown > w.cooldown * 0.24) af = 3;
+        if (p.recoilWeapon === w.id && w.cooldown > 0) {
+          if (p.attackCooldown > w.cooldown * 0.52) af = 2;
+          else if (p.attackCooldown > w.cooldown * 0.24) af = 3;
+        }
         texKey = `fl_${skin}_aim_${gun}_${af}`;
       }
     } else if (p.locomotion === 'RUN') {
@@ -1300,9 +1456,12 @@ export class HD2DRenderer {
       this.playerSprite.tint = elapsed < 0.16 ? 0xff8a8a : 0xe4e8f0;
       this.playerSprite.alpha = p.respawnTimer < 0.25 ? Math.max(0.15, p.respawnTimer / 0.25) : 1;
     } else {
-      this.playerSprite.tint = p.hurtFlashTimer > 0.18 ? 0xff8a8a : 0xffffff;
+      this.playerSprite.tint = p.hurtFlashTimer > (punch ? 0 : 0.18) ? 0xff8a8a : 0xffffff;
       this.playerSprite.alpha = p.invulnTimer > 0 && Math.floor(this.animClock * 20) % 2 === 0 ? 0.65 : 1;
     }
+
+    this.knuckles.tint = this.playerSprite.tint;
+    this.knuckles.alpha = this.playerSprite.alpha;
 
     // Ground/platform contact shadow (widens cleanly when downed on snow, stays anchored below jumps!)
     this.playerShadow.clear();
@@ -1342,11 +1501,11 @@ export class HD2DRenderer {
       if (!node) {
         const root = new Container();
         const shadow = new Graphics();
-        const sprite = new Sprite(this.tex(`en_${m.kind}_idle_0`));
-        sprite.anchor.set(0.5, 242 / 256);
+        const sprite = new Sprite(this.tex(this.pickMonsterTexKey(m)));
+        sprite.anchor.set(0.5, (m.kind === 'wisp' ? 210 : 242) / 256);
         const hpBar = new Graphics();
         const badge = new Text({
-          text: m.neutral ? '生还者 [E]' : '',
+          text: '',
           style: new TextStyle({
             fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif',
             fontSize: 11,
@@ -1364,13 +1523,14 @@ export class HD2DRenderer {
 
       const dScale = world.getDepthScale(m.z, zone);
       const finalScale = ENEMY_SPRITE_SCALE * dScale;
-      const texKey = this.pickMonsterTexKey(m);
+      const gait = m.kind === 'hound' ? sampleHoundGait(m) : null;
+      const texKey = this.pickMonsterTexKey(m, gait);
 
       node.root.position.set(m.x, m.z);
       node.root.zIndex = this.computeEntityZIndex(zone, m.x, m.z, m.alt, 1);
 
       node.sprite.texture = this.tex(texKey);
-      node.sprite.position.set(0, -m.alt);
+      node.sprite.position.set(0, -m.alt + (gait?.offsetY ?? 0) * finalScale);
       node.sprite.scale.set(m.facing * finalScale, finalScale);
 
       const supportAlt = world.getSupportHeight(m.x, m.z, m.alt, zone);
@@ -1381,6 +1541,7 @@ export class HD2DRenderer {
         const elapsed = Math.max(0, 0.7 - m.deathTimer);
         node.sprite.alpha = m.deathTimer < 0.22 ? Math.max(0, m.deathTimer / 0.22) : 1;
         node.sprite.tint = elapsed < 0.14 ? 0xff9a9a : 0xdde2ec;
+        node.badge.visible = false;
         node.hpBar.clear();
         node.shadow.clear();
         node.shadow
@@ -1393,7 +1554,7 @@ export class HD2DRenderer {
       if (m.flashTimer > 0) {
         node.sprite.tint = 0xffbbbb;
       } else if (m.state === 'windup') {
-        node.sprite.tint = 0xffdf9e;
+        node.sprite.tint = m.kind === 'wisp' ? 0xcfffff : 0xffdf9e;
       } else {
         node.sprite.tint = 0xffffff;
       }
@@ -1405,7 +1566,8 @@ export class HD2DRenderer {
 
       // 3rd-axis aware Monster UI: tracks depth scale, altitude, and Z-lane alignment!
       node.hpBar.clear();
-      const headY = -m.alt - m.height * dScale;
+      if (m.kind === 'clacker' && m.state === 'attack') drawRailWarning(node.hpBar, m);
+      const headY = -m.alt - (isCivilian(m.kind) || isInfected(m.kind) ? 100 : m.height) * dScale;
       const dzPlayer = Math.abs(world.player.z - m.z);
       const inCombatLane = dzPlayer <= 42;
 
@@ -1419,13 +1581,8 @@ export class HD2DRenderer {
           .rect(-bw / 2 + 1, by + 1, (bw - 2) * ratio, 3)
           .fill({ color: ratio > 0.5 ? 0xe6323e : ratio > 0.25 ? 0xffa726 : 0xff1744, alpha: uiAlpha });
       }
-      if (m.state === 'windup') {
-        const ey = headY - 26;
-        node.hpBar.circle(0, ey, 6).fill(0xff4754);
-        node.hpBar.rect(-1.5, ey - 4, 3, 5).fill(0xffffff);
-      }
-
       if (m.neutral) {
+        node.badge.text = keyHints((isCivilian(m.kind) ? MONSTER_SPECS[m.kind].name : '生还者') + ' [E]');
         node.badge.visible = true;
         node.badge.position.set(0, headY - 10);
         node.badge.scale.set(Math.max(0.88, dScale));
@@ -1442,47 +1599,51 @@ export class HD2DRenderer {
     }
   }
 
-  private pickMonsterTexKey(m: MonsterEntity): string {
+  private pickMonsterTexKey(m: MonsterEntity, gait = m.kind === 'hound' ? sampleHoundGait(m) : null): string {
+    if (m.kind === 'clacker' || m.kind === 'wisp') return railFrame(m);
+    const civilian = m.kind === 'survivor' || isCivilian(m.kind);
+    const prefix = (isCivilian(m.kind) || isInfected(m.kind) ? 'north_' : 'en_') + m.kind;
     const spec = MONSTER_SPECS[m.kind];
     if (m.state === 'dead') {
       const elapsed = Math.max(0, 0.7 - m.deathTimer);
       const f = Math.min(3, Math.floor((elapsed / 0.44) * 4));
-      return `en_${m.kind}_death_${f}`;
+      return `${prefix}_death_${f}`;
     }
     if (m.state === 'stun') {
-      return `en_${m.kind}_death_0`;
+      return `${prefix}_death_0`;
     }
     if (m.state === 'windup') {
-      const windupFrames = m.kind === 'survivor' ? 2 : 3;
+      const windupFrames = civilian ? 2 : 3;
       const prog = Math.max(0, Math.min(0.999, 1 - m.windupTimer / Math.max(0.05, spec.windupDuration)));
       const f = Math.min(windupFrames - 1, Math.floor(prog * windupFrames));
-      return `en_${m.kind}_attack_${f}`;
+      return `${prefix}_attack_${f}`;
     }
     if (m.state === 'attack') {
-      if (m.kind === 'survivor') {
+      if (civilian) {
         const prog = Math.max(0, Math.min(0.999, (spec.attackCooldown - m.attackCooldown) / Math.max(0.05, spec.attackCooldown * 0.35)));
         const f = 2 + Math.min(1, Math.floor(prog * 2));
-        return `en_${m.kind}_attack_${f}`;
+        return `${prefix}_attack_${f}`;
       }
       const prog = Math.max(0, Math.min(0.999, (spec.attackCooldown - m.attackCooldown) / Math.max(0.05, spec.attackCooldown * 0.35)));
       const f = 3 + Math.min(2, Math.floor(prog * 3));
-      return `en_${m.kind}_attack_${f}`;
+      return `${prefix}_attack_${f}`;
     }
     if ((m.state === 'chase' || m.state === 'patrol') && Math.hypot(m.vx, m.vz) > 4) {
-      const rate = m.kind === 'hound'
-        ? (m.state === 'chase' ? 13.5 : 8.5)
-        : m.kind === 'raider'
-          ? (m.state === 'chase' ? 9.5 : 6.5)
-          : m.kind === 'zombie'
-            ? (m.state === 'chase' ? 8.0 : 5.5)
-            : 6.5;
+      if (gait) return `en_hound_move_${gait.frame}`;
+      const phase = civilianFrame(m);
+      if (phase !== undefined) return `${prefix}_move_${phase}`;
+      const rate = isInfected(m.kind) ? (m.state === 'chase' ? m.speed / 10 : 5.5) : m.kind === 'raider'
+        ? (m.state === 'chase' ? 9.5 : 6.5)
+        : m.kind === 'zombie'
+          ? (m.state === 'chase' ? 8.0 : 5.5)
+          : 6.5;
       const moveCount = ENEMIES_V2_ACTIONS[m.kind]?.move ?? 6;
       const f = Math.floor(m.animTime * rate) % moveCount;
-      return `en_${m.kind}_move_${f}`;
+      return `${prefix}_move_${f}`;
     }
     const idleRate = m.kind === 'hound' ? 5.5 : 4.2;
     const f = Math.floor(m.animTime * idleRate) % 4;
-    return `en_${m.kind}_idle_${f}`;
+    return `${prefix}_idle_${f}`;
   }
 
   private renderDrops(world: GameWorld): void {
@@ -1535,8 +1696,10 @@ export class HD2DRenderer {
   private renderWorldFx(world: GameWorld, dt: number): void {
     const g = this.worldFxGraphics;
     g.clear();
+    this.coverFeedback.update(world, dt, g);
 
     // Unlooted node gentle shimmer indicator so exploration targets stand out!
+    drawRailMarkers(g, world, this.animClock);
     const zone = world.getZone();
     const rt = world.getRuntime();
     const pulse = 0.35 + 0.35 * Math.sin(this.animClock * 4);
@@ -1560,16 +1723,43 @@ export class HD2DRenderer {
       g.rect(ex.x - 40, ey + 2, 80 * ratio, 6).fill(0xff5252);
     }
 
+    // Warnings must remain readable in front of platforms and props.
+    for (const m of rt.monsters) {
+      if ((m.state === 'windup' || m.state === 'attack') && isInfected(m.kind)) {
+        drawNorthAttack(g, m, world.getDepthScale(m.z, zone));
+      }
+      if (m.state !== 'windup') continue;
+      const ey = m.z - m.alt - (isInfected(m.kind) ? 100 : m.height) * world.getDepthScale(m.z, zone) - 26;
+      g.circle(m.x, ey, 6).fill(0xff4754);
+      g.rect(m.x - 1.5, ey - 4, 3, 5).fill(0xffffff);
+      if (m.kind === 'wisp') drawRailWarning(g, m);
+      if (m.kind === 'clacker') {
+        g.save().translateTransform(m.x, m.z);
+        drawRailWarning(g, m);
+        g.restore();
+      }
+    }
+    for (let i = this.traces.length - 1; i >= 0; i--) {
+      const t = this.traces[i];
+      const dx = t.tx - t.x, dy = t.ty - t.y;
+      const fraction = Math.min(1, 86 / (Math.hypot(dx, dy) || 1));
+      g.moveTo(t.tx - dx * fraction, t.ty - dy * fraction).lineTo(t.tx, t.ty)
+        .stroke({ color: 0xffedaf, width: 1.2, alpha: 0.34 * (1 - t.age / 0.054) });
+      t.age += dt;
+      if (t.age >= 0.054) this.traces.splice(i, 1);
+    }
+
     // 2.5D Projectiles (bullets, grenades with ground shadow, thrown stones with ground shadow)
     for (const pr of world.projectiles) {
       const py = pr.z - pr.alt;
-      if (pr.kind === 'bullet') {
-        const screenVy = pr.vz - pr.vAlt;
-        const spd = Math.hypot(pr.vx, screenVy) || 1;
-        const tx = pr.x - (pr.vx / spd) * 26;
-        const ty = py - (screenVy / spd) * 26;
-        g.moveTo(tx, ty).lineTo(pr.x, py).stroke({ color: 0xffe482, width: 2.5, alpha: 0.92 });
-        g.circle(pr.x, py, 3).fill(0xffffff);
+      if (pr.kind === 'coldlight') {
+        drawColdlight(g, pr);
+      } else if (pr.kind === 'bullet') {
+        if (!nightCombat(world)) {
+          const dtTrace = 76 / (Math.hypot(pr.vx, pr.vy) || 1);
+          g.moveTo(pr.x - dtTrace * pr.vx, py - dtTrace * pr.vy).lineTo(pr.x, py)
+            .stroke({ color: 0xffedaf, width: 1.2, alpha: 0.34 });
+        }
       } else if (pr.kind === 'grenade') {
         const sScale = Math.max(0.35, 1 - pr.alt / 220);
         g.ellipse(pr.x, pr.z + 1, 9 * sScale, 3.2 * sScale).fill({ color: 0x05080f, alpha: 0.45 });
@@ -1588,33 +1778,16 @@ export class HD2DRenderer {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       if (pt.kind === 'snow' || pt.kind === 'dust') continue;
+      // Show the ignition frame even on slower ticks.
+      const animated = pt.kind === 'slash' || pt.kind === 'muzzle' || pt.kind === 'explosion';
+      if (animated) drawCombatFx(g, pt);
       pt.life -= dt;
       if (pt.life <= 0) {
         this.particles.splice(i, 1);
         continue;
       }
       const ratio = pt.life / pt.maxLife;
-      if (pt.kind === 'slash') {
-        // Explicit moveTo before arc prevents stray diagonal connector lines (fixes GitHub Issue #1!)
-        const dir = pt.facing ?? 1;
-        const startA = dir > 0 ? -1.1 : Math.PI - 1.1;
-        const endA = dir > 0 ? 1.05 : Math.PI + 1.05;
-        const rad = pt.size * (1.2 - ratio * 0.25);
-        g.moveTo(pt.x + Math.cos(startA) * rad, pt.y + Math.sin(startA) * rad)
-          .arc(pt.x, pt.y, rad, startA, endA)
-          .stroke({
-            color: pt.color,
-            width: 7 * ratio,
-            alpha: ratio * 0.88,
-          });
-      } else if (pt.kind === 'explosion') {
-        const r = pt.size * (1 - ratio * 0.55);
-        const gz = pt.z ?? pt.y;
-        // 2.5D elliptical ground shockwave + blast sphere
-        g.ellipse(pt.x, gz, r, r * 0.45).stroke({ color: 0xffd166, width: 3.5 * ratio, alpha: ratio * 0.85 });
-        g.circle(pt.x, pt.y, r * 0.72).fill({ color: 0xff8c32, alpha: ratio * 0.42 });
-        g.circle(pt.x, pt.y, r * 0.72).stroke({ color: 0xffe28a, width: 5 * ratio, alpha: ratio });
-      } else {
+      if (!animated) {
         pt.vy += pt.gravity * dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
@@ -1647,11 +1820,11 @@ export class HD2DRenderer {
 
     // Aim laser guide line in world space when aiming
     const p = world.player;
-    if (p.aiming && !p.dead) {
-      const sx = p.x + p.facing * 20;
-      const sy = p.y - 52;
+    if (!nightCombat(world) && p.aiming && !p.dead) {
+      const sx = p.x + Math.cos(p.aimAngle) * 20;
+      const sy = p.y - 52 + Math.sin(p.aimAngle) * 20;
       const tx = p.x + p.aimOffsetX;
-      const ty = sy + p.aimOffsetY;
+      const ty = p.y - 52 + p.aimOffsetY;
       g.moveTo(sx, sy).lineTo(tx, ty).stroke({ color: 0x5ce1ff, width: 1.2, alpha: 0.28 });
     }
   }
@@ -1684,7 +1857,7 @@ export class HD2DRenderer {
     }
   }
 
-  private renderLighting(world: GameWorld, camX: number, dt: number): void {
+  private renderLighting(world: GameWorld, camX: number, camY: number, dt: number): void {
     const zone = world.getZone();
     const darkness = world.getZoneDarkness();
 
@@ -1713,10 +1886,10 @@ export class HD2DRenderer {
     };
 
     const night = world.getNightFactor();
-    for (const l of zone.lights) {
+    for (const l of this.sceneLights) {
       if (l.nightOnly && night < 0.2) continue;
       const sx = l.x - camX;
-      if (sx < -l.radius || sx > VIEWPORT.WIDTH + l.radius) continue;
+      if (sx < -l.radius || sx > world.viewWidth + l.radius) continue;
       const flick = l.flicker ? 0.84 + 0.16 * Math.sin(this.animClock * 17 + l.x) : 1;
       const a = 0.28 * l.intensity * flick * (l.nightOnly ? night : 1);
       placeGlow(sx, l.y, l.radius * 1.15, l.color, a);
@@ -1727,6 +1900,13 @@ export class HD2DRenderer {
       for (const m of world.getRuntime().monsters) {
         if (m.state === 'dead' || m.neutral) continue;
         const dScale = world.getDepthScale(m.z, zone);
+        if (m.kind === 'wisp' || m.kind === 'clacker') {
+          const moth = m.kind === 'wisp';
+          placeGlow(m.x - camX + m.facing * (moth ? 17 : 12) * dScale,
+            m.y - (moth ? 19 : 29) * dScale, (m.state === 'windup' ? 38 : 21) * dScale,
+            moth ? 0x42ffff : 0xffaa38, darkness * 0.8);
+          continue;
+        }
         const ex = m.x - camX + m.facing * (m.kind === 'hound' ? 24 : 9) * dScale;
         const ey = m.y - (m.kind === 'hound' ? 36 : 74) * dScale;
         placeGlow(ex, ey, 14 * dScale, 0xffaa38, darkness * 0.58);
@@ -1746,7 +1926,7 @@ export class HD2DRenderer {
     const ctx = this.lightCtx;
     const w = this.lightCanvas.width;
     const h = this.lightCanvas.height;
-    const S = 0.5;
+    const S = 0.5 * world.cameraZoom;
 
     ctx.globalCompositeOperation = 'source-over';
     const baseR = Math.round(255 * (1 - darkness * 0.92));
@@ -1759,7 +1939,7 @@ export class HD2DRenderer {
 
     const drawRadial = (wx: number, wy: number, radius: number, r: number, g: number, b: number, intensity: number) => {
       const sx = (wx - camX) * S;
-      const sy = wy * S;
+      const sy = (wy - camY) * S;
       const sr = radius * S;
       if (sx < -sr || sx > w + sr) return;
       const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
@@ -1772,7 +1952,7 @@ export class HD2DRenderer {
       ctx.fill();
     };
 
-    for (const l of zone.lights) {
+    for (const l of this.sceneLights) {
       if (l.nightOnly && night < 0.15) continue;
       const flick = l.flicker ? 0.8 + 0.2 * Math.sin(this.animClock * 15 + l.x * 0.3) : 1;
       const r = (l.color >> 16) & 255;
@@ -1789,7 +1969,7 @@ export class HD2DRenderer {
       if (p.flashlightOn && darkness > 0.18) {
         const angle = p.aiming ? p.aimAngle : p.facing > 0 ? 0 : Math.PI;
         const ox = (p.x + p.facing * 12 - camX) * S;
-        const oy = (p.y - 52) * S;
+        const oy = (p.y - 52 - camY) * S;
         const beamLen = 360 * S;
         const spread = 0.34;
 
@@ -1822,20 +2002,23 @@ export class HD2DRenderer {
     this.lightTexture.source.update();
   }
 
-  private renderScreenOverlay(world: GameWorld, camX: number): void {
+  private renderScreenOverlay(world: GameWorld, camX: number, camY: number): void {
     const p = world.player;
+    const zoom = world.cameraZoom;
 
     // 1. Floating world-space [E] Interact Prompt
     const prompt = world.getActiveInteractPrompt();
     if (prompt && !p.dead) {
       this.promptContainer.visible = true;
-      this.promptTitle.text = prompt.label;
-      this.promptSub.text = prompt.sublabel ?? '[E] 交互';
+      this.promptTitle.text = keyHints(prompt.label);
+      this.promptSub.text = keyHints(prompt.sublabel ?? '[E] 交互');
       const padX = 12;
       const bw = Math.max(this.promptTitle.width, this.promptSub.width) + padX * 2;
       const bh = 42;
-      const sx = Math.max(bw / 2 + 12, Math.min(VIEWPORT.WIDTH - bw / 2 - 12, prompt.x - camX));
-      const sy = Math.max(60, prompt.y - 118 + Math.sin(this.animClock * 4.5) * 3);
+      const sx = Math.max(bw / 2 + 12, Math.min(VIEWPORT.WIDTH - bw / 2 - 12, (prompt.x - camX) * zoom));
+      const anchorY = Math.abs(sx - (p.x - camX) * zoom) < bw / 2 + 30 * zoom
+        ? Math.min(prompt.y, p.y) : prompt.y;
+      const sy = Math.max(60, (anchorY - 118 - camY) * zoom + Math.sin(this.animClock * 4.5) * 3);
       this.promptContainer.position.set(sx, sy);
 
       this.promptBg.clear();
@@ -1855,12 +2038,14 @@ export class HD2DRenderer {
     // 2. Dynamic Tactical Crosshair (Scheme III: stark white + subtle red reload/center dot)
     const cg = this.crosshairGraphics;
     cg.clear();
-    if (p.aiming && !p.dead) {
-      const cx = p.x + p.aimOffsetX - camX;
-      const cy = p.y - 52 + p.aimOffsetY;
-      const gap = 8 + p.crosshairSpread * 62;
+    const freeAim = nightCombat(world) && world.getEquippedWeapon().type === 'ranged';
+    if ((p.aiming || freeAim) && !p.dead) {
+      const cx = (p.x + p.aimOffsetX - camX) * zoom;
+      const cy = (p.y - 52 + p.aimOffsetY - camY) * zoom;
+      const distance = Math.max(0, Math.hypot(p.aimOffsetX, p.aimOffsetY) - 34);
+      const gap = freeAim ? Math.max(5, zoom * distance * Math.tan(p.crosshairSpread)) : 8 + p.crosshairSpread * 62;
       const len = 9;
-      const col = p.reloading ? 0xf5c445 : 0xf8fbff;
+      const col = p.reloading ? 0xf5c445 : freeAim && p.aiming && p.crosshairSpread <= 0.045 ? 0x87ffd4 : 0xf8fbff;
 
       cg.circle(cx, cy, 2).fill(0xff4754);
       cg.moveTo(cx - gap - len, cy).lineTo(cx - gap, cy).stroke({ color: col, width: 1.8 });

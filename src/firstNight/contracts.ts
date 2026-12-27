@@ -1,0 +1,32 @@
+import type { ZoneDef, ExitDef, WeaponId } from '../core/types';
+
+export type NightItem = WeaponId | 'food' | 'coat' | 'medicine' | 'grenade' | 'ammo_45' | 'ammo_9mm' | 'material';
+export type NightKind = 'loot' | 'switch' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'home' | 'sign';
+export interface NightPoint { x:number; z:number; alt?:number }
+export interface NightObject extends NightPoint {
+  id:string; kind:NightKind; label:string; hint?:string;
+  items?: {id:NightItem; count:number}[];
+  requires?:string[]; radius?:number; width?:number; height?:number; hp?:number;
+}
+export interface NightPit { x:number; width:number; zMin:number; zMax:number }
+export interface NightZone extends ZoneDef {
+  objects:NightObject[]; pits?:NightPit[];
+  exits:(ExitDef & {requires?:string[]; hint?:string})[];
+  cell?:{x:number;y:number}; nodeType?:string;
+  tutorial?:boolean;
+}
+export interface NightSpawn extends NightPoint { zoneId:string }
+export interface NightMap { zones:Record<string,NightZone>; spawn:NightSpawn }
+export interface SurvivalState { temperature:number; hunger:number; frostSeconds?:number; restSeconds?:number; trend?:-2|-1|0|1|2 }
+export interface SurvivalContext {
+  outdoor:boolean; blizzard:boolean; coat:boolean; fire:boolean; night:number; sprint:boolean; intensity:number;
+}
+export interface NightState {
+  seed:number; flags:Record<string,boolean>; damage:Record<string,number>;
+  weapons:WeaponId[]; hasCoat:boolean; coat:boolean; food:number; survival:SurvivalState;
+  home:NightSpawn|null; elapsed:number; deaths:number; completed:boolean;
+  stage:'collect'|'home'|'survive'|'complete'; intensity:number;
+}
+export type NightSlot = 'manual'|'auto';
+export const TUTORIAL_ID = 'fn_tutorial';
+export const SNOW_ID = 'fn_snow_start';

@@ -1,3 +1,4 @@
+import { settings } from './settings';
 import { SceneScore } from './sceneScore';
 import type { BiomeId, ZoneType } from '../core/types';
 
@@ -125,14 +126,31 @@ export class SoundEngine {
   private scenes?: SceneScore;
   private scoreLevel = -1;
   private roomSend: GainNode | null = null;
-  muted = false;
+  private mix?: { master: GainNode; effects: GainNode; music: GainNode };
+  get muted() { return settings.muted; }
+
+  applyMix(initial = false): void {
+    if (!this.ctx || !this.mix) return;
+    for (const channel of ['master', 'effects', 'music'] as const) {
+      const gain = this.mix[channel].gain;
+      const value = channel === 'master' && this.muted ? 0 : settings.volume[channel] / 100;
+      if (initial) gain.value = value;
+      else gain.setTargetAtTime(value, this.ctx.currentTime, 0.008);
+    }
+  }
 
   unlock(): void {
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
+      const ctx = this.ctx = new AudioCtx();
+      const master = ctx.createGain();
+      this.mix = { master, effects: ctx.createGain(), music: ctx.createGain() };
+      this.mix.music.connect(master);
+      this.mix.effects.connect(master);
+      master.connect(ctx.destination);
+      this.applyMix(true);
       this.startAmbientWind();
       this.initBgmBus();
       void this.preloadAll();
@@ -230,7 +248,7 @@ export class SoundEngine {
       gain.gain.value = 0.85;
 
       filter.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.mix!.music);
       this.bgmFilter = filter;
       this.bgmGain = gain;
     } catch {
@@ -269,7 +287,7 @@ export class SoundEngine {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.mix!.effects);
       src.start();
       this.windFilter = filter;
       this.windGain = gain;
@@ -281,7 +299,7 @@ export class SoundEngine {
         wall.frequency.value = 2100;
         this.roomSend = this.ctx.createGain();
         this.roomSend.gain.value = 0;
-        this.roomSend.connect(delay).connect(wall).connect(this.ctx.destination);
+        this.roomSend.connect(delay).connect(wall).connect(this.mix!.effects);
       }
     } catch {
       // ignore
@@ -381,7 +399,7 @@ export class SoundEngine {
   }
 
   play(name: string, volume = 0.65): void {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !settings.volume.effects || !settings.volume.master || !this.ctx) return;
     if (name === 'breach_break' && !this.buffers.has(name)) name = 'explosion';
     const minInterval = SoundEngine.MIN_SFX_INTERVAL[name];
     if (minInterval !== undefined) {
@@ -405,7 +423,7 @@ export class SoundEngine {
       const gain = this.ctx.createGain();
       gain.gain.value = Math.max(0, Math.min(1, volume));
       src.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.mix!.effects);
       if (this.roomSend && name !== 'ui_click' && name !== 'error') gain.connect(this.roomSend);
       src.start();
     } catch {
@@ -414,7 +432,9 @@ export class SoundEngine {
   }
 
   toggleMute(): boolean {
-    this.muted = !this.muted;
+    settings.muted = !settings.muted;
+    settings.save();
+    this.applyMix();
     return this.muted;
   }
 }

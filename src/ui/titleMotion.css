@@ -1,0 +1,37 @@
+/* Keep the menu's transform (perspective, hover scale and press) independent. */
+.title-menu-list > .title-nav-item > span:not(.nav-arrow) {
+  --jolt: .46px;
+  --edge: .45px 0 #ffffff30, -.55px 0 #e6323e50, 0 2px 5px #000;
+  --split: .7px 0 #ffffff42, -.85px 0 #ff47548c, 0 2px 5px #000;
+  text-shadow: var(--edge);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .title-menu-list > .title-nav-item:enabled > span:not(.nav-arrow) {
+    animation: title-signal 4.8s steps(1, end) infinite;
+  }
+  /* Offset each line so the column never moves as a single block. */
+  .title-menu-list > .title-nav-item:nth-child(2) > span:not(.nav-arrow) { animation-delay: -.87s; }
+  .title-menu-list > .title-nav-item:nth-child(3) > span:not(.nav-arrow) { animation-delay: -2.48s; }
+  .title-menu-list > .title-nav-item:nth-child(4) > span:not(.nav-arrow) { animation-delay: -1.69s; }
+  .title-menu-list > .title-nav-item:nth-child(5) > span:not(.nav-arrow) { animation-delay: -3.25s; }
+  .title-menu-list > .title-nav-item:nth-child(6) > span:not(.nav-arrow) { animation-delay: -.36s; }
+  .title-menu-list > .title-nav-item:nth-child(7) > span:not(.nav-arrow) { animation-delay: -4.07s; }
+
+  .title-menu-list > .title-nav-item.primary-focus > span:not(.nav-arrow) {
+    --jolt: .78px;
+  }
+  .title-menu-list > .title-nav-item:enabled:is(:hover, :focus-visible) > span:not(.nav-arrow) {
+    --jolt: 1px;
+    --edge: .45px 0 #ffffff44, -.65px 0 #ab1427, 0 2px 4px #000, 0 0 7px #e6323e60;
+    --split: .95px 0 #ffffff8a, -1px 0 #ad1022, 0 2px 4px #000, 0 0 7px #e6323e60;
+    animation-duration: 3.2s;
+    animation-delay: 0s;
+  }
+}
+
+@keyframes title-signal {
+  0%, 12%, 40%, 72%, 100% { translate: 0; text-shadow: var(--edge); }
+  8%, 68% { translate: var(--jolt); text-shadow: var(--split); }
+  10%, 38%, 70% { translate: calc(-.65 * var(--jolt)); text-shadow: var(--edge); }
+}

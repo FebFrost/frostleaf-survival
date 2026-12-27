@@ -1,0 +1,127 @@
+import type { AmmoId, PlayerState, ProjectileEntity, WeaponDef, WeaponId } from '../core/types';
+import type { GameWorld, InputSnapshot } from '../core/world';
+import type { CoverBox } from '../data/cover';
+import { SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
+import type { NightState, NightZone } from './contracts';
+
+type CombatWorld = GameWorld & {
+  night: NightState;
+  hitObject(id: string, damage: number): void;
+};
+type Hand = 'main' | 'off';
+export function nightCombat(world: GameWorld): world is CombatWorld {
+  return 'night' in world && !!world.night;
+}
+
+export const AMMO_NAMES: Record<AmmoId, string> = { ammo_45: '手枪弹', ammo_9mm: '步枪弹' };
+export const NIGHT_WEAPONS: Record<WeaponId, WeaponDef> = {
+  ...WEAPON_DEFS,
+  pistol: { ...WEAPON_DEFS.pistol, name: '手枪', description: '使用手枪弹，单发射击。按住右键收紧准星。',
+    spreadMax: 0.21, spreadMin: 0.014, shrinkRate: 0.32 },
+  mp5: { ...WEAPON_DEFS.mp5, name: '步枪', description: '使用步枪弹，按住左键连射。短点射更准。',
+    spreadMax: 0.18, spreadMin: 0.009, shrinkRate: 0.31 },
+};
+// Slot 1 is also the legacy save-compatible fallback. Ownership never derives from this definition.
+export const FISTS: WeaponDef = {
+  id: 'axe', slot: 1, type: 'melee', name: '徒手', damage: 6, range: 38, knockback: 36,
+  cooldown: 0.34, icon: '', description: '贴近后出拳。可打破木障。',
+};
+export const PUNCH_CONTACT = 0.33;
+export function equippedId(world: CombatWorld): WeaponId | null {
+  const id = SLOT_TO_WEAPON[world.player.weaponSlot];
+  return !world.player.unarmed && world.night.weapons.includes(id) ? id : null;
+}
+
+export function handWeapon(world: CombatWorld, hand: Hand): WeaponId | null {
+  const id = world.player.hands?.[hand];
+  return id && world.night.weapons.includes(id) ? id : null;
+}
+
+function select(world: CombatWorld, id: WeaponId | null, slot = id ? NIGHT_WEAPONS[id].slot : 1 as const) {
+  const p = world.player;
+  const prevSlot = p.weaponSlot;
+  if (equippedId(world) === id && prevSlot === slot && !!p.unarmed === !id) return;
+  world.cancelReload();
+  p.weaponSlot = slot;
+  p.unarmed = !id;
+  p.aiming = false;
+  p.meleeAnimTimer = 0;
+  p.actionPose = p.recoilWeapon = undefined;
+  p.crosshairSpread = id ? NIGHT_WEAPONS[id].spreadMax ?? 0 : 0;
+  world.emit('sfx', { name: 'weapon_switch', volume: 0.55 });
+  world.emit('weapon_switched', { slot, prevSlot, dir: slot > prevSlot ? 1 : -1 });
+}
+
+export function assignHand(world: CombatWorld, hand: Hand, id: WeaponId | null): boolean {
+  if (world.player.dead) return false;
+  if (id && !world.night.weapons.includes(id)) return false;
+  const hands = world.player.hands ??= { main: null, off: null };
+  const other = hand === 'main' ? 'off' : 'main';
+  if (id && hands[other] === id) hands[other] = hands[hand];
+  hands[hand] = id;
+  select(world, id);
+  return true;
+}
+
+export function equipWeapon(world: CombatWorld, id: WeaponId | null): boolean {
+  if (world.player.dead) return false;
+  if (!id) { select(world, null); return true; }
+  const preferred = NIGHT_WEAPONS[id].type === 'ranged' ? 'main' : 'off';
+  const other = preferred === 'main' ? 'off' : 'main';
+  const a = handWeapon(world, preferred), b = handWeapon(world, other);
+  if (a && b && id !== a && id !== b) {
+    if (!world.night.weapons.includes(id)) return false;
+    select(world, id);
+    return true;
+  }
+  return assignHand(world, b === id || (a && a !== id && !b) ? other : preferred, id);
+}
+
+export function switchNightWeapon(world: CombatWorld, input: InputSnapshot) {
+  if (world.player.dead) return;
+  const slot = input.weaponSlotJustPressed;
+  if (slot) {
+    if (!equipWeapon(world, SLOT_TO_WEAPON[slot])) select(world, null, slot);
+  } else if (input.weaponWheelDelta) {
+    const cycle = [null, ...world.night.weapons];
+    const i = cycle.indexOf(equippedId(world));
+    equipWeapon(world, cycle[(i + Math.sign(input.weaponWheelDelta) + cycle.length) % cycle.length]);
+  }
+}
+
+export function combatCover(world: CombatWorld, boxes: readonly CoverBox[]): readonly CoverBox[] {
+  const zone = world.getZone() as NightZone;
+  const result: (CoverBox & { nightBarrier?: true })[] = [...boxes];
+  for (const o of zone.objects) {
+    if (o.kind !== 'barrier' || world.night.flags[o.id] || result.some(b => b.id === o.id)) continue;
+    const half = (o.width ?? 32) / 2;
+    result.push({ nightBarrier: true, id: o.id, xMin: o.x - half, xMax: o.x + half, zMin: zone.zMin, zMax: zone.zMax,
+      bottom: o.alt ?? 0, top: (o.alt ?? 0) + (o.height ?? 100), solid: true, maxHp: o.hp ?? 1 });
+  }
+  return result;
+}
+
+type Point = Pick<PlayerState, 'x' | 'z' | 'alt'>;
+// Sweep in projected screen space only up to the first physical impact.
+// The target is a round painted disk, not its post or surrounding sign.
+export function traceDisk(world: CombatWorld, pr: ProjectileEntity, a: Point, b: Point) {
+  const dx = b.x - a.x, dy = b.z - b.alt - (a.z - a.alt);
+  const len2 = dx * dx + dy * dy;
+  if (!len2) return;
+  let first;
+  for (const o of (world.getZone() as NightZone).objects) {
+    if ((o.kind !== 'target_near' && o.kind !== 'target_far') || world.night.flags[o.id]) continue;
+    if (o.requires?.some(id => !world.night.flags[id])) continue;
+    const x = o.x - a.x, y = o.z - (o.alt ?? 0) - 52 - (a.z - a.alt);
+    const radius = o.radius ?? (o.width ?? 44) / 2;
+    const dot = x * dx + y * dy;
+    const disc = radius * radius * len2 - (x * dy - y * dx) ** 2;
+    if (disc < 0 || dot + Math.sqrt(disc) < 0) continue;
+    const t = Math.max(0, (dot - Math.sqrt(disc)) / len2);
+    if (t > 1 || (first && t >= first.t)) continue;
+    const hint = o.kind !== 'target_far' ? '' : o.x - (pr.launchX ?? a.x) < 280
+      ? '退回射击线后' : !pr.focused ? '按住右键，准星收紧后开火' : '';
+    first = { id: o.id, t, x: a.x + t * dx, y: a.z - a.alt + t * dy, hint };
+  }
+  return first;
+}

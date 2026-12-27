@@ -1,4 +1,6 @@
+import { settings } from './settings';
 import type { InputSnapshot } from '../core/world';
+import { VIEWPORT } from '../data/config';
 
 export class InputManager {
   private keysDown = new Set<string>();
@@ -9,6 +11,7 @@ export class InputManager {
   private jumpJustPressed = false;
   private leftClickJustPressed = false;
   private leftHeld = false;
+  private rightHeld = false;
   private rightClickJustPressed = false;
   private reloadJustPressed = false;
   private grenadeJustPressed = false;
@@ -19,13 +22,20 @@ export class InputManager {
   private weaponSlotJustPressed: 1 | 2 | 3 | 4 | null = null;
   private weaponWheelDelta = 0;
 
-  private aimDeltaX = 0;
-  private aimDeltaY = 0;
-  private lastMouseX: number | null = null;
-  private lastMouseY: number | null = null;
+  private pointer?: { x: number; y: number };
+  private canvas?: HTMLCanvasElement;
 
   lastKeyCode = '—';
-  uiBlocked = false;
+  private blocked = false;
+  get uiBlocked() { return this.blocked; }
+  set uiBlocked(value: boolean) {
+    this.blocked = value;
+    if (value) {
+      this.keysDown.clear();
+      this.leftHeld = this.rightHeld = false;
+      this.sampleAndReset();
+    }
+  }
 
   onToggleInventory?: () => void;
   onToggleMap?: () => void;
@@ -33,6 +43,7 @@ export class InputManager {
   onTogglePause?: () => void;
 
   attach(canvas: HTMLCanvasElement): void {
+    this.canvas = canvas;
     window.addEventListener('keydown', (e) => {
       // Allow typing inside modal inputs (e.g. passcode safe input)
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
@@ -42,22 +53,25 @@ export class InputManager {
 
       this.lastKeyCode = e.code;
 
-      if (e.code === 'F1') {
+      const code = settings.resolve(e.code);
+      if (code === 'Tab' && document.querySelector('#title-root .title-screen')) return;
+      if (!code || e.repeat) return;
+      if (code === 'F1') {
         e.preventDefault();
         this.onToggleDebug?.();
         return;
       }
-      if (e.code === 'Escape') {
+      if (code === 'Escape') {
         e.preventDefault();
         this.onTogglePause?.();
         return;
       }
-      if (e.code === 'KeyI' || e.code === 'Tab') {
+      if (code === 'KeyI' || code === 'Tab') {
         e.preventDefault();
         this.onToggleInventory?.();
         return;
       }
-      if (e.code === 'KeyM') {
+      if (code === 'KeyM') {
         e.preventDefault();
         this.onToggleMap?.();
         return;
@@ -65,52 +79,53 @@ export class InputManager {
 
       if (this.uiBlocked) return;
 
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
         e.preventDefault();
       }
 
-      const wasDown = this.keysDown.has(e.code);
-      this.keysDown.add(e.code);
+      const wasDown = this.keysDown.has(code);
+      this.keysDown.add(code);
 
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.lastHorizDir = -1;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') this.lastHorizDir = 1;
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') this.lastDepthDir = -1;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') this.lastDepthDir = 1;
+      if (code === 'KeyA' || code === 'ArrowLeft') this.lastHorizDir = -1;
+      if (code === 'KeyD' || code === 'ArrowRight') this.lastHorizDir = 1;
+      if (code === 'KeyW' || code === 'ArrowUp') this.lastDepthDir = -1;
+      if (code === 'KeyS' || code === 'ArrowDown') this.lastDepthDir = 1;
 
       if (!wasDown) {
-        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.sprintJustPressed = true;
-        if (e.code === 'Space') this.jumpJustPressed = true;
-        if (e.code === 'KeyR') this.reloadJustPressed = true;
-        if (e.code === 'KeyQ') this.grenadeJustPressed = true;
-        if (e.code === 'KeyE') this.interactJustPressed = true;
-        if (e.code === 'KeyH') this.healJustPressed = true;
-        if (e.code === 'KeyF') this.flashlightJustPressed = true;
-        if (e.code === 'KeyV') this.toggleOutfitJustPressed = true;
-        if (e.code === 'Digit1') this.weaponSlotJustPressed = 1;
-        if (e.code === 'Digit2') this.weaponSlotJustPressed = 2;
-        if (e.code === 'Digit3') this.weaponSlotJustPressed = 3;
-        if (e.code === 'Digit4') this.weaponSlotJustPressed = 4;
+        if (code === 'ShiftLeft' || code === 'ShiftRight') this.sprintJustPressed = true;
+        if (code === 'Space') this.jumpJustPressed = true;
+        if (code === 'KeyR') this.reloadJustPressed = true;
+        if (code === 'KeyQ') this.grenadeJustPressed = true;
+        if (code === 'KeyE') this.interactJustPressed = true;
+        if (code === 'KeyH') this.healJustPressed = true;
+        if (code === 'KeyF') this.flashlightJustPressed = true;
+        if (code === 'KeyV') this.toggleOutfitJustPressed = true;
+        if (code === 'Digit1') this.weaponSlotJustPressed = 1;
+        if (code === 'Digit2') this.weaponSlotJustPressed = 2;
+        if (code === 'Digit3') this.weaponSlotJustPressed = 3;
+        if (code === 'Digit4') this.weaponSlotJustPressed = 4;
       }
     });
 
     window.addEventListener('keyup', (e) => {
-      this.keysDown.delete(e.code);
+      this.keysDown.delete(settings.resolve(e.code));
     });
 
     window.addEventListener('blur', () => {
       this.keysDown.clear();
-      this.leftHeld = false;
+      this.leftHeld = this.rightHeld = false;
     });
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     canvas.addEventListener('mousedown', (e) => {
       if (this.uiBlocked) return;
+      this.pointer = { x: e.clientX, y: e.clientY };
       if (e.button === 0) {
         this.leftClickJustPressed = true;
         this.leftHeld = true;
       } else if (e.button === 2) {
-        this.rightClickJustPressed = true;
+        this.rightHeld = this.rightClickJustPressed = true;
       }
     });
 
@@ -127,22 +142,21 @@ export class InputManager {
 
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.leftHeld = false;
+      if (e.button === 2) this.rightHeld = false;
     });
 
     window.addEventListener('mousemove', (e) => {
       if (this.uiBlocked) return;
-      if (this.lastMouseX !== null && this.lastMouseY !== null) {
-        const dx = typeof e.movementX === 'number' && Math.abs(e.movementX) > 0 ? e.movementX : e.clientX - this.lastMouseX;
-        const dy = typeof e.movementY === 'number' && Math.abs(e.movementY) > 0 ? e.movementY : e.clientY - this.lastMouseY;
-        this.aimDeltaX += dx;
-        this.aimDeltaY += dy;
-      }
-      this.lastMouseX = e.clientX;
-      this.lastMouseY = e.clientY;
+      this.pointer = { x: e.clientX, y: e.clientY };
     });
   }
 
   sampleAndReset(): InputSnapshot {
+    const rect = this.canvas?.getBoundingClientRect();
+    const aimScreen = this.pointer && rect?.width && rect.height ? {
+      x: (this.pointer.x - rect.left) * VIEWPORT.WIDTH / rect.width,
+      y: (this.pointer.y - rect.top) * VIEWPORT.HEIGHT / rect.height,
+    } : undefined;
     const left = this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft');
     const right = this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight');
     const up = this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp');
@@ -166,9 +180,11 @@ export class InputManager {
       jumpJustPressed: this.jumpJustPressed,
       leftClickJustPressed: this.leftClickJustPressed,
       leftHeld: !this.uiBlocked && this.leftHeld,
+      rightHeld: !this.uiBlocked && this.rightHeld,
       rightClickJustPressed: this.rightClickJustPressed,
-      aimDeltaX: this.aimDeltaX,
-      aimDeltaY: this.aimDeltaY,
+      aimScreen,
+      aimDeltaX: 0,
+      aimDeltaY: 0,
       reloadJustPressed: this.reloadJustPressed,
       grenadeJustPressed: this.grenadeJustPressed,
       interactJustPressed: this.interactJustPressed,
@@ -183,8 +199,6 @@ export class InputManager {
     this.jumpJustPressed = false;
     this.leftClickJustPressed = false;
     this.rightClickJustPressed = false;
-    this.aimDeltaX = 0;
-    this.aimDeltaY = 0;
     this.reloadJustPressed = false;
     this.grenadeJustPressed = false;
     this.interactJustPressed = false;

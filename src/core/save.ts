@@ -7,6 +7,7 @@ export interface SaveSlotSummary {
   slot: number;
   empty: boolean;
   savedAt?: string;
+  savedAtMs?: number;
   zoneName?: string;
   level?: number;
   dayCount?: number;
@@ -33,6 +34,7 @@ export class MemoryStorage implements StorageBackend {
 
 export class SaveManager {
   private storage: StorageBackend;
+  private lastWriteMs = 0;
 
   constructor(storage?: StorageBackend) {
     if (storage) {
@@ -65,7 +67,10 @@ export class SaveManager {
   save(slot: number, payload: SaveSlotPayload): boolean {
     if (slot < 1 || slot > CONFIG.MAX_SAVE_SLOTS) return false;
     try {
-      this.storage.setItem(this.key(slot), JSON.stringify(payload));
+      // Preserve write order when a manual save and autosave share a clock tick.
+      const savedAtMs = Math.max(Date.now(), this.lastWriteMs + 1);
+      this.storage.setItem(this.key(slot), JSON.stringify({ ...payload, savedAtMs }));
+      this.lastWriteMs = savedAtMs;
       return true;
     } catch {
       return false;
@@ -89,6 +94,20 @@ export class SaveManager {
     this.storage.removeItem(this.key(slot));
   }
 
+  latestSlot(): SaveSlotSummary | undefined {
+    let latest: SaveSlotSummary | undefined;
+    let bestTime = -Infinity;
+    for (const slot of this.listSlots()) {
+      if (slot.empty) continue;
+      const time = slot.savedAtMs ?? legacySaveTime(slot.savedAt);
+      if (!latest || time > bestTime) {
+        latest = slot;
+        bestTime = time;
+      }
+    }
+    return latest;
+  }
+
   listSlots(): SaveSlotSummary[] {
     const out: SaveSlotSummary[] = [];
     for (let i = 1; i <= CONFIG.MAX_SAVE_SLOTS; i++) {
@@ -100,6 +119,7 @@ export class SaveManager {
           slot: i,
           empty: false,
           savedAt: data.savedAt,
+          savedAtMs: Number.isFinite(data.savedAtMs) ? data.savedAtMs : undefined,
           zoneName: data.zoneName,
           level: data.player.level,
           dayCount: data.dayCount,
@@ -108,4 +128,18 @@ export class SaveManager {
     }
     return out;
   }
+}
+
+// Original v2 saves used zh-CN local wall time, without an offset. Parse its
+// components explicitly rather than feeding a locale string to Date.parse.
+function legacySaveTime(label?: string): number {
+  const parts = typeof label === 'string' && label.trim().match(
+    /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/,
+  );
+  if (!parts) return -Infinity;
+  const [year, month, day, hour, minute, second] = parts.slice(1).map(Number);
+  const date = new Date(year, month - 1, day, hour, minute, second);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ||
+      hour > 23 || minute > 59 || second > 59) return -Infinity;
+  return date.getTime();
 }

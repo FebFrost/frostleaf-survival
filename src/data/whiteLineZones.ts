@@ -1,0 +1,136 @@
+import type { ZoneDef } from '../core/types';
+
+// The central lane always stays open. Raised spurs reward exploration without blocking a retreat.
+export const WHITE_LINE_ZONES = {
+  white_yard: {
+    id: 'white_yard', name: '白线编组场', subtitle: '旧电车线 · 站口的打票机还通着电',
+    zoneType: 'outdoor', biome: 'white_yard',
+    background: './assets/backgrounds/bg_white_yard.png',
+    groundPlane: './assets/grounds/ground_white_yard.png',
+    groundTile: './assets/backgrounds/roadside_gravel.png',
+    width: 2450, zMin: 480, zMax: 655, floorY: 566,
+    threatLevel: 2, resourceTier: '中等', isSafe: false, ambientDarkness: 0,
+    weather: 'snow', mapPos: { x: 2, y: 0 },
+    exits: [
+      { id: 'yard_to_highway', kind: 'edge', x: 72, width: 110, targetZone: 'desolate_highway',
+        targetX: 228, targetZ: 540, label: '← 荒废雪原公路' },
+      { id: 'yard_to_pump', kind: 'door', x: 2330, z: 498, width: 118, targetZone: 'thaw_pump',
+        targetX: 205, targetZ: 574, label: '进入回水泵房 [L3]' },
+    ],
+    platforms: [
+      { x: 635, zMin: 488, zMax: 555, height: 78, width: 216, style: 'wood' },
+      { x: 1150, zMin: 585, zMax: 632, height: 78, width: 216, style: 'steel' },
+      { x: 1400, zMin: 568, zMax: 631, height: 150, width: 214, style: 'steel' },
+      { x: 1800, zMin: 484, zMax: 551, height: 80, width: 282, style: 'wood' },
+    ],
+    lights: [
+      { x: 520, z: 492, y: 300, radius: 230, color: 0xffb761, intensity: 0.82, nightOnly: true },
+      { x: 1910, z: 520, y: 410, radius: 182, color: 0xffc771, intensity: 0.68 },
+      { x: 2180, z: 598, y: 543, radius: 180, color: 0xff803f, intensity: 0.89, flicker: true },
+    ],
+    props: [
+      { type: 'street_lamp', x: 520, z: 492, width: 106, height: 264 },
+      { type: 'rock', x: 1040, z: 498, width: 78, height: 37 },
+      { type: 'barrel', x: 1260, z: 603, alt: 78, width: 53, height: 63 },
+      { type: 'campfire', x: 2180, z: 598, width: 50, height: 74 },
+    ],
+    stations: [
+      { id: 'wl_tickets', label: '站口 · 手摇打票机', kind: 'rail', prop: 'ticket_desk', x: 365, z: 535 },
+      { id: 'wl_sheet', label: '装卸台 · 工单背页', kind: 'rail', prop: 'ticket_desk', x: 1940, z: 519, alt: 80 },
+    ],
+    lootNodes: [
+      { id: 'yard_tools', kind: 'crate', label: '机务班工具箱', x: 740, z: 532, alt: 78,
+        guaranteedItems: [{ id: 'ammo_9mm', count: 26 }, { id: 'medicine', count: 1 }] },
+      { id: 'wl_tag_yard', kind: 'lore', label: '工号牌 07 · 接轨工', x: 1510, z: 598, alt: 150,
+        loreTitle: '七号 · 道岔旁的饭盒', loreText: '「我把车票都垫在道岔底下了。换班时你要是来点名，记得叫我一声老汪，七号听着不像人。」' },
+      { id: 'yard_spare', kind: 'floorboard', label: '扣轨器下的夹层', x: 1730, z: 616, requiresCrowbar: true,
+        guaranteedItems: [{ id: 'grenade', count: 1 }, { id: 'material', count: 3 }] },
+    ],
+    initialSpawns: [{ kind: 'clacker', x: 910, z: 562 }, { kind: 'hound', x: 1620, z: 502 }],
+    nightSpawnKinds: ['clacker', 'hound'],
+  },
+  thaw_pump: {
+    id: 'thaw_pump', name: '回水泵房', subtitle: '医院热网 · 三只手轮控制一条回路',
+    zoneType: 'indoor', biome: 'thaw_pump',
+    background: './assets/backgrounds/bg_thaw_pump.png',
+    groundPlane: './assets/grounds/ground_thaw_pump.png',
+    groundTile: './assets/backgrounds/indoor_concrete.png',
+    width: 1830, zMin: 512, zMax: 642, floorY: 577,
+    threatLevel: 3, resourceTier: '丰富', isSafe: false, ambientDarkness: 0.39,
+    weather: 'dust', mapPos: { x: 3, y: 0 },
+    exits: [
+      { id: 'pump_to_yard', kind: 'door', x: 100, z: 525, width: 114, targetZone: 'white_yard',
+        targetX: 2250, targetZ: 546, barricadeMaxHp: 50, label: '回到白线编组场' },
+      { id: 'pump_to_signal', kind: 'door', x: 1720, z: 525, width: 114, targetZone: 'wind_signal',
+        targetX: 180, targetZ: 565, barricadeMaxHp: 50, label: '前往风标信号所 [L3]' },
+    ],
+    platforms: [
+      { x: 566, zMin: 518, zMax: 582, height: 76, width: 196, style: 'steel' },
+      { x: 790, zMin: 518, zMax: 582, height: 154, width: 208, style: 'steel' },
+      { x: 1090, zMin: 518, zMax: 575, height: 84, width: 204, style: 'steel' },
+    ],
+    lights: [
+      { x: 338, z: 538, y: 400, radius: 230, color: 0xff9340, intensity: 0.9, flicker: true },
+      { x: 888, z: 538, y: 302, radius: 242, color: 0x6fe6fa, intensity: 0.9 },
+      { x: 1490, z: 550, y: 431, radius: 200, color: 0xffad51, intensity: 0.9 },
+    ],
+    props: [
+      { type: 'barrel', x: 235, z: 616, width: 52, height: 64 },
+      { type: 'barrel', x: 1580, z: 524, width: 58, height: 68, flip: true },
+    ],
+    stations: [
+      { id: 'wl_return', label: '西阀 · 回水', kind: 'rail', prop: 'pump_valve', x: 391, z: 544 },
+      { id: 'wl_vent', label: '中阀 · 排气', kind: 'rail', prop: 'pump_valve', x: 897, z: 612 },
+      { id: 'wl_supply', label: '东阀 · 送热', kind: 'rail', prop: 'pump_valve', x: 1435, z: 541 },
+    ],
+    lootNodes: [
+      { id: 'wl_tag_pump', kind: 'lore', label: '工号牌 12 · 司炉工', x: 886, z: 544, alt: 154,
+        loreTitle: '十二号 · 值班记录', loreText: '「锅炉停了半个月，每晚还有人敲两下管子。我把扳手搁在手边，听到就回两下。昨晚多了一下。」' },
+      { id: 'pump_meds', kind: 'medical_crate', label: '应急医疗箱', x: 1190, z: 546, alt: 84,
+        guaranteedItems: [{ id: 'medicine', count: 2 }, { id: 'ammo_45', count: 16 }] },
+    ],
+    initialSpawns: [{ kind: 'wisp', x: 914, z: 565 }, { kind: 'zombie', x: 1435, z: 603 }],
+  },
+  wind_signal: {
+    id: 'wind_signal', name: '风标信号所', subtitle: '山口广播 · 风雪中最后一条通话线',
+    zoneType: 'outdoor', biome: 'wind_signal',
+    background: './assets/backgrounds/bg_wind_signal.png',
+    groundPlane: './assets/grounds/ground_wind_signal.png',
+    groundTile: './assets/backgrounds/roadside_gravel.png',
+    width: 2050, zMin: 494, zMax: 658, floorY: 576,
+    threatLevel: 3, resourceTier: '丰富', isSafe: false, ambientDarkness: 0,
+    weather: 'blizzard', mapPos: { x: 4, y: 0 },
+    exits: [
+      { id: 'signal_to_pump', kind: 'door', x: 92, z: 508, width: 112, targetZone: 'thaw_pump',
+        targetX: 1612, targetZ: 575, label: '返回回水泵房' },
+    ],
+    platforms: [
+      { x: 363, zMin: 505, zMax: 571, height: 78, width: 235, style: 'wood' },
+      { x: 1435, zMin: 518, zMax: 582, height: 82, width: 195, style: 'concrete' },
+      { x: 1664, zMin: 518, zMax: 582, height: 157, width: 235, style: 'steel' },
+    ],
+    lights: [
+      { x: 258, z: 513, y: 388, radius: 228, color: 0xffb35c, intensity: 0.82, nightOnly: true },
+      { x: 1030, z: 555, y: 460, radius: 240, color: 0xffad51, intensity: 0.85, flicker: true },
+      { x: 1800, z: 548, y: 312, radius: 175, color: 0x85cfff, intensity: 0.8 },
+    ],
+    props: [
+      { type: 'street_lamp', x: 258, z: 513, width: 106, height: 264 },
+      { type: 'rock', x: 720, z: 505, width: 88, height: 45 },
+      { type: 'scavenge_crate', x: 844, z: 605, width: 110, height: 61.5 },
+      { type: 'barrel', x: 1340, z: 516, width: 48, height: 56 },
+      { type: 'bush', x: 1960, z: 620, width: 86, height: 66 },
+    ],
+    stations: [
+      { id: 'wl_radio', label: '白线 · 短波发报台', kind: 'rail', prop: 'signal_radio', x: 1030, z: 555 },
+    ],
+    lootNodes: [
+      { id: 'signal_supplies', kind: 'crate', label: '值守队补给', x: 470, z: 532, alt: 78,
+        guaranteedItems: [{ id: 'ammo_9mm', count: 36 }, { id: 'grenade', count: 2 }, { id: 'medicine', count: 2 }] },
+      { id: 'wl_tag_signal', kind: 'lore', label: '工号牌 19 · 巡线人', x: 1785, z: 553, alt: 157,
+        loreTitle: '十九号 · 线圈旁的便签', loreText: '「广播只念了车上的名字。明天轮到我值夜，能把候车亭的人也算进去吗？我替他们应一声。」' },
+    ],
+    initialSpawns: [{ kind: 'clacker', x: 660, z: 603 }, { kind: 'wisp', x: 1660, z: 558 }],
+    nightSpawnKinds: ['wisp', 'clacker'],
+  },
+} satisfies Record<string, ZoneDef>;

@@ -1,0 +1,107 @@
+import type { NightZone } from './contracts';
+import { SNOW_ID } from './contracts';
+import type { FirstNightWorld } from './world';
+import './uiMap.css';
+
+// A room occupies its entrance cell. Never draw an extra edge to an unrelated world.
+export function nightAtlas(w: FirstNightWorld) {
+  const current = w.getZone();
+  const all = Object.values(w.zones);
+  const tutorial = !!current.tutorial;
+  const outdoor = (z: NightZone) => z.cell || z.tutorial ? z :
+    z.exits.map(e => w.zones[e.targetZone]).find(t => t?.cell) ?? z;
+  const here = outdoor(current);
+  const home = w.night.home && w.zones[w.night.home.zoneId];
+  const origin = w.zones[SNOW_ID];
+  const nodes = tutorial
+    ? [...all.filter(z => z.tutorial).sort((a,b) => a.mapPos.x - b.mapPos.x), origin]
+    : all.filter(z => z.cell);
+  const points = nodes.map((z,i) => tutorial ? { x:i, y:0 } : z.cell!);
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const cols = Math.max(...xs) - left + 1, rows = Math.max(...ys) - top + 1;
+  const cells = new Map(nodes.map((z,i) => [z.id, {
+    x:points[i].x - left, y:points[i].y - top,
+    rooms:z.exits.map(e => w.zones[e.targetZone]).filter(t => t && !t.tutorial && !t.cell),
+  }]));
+  return { current, nodes, cells, cols, rows, tutorial, here, home, base:home && outdoor(home) };
+}
+
+export function nightMapBody(w: FirstNightWorld): string {
+  const {current, nodes, cells, cols, tutorial, here, home, base} = nightAtlas(w);
+  const visited = (id: string) => !!w.zoneRuntimes[id]?.visited;
+  const destinations = current.exits.map(e => {
+    const dst = w.zones[e.targetZone];
+    const locked = e.requires?.some(id => !w.night.flags[id]);
+    const dir = current.tutorial ? '→' : !current.cell ? '出屋' : !dst.cell ? '进屋' :
+      dst.cell.x !== current.cell.x ? (dst.cell.x > current.cell.x ? '→' : '←') :
+      dst.cell.y > current.cell.y ? '↓' : '↑';
+    return `<span>${dir} ${dst.name}${locked ? ' · 未解锁' : ''}</span>`;
+  }).join('');
+  const cards = nodes.map(z => {
+    const cell = cells.get(z.id)!;
+    const isHere = z === here;
+    const shelter = cell.rooms.some(r => r.objects.some(o => o.kind === 'home'));
+    const badge = z === base ? '家' : shelter && !tutorial ? '可安家' : '';
+    const links = z.exits.map(e => {
+      const dst = cells.get(e.targetZone);
+      if (!dst) return '';
+      if (dst.x === cell.x + 1) return '<i class="east"></i>';
+      if (dst.y === cell.y + 1) return '<i class="south"></i>';
+      return '';
+    }).join('');
+    return `<div class="map-node-card ${isHere ? 'current' : ''} ${visited(z.id) ? 'visited' : ''}"
+      data-zone="${z.id}" style="grid-area:${cell.y+1}/${cell.x+1}">
+      ${links}<strong>${z.name}</strong>
+      <div>${isHere ? (current === here ? '当前' : '当前 · 屋内') : visited(z.id) ? '已探索' : '未探索'}
+      ${badge ? `<b class="threat-badge threat-0">${badge}</b>` : ''}</div>
+    </div>`;
+  }).join('');
+  const indoor = current !== here;
+  const roomNotes = cells.get(here.id)!.rooms.map(r =>
+    `${r.name} · ${r === current ? '当前' : visited(r.id) ? '已探索' : '未探索'}`).join('　');
+  const facilities = indoor ? current.objects.filter(o => ['home','fire','save'].includes(o.kind))
+    .sort((a,b) => a.x-b.x).map(o => o.kind === 'home' ? (home === current ? '家' : '可安家') : o.label).join('　') : '';
+  return `<section class="fn-atlas">
+    <div class="map-node-card current fn-location">
+      <strong>${current.name} (当前)</strong>
+      <span class="threat-badge threat-${current.threatLevel}">${current.isSafe ? 'SAFE' : 'L'+current.threatLevel}</span>
+      ${home ? `<span>家 · ${home.name}</span>` : ''}
+      <div class="fn-directions">${destinations}</div>
+    </div>
+    <div class="world-map-grid" style="--cols:${cols}">${cards}</div>
+    ${roomNotes ? `<div class="fn-room">${roomNotes}${facilities ? '　 /　'+facilities : ''}</div>` : ''}
+  </section>`;
+}
+
+export function nightMap(zones: Record<string, NightZone>, current: NightZone, home: string | undefined, runtime: Record<string, {visited:boolean}>) {
+  const at = (z?: NightZone) => z?.cell ? z : z?.exits.map(e => zones[e.targetZone]).find(t => t?.cell);
+  const here = current.tutorial ? undefined : at(current);
+  const base = home ? at(zones[home]) : undefined;
+  const list = Object.values(zones);
+  const grid = Array.from({ length: 25 }, (_, i) => {
+    const x = i % 5, y = Math.floor(i / 5);
+    const z = list.find(v => v.cell?.x === x && v.cell.y === y);
+    if (!z) return '<i></i>';
+    const house = z.exits.some(e => zones[e.targetZone]?.objects.some(o => o.kind === 'home'));
+    const roads = z.exits.map(e => {
+      const dest = zones[e.targetZone]?.cell;
+      if (!dest || (dest.x === x && dest.y === y)) return '';
+      return '<b class="' + (dest.x > x ? 'east' : dest.x < x ? 'west' : dest.y > y ? 'south' : 'north') + '"></b>';
+    }).join('');
+    const symbol = z === base ? '家' : house ? '⌂' : z.id === 'fn_village' ? '村' : z.id === 'fn_snow_start' ? '入' : '';
+    return `<i class="land ${runtime[z.id]?.visited ? '' : 'unknown'} ${z === here ? 'here' : ''} ${house || z === base ? 'shelter' : ''}" title="${z.name}">
+      ${roads}<strong>${symbol}</strong><span>${z.name}</span></i>`;
+  });
+  return '<div class="night-grid">' + grid.join('') + '</div>';
+}
+
+export function localRoute(zone: NightZone, x: number, z: number) {
+  const marker = (pos: number, depth: number, label: string, cls = '') =>
+    `<i class="${cls}" style="left:${100 * pos / zone.width}%;top:${Math.max(12, Math.min(88, 100 * (depth - zone.zMin) / (zone.zMax - zone.zMin)))}%">${label}</i>`;
+  return '<div class="night-route">' +
+    zone.exits.map(e => marker(e.x, e.z ?? zone.floorY, '◇')).join('') +
+    zone.objects.map(o => o.kind === 'save' ? marker(o.x,o.z,'存') : o.kind === 'fire' ? marker(o.x,o.z,'火') :
+      o.kind === 'home' ? marker(o.x,o.z,'⌂') : '').join('') +
+    marker(x,z,'●','me') + '</div>';
+}

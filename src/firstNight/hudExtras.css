@@ -1,0 +1,43 @@
+.night-objective.quest-toast-card {
+  display:block; width:188px; text-align:left; color:var(--text-pure);
+  font:11px var(--font-mono); cursor:pointer; border-block:0; border-right:0;
+  animation:none;
+}
+.night-objective:hover { border-color:var(--signal-red-bright); }
+.night-objective .quest-toast-top { color:#ededed; margin-bottom:3px; text-shadow:0 1px 3px #000; }
+.night-condition {
+  display:flex; gap:12px; color:#eee; background:#090909ce; padding:4px 9px;
+  font:bold 12px var(--font-mono); border-left:2px solid #aaa; margin-top:-8px;
+}
+.night-condition:has(.danger) { border-color:var(--signal-red); }
+.night-condition .danger { color:#ff6570; }
+.night-fist { display:flex; width:84%; color:#eee; filter:drop-shadow(1px 2px 1px #111); }
+.night-fist svg { width:100%; }
+#btn-quick-food { color:#eee; font: bold 11px var(--font-ui); }
+#hud-root.night-hud { container-type:inline-size; }
+.night-hud .hud-bottom-compact { width:max-content; white-space:nowrap; }
+.night-hud .micro-consumables:empty { display:none; }
+.night-hud .night-hand {
+  display:inline-block; margin-right:5px; padding:1px 4px; color:#eee;
+  border:1px solid #ffffff59; background:#171717dc; font:700 11px/1.15 var(--font-ui);
+}
+.night-hud .night-ammo { color:#fff; font:700 12px/1.2 var(--font-ui); text-shadow:0 1px 3px #000; }
+@container (width < 1030px) {
+  .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.82; top:9px; }
+  .night-hud .hud-top-left { left:10px; gap:9px; }
+  .night-hud .hud-top-right { right:10px; }
+  .night-hud .hud-bottom-compact { bottom:6px; gap:6px; }
+}
+@container (width < 790px) {
+  .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.69; }
+  .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.91); transform-origin:center bottom; }
+  .night-hud .micro-pill { padding:0 5px; }
+  .night-hud .micro-pill .k,.night-hud .active-slot-num { font-size:12px; }
+  .night-hud .quest-toast-title,.night-hud .night-condition { font-size:14px; }
+}
+@container (width < 520px) {
+  .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.54; }
+  .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.64); }
+}
+.night-condition:empty { display:none; }
+.night-hud .hud-bottom-compact [inert], .night-hud [inert] { opacity:.48; }

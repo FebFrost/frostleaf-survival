@@ -1,9 +1,18 @@
+import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, PUNCH_CONTACT, switchNightWeapon, traceDisk } from '../firstNight/combat';
 import { CONFIG, VIEWPORT } from '../data/config';
+import { coverForZone, type CoverBox } from '../data/cover';
+import { bounceCover, firstCover, traceShot } from './coverRay';
+import { clearGroundSpawn, moveWithCover } from './coverMotion';
+import { coverUnderfoot, meleeBlocked, meleeCover, blastTargets } from './coverActions';
 import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
 import { QUEST_DEFS } from '../data/quests';
 import { ZONE_DEFS } from '../data/zones';
 import { InventorySystem } from './inventory';
+import { WhiteLine, railLock } from './whiteLine';
 import { applyDamageToMonster, createMonster, MONSTER_SPECS, rollMonsterDrops } from './monster';
+import { tickRailEnemy } from './railEnemies';
+import { advanceMask, aid, isCivilian, isInfected, northStrike, travellerHint } from './northExtra';
+import { advanceCivilian, northWalks } from './civilianPatrol';
 import { SaveManager, type StorageBackend } from './save';
 import type {
   ExitDef,
@@ -34,8 +43,10 @@ export interface InputSnapshot {
   jumpJustPressed: boolean;
   leftClickJustPressed: boolean;
   leftHeld: boolean;
+  rightHeld?: boolean;
   rightClickJustPressed: boolean;
   aimDeltaX: number;
+  aimScreen?: { x: number; y: number };
   aimDeltaY: number;
   reloadJustPressed: boolean;
   grenadeJustPressed: boolean;
@@ -59,6 +70,11 @@ export interface InteractPrompt {
 }
 
 let uidCounter = 1;
+
+const MAIN_VAULT = 'bunker_vault_safe';
+// A partial claim survives turn-in and reload through the existing v2 loot flags.
+const BLACKBOX_TAKEN = 'bunker_vault_safe:blackbox';
+
 
 export class GameWorld {
   player: PlayerState;
@@ -88,6 +104,7 @@ export class GameWorld {
 
   pendingBreaches: PendingBreach[] = [];
   quests: Record<string, QuestProgress> = {};
+  rail = new WhiteLine(this);
   discoveredCodes: Record<string, string> = {};
   killCounts: Record<string, number> = {};
 
@@ -95,6 +112,60 @@ export class GameWorld {
   transitionState: 'none' | 'fade_out' | 'fade_in' = 'none';
   private pendingTransition: { targetZone: string; targetX: number; targetZ?: number; targetAlt?: number } | null = null;
   cameraX = 0;
+  cameraY = 0;
+  cameraZoom = 1;
+
+  get viewWidth(): number { return VIEWPORT.WIDTH / this.cameraZoom; }
+  get viewHeight(): number { return VIEWPORT.HEIGHT / this.cameraZoom; }
+
+  setCameraZoom(zoom: number): void {
+    this.cameraZoom = Math.max(1, Math.min(1.55, zoom));
+    this.followPlayer(0, true);
+  }
+
+  get cameraTop(): number { return this.currentZoneId === 'relay_tower' ? -620 : 0; }
+
+  private followPlayer(dt: number, snap = false): void {
+    const zone = this.getZone();
+    const p = this.player;
+    const lead = p.aiming && !nightCombat(this)
+      ? Math.max(-130, Math.min(130, p.aimOffsetX * 0.32))
+      : p.facing * 45;
+    const maxX = Math.max(0, zone.width - this.viewWidth);
+    const targetX = Math.max(0, Math.min(maxX, p.x + lead - this.viewWidth / 2));
+    // Let the player cross the floor without bobbing the camera on each jump.
+    const maxY = VIEWPORT.HEIGHT - this.viewHeight;
+    const tower = this.cameraTop < 0;
+    // Allow a short arc within the frame, then settle on the new deck.
+    const centerY = p.y - this.viewHeight * 0.59;
+    const climbY = snap || p.onGround ? centerY
+      : Math.max(centerY - 36, Math.min(this.cameraY, centerY + 62));
+    const targetY = tower
+      ? Math.max(this.cameraTop, Math.min(maxY, climbY))
+      : Math.max(0, Math.min(maxY, p.z - this.viewHeight * 0.73, p.y - 185));
+    this.cameraX += (targetX - this.cameraX) * (snap ? 1 : 1 - Math.exp(-9 * dt));
+    this.cameraY += (targetY - this.cameraY) * (snap ? 1 : 1 - Math.exp(-6 * dt));
+    // Catch long falls before the player's feet pass beneath the HUD.
+    const floorLimit = tower ? Math.min(maxY, p.y - this.viewHeight + 86) : 0;
+    this.cameraY = Math.max(this.cameraTop, floorLimit, Math.min(this.cameraY, p.y - 133));
+  }
+
+  private updateAim(input: InputSnapshot, applyDelta: boolean): void {
+    const p = this.player;
+    const shoulder = p.y - 52;
+    const scale = this.cameraZoom;
+    const sensitivity = applyDelta ? CONFIG.AIM_MOUSE_SENS / scale : 0;
+    const x = input.aimScreen ? this.cameraX + input.aimScreen.x / scale
+      : p.x + p.aimOffsetX + input.aimDeltaX * sensitivity;
+    const y = input.aimScreen ? this.cameraY + input.aimScreen.y / scale
+      : shoulder + p.aimOffsetY + input.aimDeltaY * sensitivity;
+    const pad = CONFIG.AIM_EDGE_PADDING / scale;
+    p.aimOffsetX = Math.max(this.cameraX + pad, Math.min(this.cameraX + this.viewWidth - pad, x)) - p.x;
+    p.aimOffsetY = Math.max(this.cameraY + pad, Math.min(this.cameraY + this.viewHeight - pad, y)) - shoulder;
+    if (p.aimOffsetX > CONFIG.AIM_FLIP_EPSILON) p.facing = 1;
+    else if (p.aimOffsetX < -CONFIG.AIM_FLIP_EPSILON) p.facing = -1;
+    p.aimAngle = Math.atan2(p.aimOffsetY, p.aimOffsetX);
+  }
   hitstopTimer = 0;
   outfitMode: OutfitMode = 'auto';
 
@@ -114,11 +185,11 @@ export class GameWorld {
     return next;
   }
 
-  constructor(storage?: StorageBackend) {
+  constructor(storage?: StorageBackend, private readonly prototypeCampaign = true) {
     this.inventory = new InventorySystem();
     this.saveManager = new SaveManager(storage);
     this.player = this.createInitialPlayer();
-    this.resetNewGame();
+    if (prototypeCampaign) this.resetNewGame();
   }
 
   private createInitialPlayer(): PlayerState {
@@ -170,9 +241,10 @@ export class GameWorld {
     };
   }
 
-  resetNewGame(): void {
+  protected resetSession(zones: Record<string, ZoneDef>): void {
+    this.rail = new WhiteLine(this);
+    this.quests = {};
     this.player = this.createInitialPlayer();
-    this.inventory.resetStarterKit();
     this.currentZoneId = 'base_exterior';
     this.zoneRuntimes = {};
     this.projectiles = [];
@@ -191,14 +263,7 @@ export class GameWorld {
     this.pendingTransition = null;
     this.supplyDrop = { active: false, zoneId: '', x: 0, y: 0, z: 0, timeRemaining: 0, looted: false };
 
-    for (const q of QUEST_DEFS) {
-      this.quests[q.id] = {
-        status: q.isMain ? 'active' : 'available',
-        count: 0,
-      };
-    }
-
-    for (const z of Object.values(ZONE_DEFS)) {
+    for (const z of Object.values(zones)) {
       const barricadeHp: Record<string, number> = {};
       for (const ex of z.exits) {
         if (ex.barricadeMaxHp) barricadeHp[ex.id] = ex.barricadeMaxHp;
@@ -210,12 +275,24 @@ export class GameWorld {
         drops: [],
         lootedNodes: {},
         barricadeHp,
+        coverHp: {},
       };
     }
 
+  }
+
+  resetNewGame(): void {
+    this.resetSession(ZONE_DEFS);
+    this.inventory.resetStarterKit();
+    for (const q of QUEST_DEFS) {
+      this.quests[q.id] = {
+        status: q.isMain ? 'active' : 'available',
+        count: 0,
+      };
+    }
     this.enterZoneImmediate('base_exterior', 680, ZONE_DEFS.base_exterior.floorY, 0);
     this.emit('quest_received', { questId: 'main_blackbox' });
-    this.emit('toast', { text: '欢迎回到罗德岛北境前哨！WASD 平面走位 · Space 跳跃 · [E] 交互' });
+    this.emit('toast', { text: '欢迎回到罗德岛北境前哨！' });
   }
 
   emit(type: GameEvent['type'], payload?: Record<string, unknown>): void {
@@ -236,7 +313,35 @@ export class GameWorld {
     return this.zoneRuntimes[id];
   }
 
+  getCoverHp(id: string): number | undefined {
+    return this.getRuntime().coverHp[id] ?? coverForZone(this.getZone()).find(b => b.id === id)?.maxHp;
+  }
+
+  activeCover(): readonly CoverBox[] {
+    const hp = this.getRuntime().coverHp;
+    return coverForZone(this.getZone()).filter(b => hp[b.id] !== 0);
+  }
+
+  damageCover(box: CoverBox, damage: number, x: number, y: number): void {
+    const { id, maxHp } = box;
+    if (maxHp === undefined || !Number.isFinite(damage) || damage <= 0) return;
+    const state = this.getRuntime().coverHp;
+    const previous = state[id] ?? maxHp;
+    if (previous <= 0) return;
+    const hp = Math.max(0, previous - Math.ceil(damage));
+    state[id] = hp;
+    this.emit('cover_hit', { id, x, y, destroyed: hp === 0, hp, maxHp });
+  }
+
+  isUnarmed(): boolean {
+    return nightCombat(this) && !equippedId(this);
+  }
+
   getEquippedWeapon(): WeaponDef {
+    if (nightCombat(this)) {
+      const id = equippedId(this);
+      return id ? NIGHT_WEAPONS[id] : FISTS;
+    }
     return WEAPON_DEFS[SLOT_TO_WEAPON[this.player.weaponSlot]];
   }
 
@@ -258,6 +363,10 @@ export class GameWorld {
           support = plat.height;
         }
       }
+    }
+    for (const box of coverForZone(zone)) {
+      if (box.solid && !box.platformPart && box.top <= curAlt && box.top > support &&
+          this.getRuntime(zone.id).coverHp[box.id] !== 0 && coverUnderfoot(box, x, z, 0)) support = box.top;
     }
     return support;
   }
@@ -297,6 +406,7 @@ export class GameWorld {
   enterZoneImmediate(zoneId: string, spawnX: number, spawnZ?: number, spawnAlt = 0): void {
     const zone = this.getZone(zoneId);
     this.currentZoneId = zone.id;
+    if (this.prototypeCampaign) this.rail.enter(zone.id);
     this.projectiles = [];
     this.player.x = Math.max(40, Math.min(zone.width - 40, spawnX));
     const zVal = spawnZ ?? zone.floorY;
@@ -308,6 +418,7 @@ export class GameWorld {
     this.player.vAlt = 0;
     this.player.vy = 0;
     this.player.onGround = true;
+    this.player.actionPose = undefined;
     this.player.aiming = false;
     this.cancelReload();
 
@@ -315,21 +426,26 @@ export class GameWorld {
     rt.visited = true;
     if (!rt.spawned) {
       rt.spawned = true;
+      const spawnCover = this.activeCover();
       for (const s of zone.initialSpawns) {
         const mz = Math.max(zone.zMin, Math.min(zone.zMax, s.z ?? zone.floorY));
-        rt.monsters.push(
-          createMonster(s.kind, s.x, mz, zone.threatLevel, {
-            neutral: s.neutral,
-            dialogue: s.dialogue,
-            alt: s.alt ?? 0,
-          }),
-        );
+        const monster = createMonster(s.kind, s.x, mz, zone.threatLevel, {
+          neutral: s.neutral,
+          dialogue: s.dialogue,
+          alt: s.alt ?? 0,
+        });
+        monster.giftId = s.giftId;
+        clearGroundSpawn(monster, zone, spawnCover);
+        rt.monsters.push(monster);
       }
     }
 
+    for (const npc of rt.monsters) {
+      if (npc.giftId) npc.gifted = !!rt.lootedNodes[npc.giftId];
+    }
+
     // Center camera immediately
-    const maxCam = Math.max(0, zone.width - VIEWPORT.WIDTH);
-    this.cameraX = Math.max(0, Math.min(maxCam, this.player.x - VIEWPORT.WIDTH * 0.5));
+    this.followPlayer(0, true);
   }
 
   beginTransition(
@@ -348,7 +464,8 @@ export class GameWorld {
       const chasers = this.getRuntime().monsters.filter(
         (m) =>
           m.state !== 'dead' &&
-          !m.neutral &&
+          !m.neutral && !m.signalWave &&
+          Math.abs(m.alt - this.player.alt) <= CONFIG.MONSTER_LOSE_ALT_RANGE &&
           Math.hypot(m.x - this.player.x, m.z - this.player.z) < 380 &&
           (m.state === 'chase' || m.state === 'windup' || m.state === 'attack'),
       );
@@ -402,6 +519,33 @@ export class GameWorld {
       }
     }
 
+    if (this.prototypeCampaign) this.updateCampaignClock(safeDt);
+
+    // Death & respawn sequence
+    if (this.player.dead) {
+      this.player.respawnTimer -= safeDt;
+      if (this.player.respawnTimer <= 0) this.completeRespawn();
+      return;
+    }
+
+    this.updatePlayer(safeDt, input);
+    this.updateBreaches(safeDt);
+    this.updateMonsters(safeDt);
+    this.updateProjectiles(safeDt);
+    if (this.prototypeCampaign) this.rail.update(safeDt);
+    this.updateDrops(safeDt);
+    if (this.prototypeCampaign) {
+      this.updateNightSpawns(safeDt);
+      this.updateSupplyDrop(safeDt);
+    }
+
+    this.followPlayer(safeDt);
+    if (this.player.aiming || (nightCombat(this) && this.getEquippedWeapon().type === 'ranged')) {
+      this.updateAim(input, false);
+    }
+  }
+
+  private updateCampaignClock(safeDt: number): void {
     // Auto-save timer (slot 18 reserved for quick auto-save)
     this.autoSaveTimer += safeDt;
     if (this.autoSaveTimer >= CONFIG.AUTO_SAVE_INTERVAL) {
@@ -425,40 +569,31 @@ export class GameWorld {
       }
     }
 
-    // Death & respawn sequence
-    if (this.player.dead) {
-      this.player.respawnTimer -= safeDt;
-      if (this.player.respawnTimer <= 0) {
-        this.completeRespawn();
-      }
-      return;
-    }
+  }
 
-    this.updatePlayer(safeDt, input);
-    this.updateBreaches(safeDt);
-    this.updateMonsters(safeDt);
-    this.updateProjectiles(safeDt);
-    this.updateDrops(safeDt);
-    this.updateNightSpawns(safeDt);
-    this.updateSupplyDrop(safeDt);
+  protected groundSpeedFactor(): number { return 1; }
 
-    // Smooth camera follow clamped to zone bounds
-    const maxCam = Math.max(0, zone.width - VIEWPORT.WIDTH);
-    const lookAhead = this.player.aiming
-      ? Math.max(-130, Math.min(130, this.player.aimOffsetX * 0.35))
-      : this.player.facing * 45;
-    const targetCamX = Math.max(0, Math.min(maxCam, this.player.x + lookAhead - VIEWPORT.WIDTH * 0.5));
-    this.cameraX += (targetCamX - this.cameraX) * Math.min(1, safeDt * 9.5);
+  private playActionPose(kind: NonNullable<PlayerState['actionPose']>['kind']): void {
+    const duration = { throw: 0.27, heal: 0.6, land: 0.18, loot: 0.48 }[kind];
+    this.player.actionPose = { kind, remaining: duration, duration };
   }
 
   private updatePlayer(dt: number, input: InputSnapshot): void {
     const p = this.player;
-    const zone = this.getZone();
     const moveZ = input.moveZ ?? 0;
 
     // Timers
     if (p.attackCooldown > 0) p.attackCooldown = Math.max(0, p.attackCooldown - dt);
-    if (p.meleeAnimTimer > 0) p.meleeAnimTimer = Math.max(0, p.meleeAnimTimer - dt);
+    if (p.meleeAnimTimer > 0) {
+      const before = p.meleeAnimTimer;
+      p.meleeAnimTimer = Math.max(0, before - dt);
+      const contact = p.meleeAnimDuration * (1 - PUNCH_CONTACT);
+      if (before > contact && p.meleeAnimTimer <= contact && this.isUnarmed()) this.resolveMelee();
+    }
+    if (p.actionPose) {
+      p.actionPose.remaining -= dt;
+      if (p.actionPose.remaining <= 0) p.actionPose = undefined;
+    }
     if (p.movementHoldTimer > 0) p.movementHoldTimer = Math.max(0, p.movementHoldTimer - dt);
     if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     if (p.hurtFlashTimer > 0) p.hurtFlashTimer = Math.max(0, p.hurtFlashTimer - dt);
@@ -482,7 +617,14 @@ export class GameWorld {
       this.useQuickHeal();
     }
 
-    // Weapon switching via [1-4] OR Mouse Wheel!
+    if (nightCombat(this)) switchNightWeapon(this, input);
+    else this.switchLegacyWeapon(input);
+    this.updateCombat(input, dt, moveZ);
+    this.updateMovement(input, dt, moveZ);
+  }
+
+  private switchLegacyWeapon(input: InputSnapshot) {
+    const p = this.player;
     let targetSlot: 1 | 2 | 3 | 4 | null = input.weaponSlotJustPressed;
     let switchDir = 0;
     if (!targetSlot && input.weaponWheelDelta && input.weaponWheelDelta !== 0) {
@@ -494,6 +636,9 @@ export class GameWorld {
       const prevSlot = p.weaponSlot;
       if (switchDir === 0) switchDir = targetSlot > prevSlot ? 1 : -1;
       p.weaponSlot = targetSlot;
+      p.meleeAnimTimer = 0;
+      p.actionPose = undefined;
+      p.recoilWeapon = undefined;
       this.cancelReload();
       const w = this.getEquippedWeapon();
       if (w.type !== 'ranged') {
@@ -505,6 +650,10 @@ export class GameWorld {
       this.emit('weapon_switched', { slot: targetSlot, prevSlot, dir: switchDir });
     }
 
+  }
+
+  private updateCombat(input: InputSnapshot, dt: number, moveZ: number) {
+    const p = this.player;
     const weapon = this.getEquippedWeapon();
 
     // Shift pressed during aim cancels aim immediately and enters sprint if moving
@@ -524,7 +673,19 @@ export class GameWorld {
     }
 
     // Aim toggle & firing logic
-    if (weapon.type === 'ranged') {
+    if (weapon.type === 'ranged' && nightCombat(this)) {
+      const focus = !!input.rightHeld && !input.sprintHeld;
+      if (focus && !p.aiming) this.emit('sfx', { name: 'aim_enter', volume: 0.45 });
+      p.aiming = focus;
+      this.updateAim(input, true);
+      const max = weapon.spreadMax!;
+      p.crosshairSpread = focus
+        ? Math.max(weapon.spreadMin!, p.crosshairSpread - weapon.shrinkRate! * dt)
+        : Math.min(max, (p.crosshairSpread || max) + dt * 1.2);
+      if (!p.reloading && p.attackCooldown <= 0 && (input.leftClickJustPressed || (weapon.auto && input.leftHeld))) {
+        this.fireRangedWeapon();
+      }
+    } else if (weapon.type === 'ranged') {
       if (input.rightClickJustPressed) {
         if (p.aiming) {
           p.aiming = false;
@@ -534,24 +695,7 @@ export class GameWorld {
       }
 
       if (p.aiming) {
-        p.aimOffsetX += input.aimDeltaX * CONFIG.AIM_MOUSE_SENS;
-        p.aimOffsetY += input.aimDeltaY * CONFIG.AIM_MOUSE_SENS;
-
-        const shoulderY = p.z - p.alt - 52;
-        const minWorldX = this.cameraX + CONFIG.AIM_EDGE_PADDING;
-        const maxWorldX = this.cameraX + VIEWPORT.WIDTH - CONFIG.AIM_EDGE_PADDING;
-        const worldCrossX = Math.max(minWorldX, Math.min(maxWorldX, p.x + p.aimOffsetX));
-        const worldCrossY = Math.max(
-          CONFIG.AIM_EDGE_PADDING,
-          Math.min(VIEWPORT.HEIGHT - CONFIG.AIM_EDGE_PADDING, shoulderY + p.aimOffsetY),
-        );
-        p.aimOffsetX = worldCrossX - p.x;
-        p.aimOffsetY = worldCrossY - shoulderY;
-
-        if (p.aimOffsetX > CONFIG.AIM_FLIP_EPSILON) p.facing = 1;
-        else if (p.aimOffsetX < -CONFIG.AIM_FLIP_EPSILON) p.facing = -1;
-
-        p.aimAngle = Math.atan2(p.aimOffsetY, p.aimOffsetX);
+        this.updateAim(input, true);
 
         const spreadMin = weapon.spreadMin ?? 0.03;
         const shrinkRate = weapon.shrinkRate ?? 0.36;
@@ -567,6 +711,7 @@ export class GameWorld {
       }
     } else {
       if (input.leftClickJustPressed && p.attackCooldown <= 0) {
+        if (this.isUnarmed() && input.aimScreen) this.updateAim(input, true);
         this.performMeleeAttack();
       }
     }
@@ -581,12 +726,18 @@ export class GameWorld {
       this.tryInteract();
     }
 
+  }
+
+  private updateMovement(input: InputSnapshot, dt: number, moveZ: number) {
+    const zone = this.getZone();
+    const p = this.player;
     // 2.5D Plane movement (X horizontal + Z depth, normalized diagonally!)
     const isMovingInput = input.moveX !== 0 || moveZ !== 0;
     const wantsSprint = input.sprintHeld && isMovingInput && !p.aiming && !p.reloading;
     let maxSpeed: number = wantsSprint ? CONFIG.RUN_SPEED : CONFIG.WALK_SPEED;
     if (p.aiming) maxSpeed = CONFIG.WALK_SPEED * CONFIG.AIM_WALK_MULTIPLIER;
     else if (p.reloading) maxSpeed = CONFIG.WALK_SPEED * CONFIG.RELOAD_WALK_MULTIPLIER;
+    if (p.onGround && !input.jumpJustPressed) maxSpeed *= this.groundSpeedFactor();
 
     const heldX = p.movementHoldTimer > 0 ? 0 : input.moveX;
     const heldZ = p.movementHoldTimer > 0 ? 0 : moveZ;
@@ -623,12 +774,17 @@ export class GameWorld {
       else if (p.vz < 0) p.vz = Math.min(0, p.vz + zDecel * dt);
     }
 
-    // Drop down from elevated platform (C/Ctrl + Space) or Jump (Space)
+    const cover = this.activeCover();
+    const radius = CONFIG.PLAYER_WIDTH / 2;
+    // Only one-way decks allow drop-through. Solid roofs and props require walking off.
     if (input.jumpJustPressed) {
       if (input.downHeld && p.onGround && p.alt > 4) {
-        p.dropThroughTimer = 0.22;
-        p.onGround = false;
-        p.alt = Math.max(0, p.alt - 4);
+        if (!cover.some(b => b.solid && !b.platformPart && coverUnderfoot(b, p.x, p.z, radius) &&
+          (b.top === p.alt || (b.platformIndex != null && zone.platforms[b.platformIndex].height === p.alt)))) {
+          p.dropThroughTimer = 0.22;
+          p.onGround = false;
+          p.alt = Math.max(0, p.alt - 4);
+        }
       } else {
         p.jumpBufferTimer = CONFIG.JUMP_BUFFER_TIME;
       }
@@ -652,26 +808,49 @@ export class GameWorld {
     }
 
     // Integrate 3 axes: X, Z, Alt
-    const prevAlt = p.alt;
+    const startX = p.x, startZ = p.z, startAlt = p.alt, startVAlt = p.vAlt;
+    p.alt += (p.vAlt - CONFIG.GRAVITY * dt / 2) * dt;
     p.vAlt -= CONFIG.GRAVITY * dt;
     p.x += p.vx * dt;
     p.z += p.vz * dt;
-    p.alt += p.vAlt * dt;
 
     // Clamp to walkable 2.5D ground plane
     p.x = Math.max(28, Math.min(zone.width - 28, p.x));
     p.z = Math.max(zone.zMin, Math.min(zone.zMax, p.z));
+    const moved = moveWithCover(cover, { x: startX, z: startZ, alt: startAlt }, p,
+      radius, CONFIG.PLAYER_HEIGHT, p.dropThroughTimer > 0);
+    if (Math.abs(moved.x - p.x) > 1e-7 || moved.x === startX) p.vx = 0;
+    if (Math.abs(moved.z - p.z) > 1e-7 || moved.z === startZ) p.vz = 0;
+    p.x = moved.x;
+    p.z = moved.z;
 
     // Check 3D platform support landing (must match X AND Z footprint AND cross height while falling!)
     let landed = false;
-    if (p.vAlt <= 0 && p.dropThroughTimer <= 0) {
+    if (p.vAlt <= 0) {
       let bestPlatH = -1;
+      for (const box of cover) {
+        if (!box.solid || box.platformPart || box.top > startAlt || box.top < p.alt || box.top <= bestPlatH) continue;
+        if (coverUnderfoot(box, p.x, p.z, radius)) bestPlatH = box.top;
+      }
       for (const plat of zone.platforms) {
+        if (p.dropThroughTimer > 0) break;
         const inX = p.x >= plat.x - 10 && p.x <= plat.x + plat.width + 10;
         const inZ = p.z >= plat.zMin && p.z <= plat.zMax;
-        if (inX && inZ && prevAlt >= plat.height - 6 && p.alt <= plat.height) {
-          if (plat.height > bestPlatH) bestPlatH = plat.height;
-        }
+        if (!inX || !inZ || p.alt > plat.height || plat.height <= bestPlatH) continue;
+        // A jump from below cannot land inside a prop sitting on the deck.
+        if (cover.some(b => b.solid && b.propIndex != null && b.bottom === plat.height &&
+          coverUnderfoot(b, p.x, p.z, radius))) continue;
+        // Solve for the descending crossing. At low FPS the player can move
+        // into the footprint after already passing below the platform.
+        const speedSquared = startVAlt ** 2 + 2 * CONFIG.GRAVITY * (startAlt - plat.height);
+        if (speedSquared < 0) continue;
+        const t = (startVAlt + Math.sqrt(speedSquared)) / CONFIG.GRAVITY;
+        if (t < 0 || t > dt + 1e-9) continue;
+        const fraction = dt > 0 ? t / dt : 0;
+        const x = startX + (p.x - startX) * fraction;
+        const z = startZ + (p.z - startZ) * fraction;
+        if (x < plat.x - 10 || x > plat.x + plat.width + 10 || z < plat.zMin || z > plat.zMax) continue;
+        bestPlatH = plat.height;
       }
       if (bestPlatH >= 0) {
         p.alt = bestPlatH;
@@ -693,9 +872,11 @@ export class GameWorld {
 
     const wasInAir = !p.onGround;
     p.onGround = landed;
+    if (!landed && p.actionPose?.kind === 'land') p.actionPose = undefined;
 
     const isSnowSurface = zone.zoneType === 'outdoor' && zone.biome !== 'highway' && zone.biome !== 'base_roof';
     if (wasInAir && landed) {
+      if (!p.actionPose) this.playActionPose('land');
       if (p.locomotion !== 'RUN_JUMP') {
         p.movementHoldTimer = Math.max(p.movementHoldTimer, CONFIG.LAND_HOLD_TIME);
       }
@@ -746,10 +927,11 @@ export class GameWorld {
     if (p.mags[w.id] >= w.magSize) return false;
     if (this.inventory.getCount(w.ammoId) <= 0) {
       this.emit('sfx', { name: 'gun_empty' });
-      this.emit('toast', { text: `${ITEM_DEFS[w.ammoId].name} 已耗尽！请返回基地制作或购买` });
+      this.emit('toast', { text: nightCombat(this) ? AMMO_NAMES[w.ammoId] + "已耗尽" : `${ITEM_DEFS[w.ammoId].name} 已耗尽！请返回基地制作或购买` });
       return false;
     }
     p.reloading = true;
+    p.actionPose = undefined;
     p.reloadTimer = 0;
     p.reloadDuration = w.reloadTime ?? 1.3;
     this.emit('sfx', { name: 'reload_start' });
@@ -783,13 +965,35 @@ export class GameWorld {
     const w = this.getEquippedWeapon();
     p.attackCooldown = w.cooldown;
     p.meleeAnimTimer = p.meleeAnimDuration;
+    p.actionPose = undefined;
+    if (this.isUnarmed()) {
+      p.movementHoldTimer = Math.max(p.movementHoldTimer, 0.12);
+      this.emit('sfx', { name: 'swing', volume: 0.28 });
+      return;
+    }
     this.emit('sfx', { name: 'swing' });
-    this.emit('slash', { x: p.x + p.facing * 36, y: p.z - p.alt - 46, z: p.z, facing: p.facing, weaponId: w.id });
+    // The sweep pivots at the grip. The blade radius is added by the renderer.
+    this.emit('slash', { x: p.x + p.facing * 12, y: p.z - p.alt - 46, z: p.z, facing: p.facing, weaponId: w.id });
+    this.resolveMelee();
+  }
+
+  private resolveMelee() {
+    const p = this.player;
+    const w = this.getEquippedWeapon();
+    const fist = this.isUnarmed();
 
     const zone = this.getZone();
     const rt = this.getRuntime();
-    const zRange = w.id === 'axe' ? CONFIG.MELEE_Z_RANGE_AXE : CONFIG.MELEE_Z_RANGE_CROWBAR;
+    const zRange = fist ? 18 : w.id === 'axe' ? CONFIG.MELEE_Z_RANGE_AXE : CONFIG.MELEE_Z_RANGE_CROWBAR;
+    // Snapshot blockers for the whole swing, including the blow that breaks a prop.
+    const cover = this.activeCover();
+    const obstacle = meleeCover(cover, p, w.range, zRange);
     let hitAny = false;
+    if (obstacle) {
+      const { box, point } = obstacle;
+      this.combatImpact(box, w.damage, point.x, point.z - point.alt, fist);
+      hitAny = true;
+    }
 
     for (const m of rt.monsters) {
       if (m.state === 'dead' || (zone.isSafe && m.neutral)) continue;
@@ -798,12 +1002,15 @@ export class GameWorld {
       const dAlt = Math.abs(m.alt - p.alt);
       // 3rd-axis Z-lane & altitude checks!
       if (dz > zRange || dAlt > 64) continue;
+      if (fist && (m.alt > p.alt + 58 || m.alt + m.height < p.alt + 44)) continue;
       const inFront = Math.sign(dx) === p.facing && Math.abs(dx) <= w.range + m.width * 0.5;
-      const inCore = Math.abs(dx) <= 34;
+      const inCore = fist ? dx === 0 : Math.abs(dx) <= 34;
       if (inFront || inCore) {
+        if (meleeBlocked(cover, { x: p.x, z: p.z, alt: p.alt + 38 },
+          { x: m.x, z: m.z, alt: m.alt + m.height * 0.45 })) continue;
         const dir = dx === 0 ? p.facing : Math.sign(dx);
         const killed = applyDamageToMonster(m, w.damage, dir, w.knockback);
-        this.emit('damage_number', { x: m.x, y: m.y - m.height - 8, value: w.damage, crit: w.id === 'axe' });
+        this.emit('damage_number', { x: m.x, y: m.y - m.height - 8, value: w.damage, crit: !fist && w.id === 'axe' });
         this.emit('hit_spark', { x: m.x, y: m.y - m.height * 0.55, color: 0x8beeff });
         hitAny = true;
         if (killed) this.handleMonsterDeath(m);
@@ -813,8 +1020,14 @@ export class GameWorld {
     if (hitAny) {
       this.hitstopTimer = 0.036;
       this.emit('sfx', { name: 'melee_hit' });
-      this.emit('shake', { intensity: 5.5, duration: 0.14 });
+      this.emit('shake', { intensity: fist ? 1.6 : 5.5, duration: 0.14 });
     }
+  }
+
+  private combatImpact(box: CoverBox, damage: number, x: number, y: number, fist = false) {
+    if (nightCombat(this) && 'nightBarrier' in box) {
+      this.hitObject(box.id, fist && box.maxHp === 2 ? 1 : damage);
+    } else this.damageCover(box, damage, x, y);
   }
 
   private fireRangedWeapon(): void {
@@ -830,37 +1043,44 @@ export class GameWorld {
     }
 
     p.mags[w.id] -= 1;
+    p.recoilWeapon = w.id;
+    p.actionPose = undefined;
     p.attackCooldown = w.cooldown;
     p.movementHoldTimer = Math.max(p.movementHoldTimer, CONFIG.SHOT_HOLD_TIME);
 
     const ammoDef = ITEM_DEFS[w.ammoId];
     const damage = ammoDef?.damage ?? w.damage;
-    const speed = ammoDef?.speed ?? 820;
+    const originalSpeed = ammoDef?.speed ?? 820;
+    const speed = originalSpeed * 9;
+    const lifetime = (nightCombat(this) ? w.range : originalSpeed * 1.5) / speed;
     const spreadOffset = (Math.random() * 2 - 1) * p.crosshairSpread;
     const angle = p.aimAngle + spreadOffset;
 
     const muzzleX = p.x + Math.cos(p.aimAngle) * 34;
-    const muzzleAlt = Math.max(10, p.alt + 52 - Math.sin(p.aimAngle) * 26);
+    const muzzleAlt = p.alt + 52 - Math.sin(p.aimAngle) * 34;
     const muzzleZ = p.z;
     const muzzleScreenY = muzzleZ - muzzleAlt;
 
     // Derive gentle 2.5D depth aim velocity if crosshair points toward another lane on the ground band
     const crossScreenY = p.z - p.alt - 52 + p.aimOffsetY;
     let vz = 0;
-    let vAlt = -Math.sin(angle) * speed;
     const aimedGroundZ = crossScreenY + 46;
     if (aimedGroundZ >= zone.zMin - 18 && aimedGroundZ <= zone.zMax + 18 && Math.abs(p.aimOffsetX) > 40) {
       const clampedTargetZ = Math.max(zone.zMin, Math.min(zone.zMax, aimedGroundZ));
-      const horizTime = Math.max(0.08, Math.abs(p.aimOffsetX) / Math.max(200, Math.abs(Math.cos(angle) * speed)));
+      const horizTime = Math.max(0.08 / 9, (Math.hypot(p.aimOffsetX, p.aimOffsetY) - 34) / speed);
       vz = Math.max(-speed * 0.42, Math.min(speed * 0.42, (clampedTargetZ - muzzleZ) / horizTime));
-      // Keep bullet flying level along chest height when aiming across Z lanes on the floor!
-      vAlt = Math.sin(spreadOffset) * speed * 0.35;
     }
+    // Projected Y is z - alt. Preserve the firing ray even when shooting
+    // from a raised platform into another depth lane.
+    const vAlt = vz - Math.sin(angle) * speed;
 
     this.projectiles.push({
       uid: `b_${uidCounter++}`,
       kind: 'bullet',
+      launchX: p.x,
+      focused: p.aiming && p.crosshairSpread <= 0.045,
       fromPlayer: true,
+      origin: { x: p.x, z: p.z, alt: p.alt + 52 },
       x: muzzleX,
       z: muzzleZ,
       alt: muzzleAlt,
@@ -871,8 +1091,8 @@ export class GameWorld {
       vy: vz - vAlt,
       damage,
       knockback: w.knockback,
-      life: 1.5,
-      maxLife: 1.5,
+      life: lifetime,
+      maxLife: lifetime,
       radius: 5,
     });
 
@@ -890,7 +1110,7 @@ export class GameWorld {
   throwGrenade(moveZ = 0): boolean {
     if (!this.inventory.consumeItem('grenade', 1)) {
       this.emit('sfx', { name: 'error' });
-      this.emit('toast', { text: '没有手榴弹了！可在 2F 制作台制造' });
+      this.emit('toast', { text: nightCombat(this) ? '没有手榴弹' : '没有手榴弹了！可在 2F 制作台制造' });
       return false;
     }
     const p = this.player;
@@ -903,6 +1123,7 @@ export class GameWorld {
       uid: `g_${uidCounter++}`,
       kind: 'grenade',
       fromPlayer: true,
+      origin: { x: p.x, z: p.z, alt: gAlt },
       x: p.x + p.facing * 18,
       z: gZ,
       alt: gAlt,
@@ -917,6 +1138,7 @@ export class GameWorld {
       maxLife: CONFIG.GRENADE_FUSE,
       radius: 8,
     });
+    this.playActionPose('throw');
     this.emit('sfx', { name: 'grenade_throw' });
     return true;
   }
@@ -934,6 +1156,7 @@ export class GameWorld {
     }
     const heal = ITEM_DEFS.medicine.heal ?? 45;
     p.hp = Math.min(p.maxHp, p.hp + heal);
+    this.playActionPose('heal');
     this.emit('sfx', { name: 'heal' });
     this.emit('damage_number', { x: p.x, y: p.y - 90, value: heal, heal: true });
     this.emit('toast', { text: `使用战地急救包，恢复 ${heal} HP` });
@@ -951,6 +1174,7 @@ export class GameWorld {
         return false;
       }
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + def.heal);
+      this.playActionPose('heal');
       item.count -= 1;
       if (item.count <= 0) this.inventory.slots[slotIdx] = null;
       this.emit('sfx', { name: 'heal' });
@@ -1058,6 +1282,7 @@ export class GameWorld {
 
     // 3. Base Stations
     for (const st of zone.stations) {
+      if (st.id === 'wl_radio' && this.rail.hold) continue;
       const sz = st.z ?? zone.zMin + 14;
       const sAlt = st.alt ?? 0;
       const d = dist25D(st.x, sz, sAlt);
@@ -1070,7 +1295,7 @@ export class GameWorld {
           z: sz,
           alt: sAlt,
           label: st.label,
-          sublabel: '[E] 使用设施',
+          sublabel: st.kind === 'rail' ? '[E] ' + (st.prop === 'pump_valve' ? '转动手轮' : '接通线路') : '[E] 使用设施',
         },
         d,
       );
@@ -1083,7 +1308,8 @@ export class GameWorld {
       const nAlt = node.alt ?? 0;
       const d = dist25D(node.x, nz, nAlt);
       let sub = '[E] 搜刮';
-      if (node.kind === 'safe') sub = '[E] 输入密码解锁';
+      if (node.id === MAIN_VAULT && rt.lootedNodes[BLACKBOX_TAKEN]) sub = '[E] 补领金库物资';
+      else if (node.kind === 'safe') sub = '[E] 输入密码解锁';
       else if (node.kind === 'floorboard') sub = '[E] 用撬棍 [4] 撬开';
       else if (node.kind === 'lore') sub = '[E] 阅读记录';
       consider(
@@ -1163,6 +1389,7 @@ export class GameWorld {
     if (prompt.kind === 'station') {
       const st = zone.stations.find((s) => s.id === prompt.id) as StationDef | undefined;
       if (!st) return false;
+      if (st.kind === 'rail') return this.rail.interact(st.id);
       if (st.kind === 'medbay') {
         this.player.hp = this.player.maxHp;
         this.emit('sfx', { name: 'heal' });
@@ -1177,16 +1404,23 @@ export class GameWorld {
       const npc = rt.monsters.find((m) => m.uid === prompt.id);
       if (npc) {
         let extra = '';
-        if (!npc.gifted) {
-          npc.gifted = true;
-          this.inventory.addItem('material', 3);
-          this.inventory.addItem('ammo_9mm', 12);
-          extra = '\n\n[获得补给：废金属材料 ×3、9mm 弹药 ×12]';
-          this.emit('sfx', { name: 'pickup' });
+        // Use the persistent zone ledger even for NPCs spawned before loading a slot.
+        if (npc.giftId && !rt.lootedNodes[npc.giftId]) {
+          const gift = npc.kind === 'worker' || npc.kind === 'quilter' ? aid[npc.kind] : aid.survivor;
+          if (this.inventory.transact([], gift).ok) {
+            rt.lootedNodes[npc.giftId] = true;
+            npc.gifted = true;
+            extra = npc.kind === 'survivor' ? '\n\n[获得补给：废金属材料 ×3、9mm 弹药 ×12]'
+              : '\n\n[获得补给：' + gift.map(item => ITEM_DEFS[item.id].name + ' ×' + item.count).join('、') + ']';
+            this.emit('sfx', { name: 'pickup' });
+          } else {
+            extra = '\n\n[背包空间不足，整理后再来交谈领取补给。]';
+          }
         }
+        const dialogue = npc.kind === 'traveller' ? travellerHint(this) : npc.dialogue;
         this.emit('dialogue', {
-          speaker: '北境生还者',
-          text: (npc.dialogue ?? '「祝你好运，干员。夜晚尽量留在灯光或室内。」') + extra,
+          speaker: MONSTER_SPECS[npc.kind].name,
+          text: (dialogue ?? '「祝你好运，干员。夜晚尽量留在灯光或室内。」') + extra,
         });
         return true;
       }
@@ -1207,6 +1441,7 @@ export class GameWorld {
       for (const r of rewards) this.inventory.addItem(r.id, r.count);
       this.supplyDrop.looted = true;
       this.supplyDrop.active = false;
+      this.playActionPose('loot');
       this.emit('sfx', { name: 'loot_open' });
       this.emit('toast', { text: '已回收空投补给：材料×6、9mm×24、急救包×1、手榴弹×1！' });
       return true;
@@ -1217,6 +1452,7 @@ export class GameWorld {
       if (!node) return false;
 
       if (node.kind === 'lore') {
+        if (!rt.lootedNodes[node.id] && node.id.startsWith('wl_tag_')) this.rail.recordTag();
         if (node.codeHint) {
           this.discoveredCodes[node.id] = node.codeHint;
         }
@@ -1231,6 +1467,7 @@ export class GameWorld {
       }
 
       if (node.kind === 'safe') {
+        if (node.id === MAIN_VAULT && rt.lootedNodes[BLACKBOX_TAKEN]) return this.grantLootNode(node);
         this.emit('passcode_prompt', { nodeId: node.id, label: node.label });
         return true;
       }
@@ -1250,6 +1487,8 @@ export class GameWorld {
   }
 
   tryUnlockSafe(nodeId: string, enteredCode: string): boolean {
+    const prompt = this.getActiveInteractPrompt();
+    if (prompt?.kind !== 'loot' || prompt.id !== nodeId) return false;
     const zone = this.getZone();
     const node = zone.lootNodes.find((n) => n.id === nodeId && n.kind === 'safe');
     if (!node) return false;
@@ -1265,9 +1504,13 @@ export class GameWorld {
     const rt = this.getRuntime();
     if (rt.lootedNodes[node.id]) return false;
 
-    const granted: Array<{ id: string; count: number }> = [];
+    const collectingRemainder = node.id === MAIN_VAULT && rt.lootedNodes[BLACKBOX_TAKEN];
+    let granted: Array<{ id: string; count: number }> = [];
     if (node.guaranteedItems) {
-      for (const g of node.guaranteedItems) granted.push({ ...g });
+      for (const g of node.guaranteedItems) {
+        if (collectingRemainder && g.id === 'rhodes_blackbox') continue;
+        granted.push({ ...g });
+      }
     } else if (node.lootTable && node.lootTable.length > 0) {
       const rolls = 2;
       const totalWeight = node.lootTable.reduce((acc, e) => acc + e.weight, 0);
@@ -1286,23 +1529,30 @@ export class GameWorld {
       }
     }
 
+    let partial = false;
     if (!this.inventory.canAddItems(granted)) {
-      this.emit('sfx', { name: 'error' });
-      this.emit('toast', { text: '背包已满，无法取出物资！' });
-      return false;
+      const box = node.id === MAIN_VAULT && granted.find(g => g.id === 'rhodes_blackbox');
+      if (!box || !this.inventory.canAddItems([box])) {
+        this.emit('sfx', { name: 'error' });
+        this.emit('toast', { text: collectingRemainder ? '空间不足，护甲与弹药仍保存在金库中。' : '背包已满，无法取出物资！' });
+        return false;
+      }
+      granted = [box];
+      partial = true;
     }
 
-    for (const g of granted) {
-      this.inventory.addItem(g.id, g.count);
-    }
-    rt.lootedNodes[node.id] = true;
+    for (const g of granted) this.inventory.addItem(g.id, g.count);
+    rt.lootedNodes[partial ? BLACKBOX_TAKEN : node.id] = true;
     if (node.kind === 'floorboard') {
+      this.player.actionPose = undefined;
       this.player.meleeAnimTimer = this.player.meleeAnimDuration;
+    } else {
+      this.playActionPose('loot');
     }
     const lootSfx = node.kind === 'floorboard' ? 'crowbar_pry' : node.kind === 'safe' ? 'safe_unlock' : 'loot_open';
     this.emit('sfx', { name: lootSfx, volume: 0.72 });
     const summary = granted.map((g) => `${ITEM_DEFS[g.id]?.name ?? g.id}×${g.count}`).join('、');
-    this.emit('toast', { text: `搜刮成功：获得 ${summary}` });
+    this.emit('toast', { text: partial ? '已取出黑匣子。护甲与弹药留在金库，可稍后补领。' : `搜刮成功：获得 ${summary}` });
     return true;
   }
 
@@ -1326,6 +1576,7 @@ export class GameWorld {
           rt.barricadeHp[ex.id] = 0;
           const ez = Math.max(zone.zMin, Math.min(zone.zMax, (ex.z ?? zone.zMin + 12) + 18));
           const intruder = createMonster(b.monsterKind, ex.x + 24, ez, zone.threatLevel);
+          clearGroundSpawn(intruder, zone, this.activeCover());
           intruder.state = 'chase';
           rt.monsters.push(intruder);
           this.emit('sfx', { name: 'breach_break', volume: 0.55 });
@@ -1342,6 +1593,10 @@ export class GameWorld {
     const p = this.player;
     const zone = this.getZone();
     const rt = this.getRuntime();
+    const boxes = this.activeCover();
+    const blockedStrike = (m: MonsterEntity) => meleeBlocked(boxes,
+      { x: m.x, z: m.z, alt: m.alt + m.height * 0.45 },
+      { x: p.x, z: p.z, alt: p.alt + 38 });
 
     for (let i = rt.monsters.length - 1; i >= 0; i--) {
       const m = rt.monsters[i];
@@ -1353,22 +1608,32 @@ export class GameWorld {
 
       if (m.state === 'dead') {
         m.deathTimer -= dt;
+        if (m.kind === 'wisp') {
+          m.vAlt -= CONFIG.GRAVITY * dt;
+          m.alt = Math.max(this.getSupportHeight(m.x, m.z, m.alt, zone), m.alt + m.vAlt * dt);
+          m.y = m.z - m.alt;
+        }
         if (m.deathTimer <= 0) rt.monsters.splice(i, 1);
         continue;
       }
 
+      const start = { x: m.x, z: m.z, alt: m.alt };
       if (m.stunTimer > 0) {
         m.stunTimer -= dt;
         m.x += m.vx * dt;
         m.vx *= Math.pow(0.08, dt);
-        m.x = Math.max(36, Math.min(zone.width - 36, m.x));
-        m.y = m.z - m.alt;
+        this.resolveMonsterMovement(m, zone, dt, start, boxes);
         if (m.stunTimer <= 0) m.state = m.neutral ? 'idle' : 'chase';
         continue;
       }
 
       // Neutral survivor gentle 2.5D patrol
       if (m.neutral) {
+        if (isCivilian(m.kind)) {
+          advanceCivilian(m, p, zone, boxes, northWalks[m.kind], dt,
+            () => this.resolveMonsterMovement(m, zone, dt, start, boxes));
+          continue;
+        }
         const driftX = Math.sin(this.time * 0.7 + i) * 55;
         const driftZ = Math.cos(this.time * 0.5 + i) * 14;
         const goalX = m.patrolOriginX + driftX;
@@ -1388,7 +1653,7 @@ export class GameWorld {
           m.vz = 0;
           m.state = 'idle';
         }
-        m.y = m.z - m.alt;
+        this.resolveMonsterMovement(m, zone, dt, start, boxes);
         continue;
       }
 
@@ -1399,19 +1664,35 @@ export class GameWorld {
       const distZ = Math.abs(dz);
       const dist = Math.hypot(dx, dz * 1.25);
 
+      if (m.kind === 'clacker' || m.kind === 'wisp') {
+        // Resolve the swept dash before applying contact damage. Its proposed
+        // endpoint may be on the far side of a thin obstacle in a long frame.
+        let contact = false;
+        tickRailEnemy(m, p, zone, dt, this.projectiles, () => { contact = true; });
+        const proposedX = m.x;
+        this.resolveMonsterMovement(m, zone, dt, start, boxes);
+        if (contact && Math.abs(m.x - proposedX) < 1e-6 && !blockedStrike(m)) {
+          this.damagePlayer(m.damage, m.facing);
+        }
+        continue;
+      }
+
       // Windup telegraph before 3-axis melee hit
       if (m.state === 'windup') {
         m.vx = 0;
         m.vz = 0;
         m.windupTimer -= dt;
+        if (m.kind === 'mask') {
+          advanceMask(m, zone, dt);
+          this.resolveMonsterMovement(m, zone, dt, start, boxes);
+        }
         if (m.windupTimer <= 0) {
           m.state = 'attack';
           m.attackCooldown = MONSTER_SPECS[m.kind].attackCooldown;
-          if (
-            Math.abs(p.x - m.x) <= m.attackRange + 14 &&
-            Math.abs(p.z - m.z) <= CONFIG.MONSTER_ATTACK_Z_RANGE + 8 &&
-            Math.abs(p.alt - m.alt) <= 58
-          ) {
+          const hit = isInfected(m.kind) ? northStrike(m, p) :
+            distX <= m.attackRange + 14 && distZ <= CONFIG.MONSTER_ATTACK_Z_RANGE + 8 &&
+            dAlt <= CONFIG.MONSTER_ATTACK_ALT_RANGE;
+          if (hit && !blockedStrike(m)) {
             this.damagePlayer(m.damage, Math.sign(dx) || m.facing);
           }
         }
@@ -1429,9 +1710,12 @@ export class GameWorld {
         continue;
       }
 
-      const activeDetect = m.state === 'chase' ? m.detectRange * 1.45 : m.detectRange;
-      const activeAltDetect =
-        m.state === 'chase' ? CONFIG.MONSTER_LOSE_ALT_RANGE : CONFIG.MONSTER_DETECT_ALT_RANGE;
+      // Standing still below a platform changes the pose, but retains the target.
+      const wasWaiting = m.state === 'idle' && m.waitingBelowTarget;
+      const tracking = m.state === 'chase' || wasWaiting;
+      const activeDetect = tracking ? m.detectRange * 1.45 : m.detectRange;
+      const activeAltDetect = tracking ? CONFIG.MONSTER_LOSE_ALT_RANGE : CONFIG.MONSTER_DETECT_ALT_RANGE;
+      m.waitingBelowTarget = false;
 
       if (dist <= activeDetect && dAlt <= activeAltDetect) {
         const minStandOff = (m.width + CONFIG.PLAYER_WIDTH) * 0.45;
@@ -1441,7 +1725,7 @@ export class GameWorld {
             : p.z;
         const goalDz = desiredZ - m.z;
         // Hysteresis deadzone when waiting underneath an elevated platform to prevent idle<->chase jitter!
-        const underPlatformIdle = m.state === 'idle' && dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE;
+        const underPlatformIdle = wasWaiting && dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE;
         const xThreshold = underPlatformIdle ? minStandOff + 26 : minStandOff;
         const zThreshold = underPlatformIdle ? 20 : 8;
         const needX = distX > xThreshold ? Math.sign(dx) : 0;
@@ -1462,6 +1746,7 @@ export class GameWorld {
             uid: `st_${uidCounter++}`,
             kind: 'stone',
             fromPlayer: false,
+            origin: { x: m.x, z: m.z, alt: startAlt },
             x: m.x + m.facing * 18,
             z: m.z,
             alt: startAlt,
@@ -1484,12 +1769,14 @@ export class GameWorld {
           distX <= m.attackRange &&
           distZ <= CONFIG.MONSTER_ATTACK_Z_RANGE &&
           dAlt <= CONFIG.MONSTER_ATTACK_ALT_RANGE &&
-          m.attackCooldown <= 0
+          (m.kind !== 'blackice' || northStrike(m, p)) &&
+          m.attackCooldown <= 0 && !blockedStrike(m)
         ) {
           m.state = 'windup';
           m.windupTimer = MONSTER_SPECS[m.kind].windupDuration;
-          if (m.kind !== 'survivor' && (m.voiceCooldown ?? 0) <= 0) {
-            this.emit('sfx', { name: `monster_${m.kind}`, volume: 0.45 });
+          if (m.kind === 'mask') m.targetX = p.x;
+          if (m.kind !== 'survivor' && !isCivilian(m.kind) && (m.voiceCooldown ?? 0) <= 0) {
+            this.emit('sfx', { name: isInfected(m.kind) ? 'monster_zombie' : `monster_${m.kind}`, volume: 0.45 });
             m.voiceCooldown = m.kind === 'hound' ? 2.8 + Math.random() * 1.4 : 3.5 + Math.random() * 1.8;
           }
           m.vx = 0;
@@ -1500,8 +1787,8 @@ export class GameWorld {
 
         // Approach player on 2.5D plane; if (x, z) is already closed in but altitude is unreachable, stand idle instead of running in place!
         if (needX !== 0 || needZ !== 0) {
-          if (m.state !== 'chase' && m.kind !== 'survivor' && (m.voiceCooldown ?? 0) <= 0) {
-            this.emit('sfx', { name: `monster_${m.kind}`, volume: 0.42 });
+          if (!tracking && m.kind !== 'survivor' && !isCivilian(m.kind) && (m.voiceCooldown ?? 0) <= 0) {
+            this.emit('sfx', { name: isInfected(m.kind) ? 'monster_zombie' : `monster_${m.kind}`, volume: 0.42 });
             const unreachableAbove = dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE;
             m.voiceCooldown = unreachableAbove
               ? 5.0 + Math.random() * 2.5
@@ -1518,7 +1805,8 @@ export class GameWorld {
         } else {
           m.vx = 0;
           m.vz = 0;
-          m.state = dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE ? 'idle' : 'chase';
+          m.waitingBelowTarget = dAlt > CONFIG.MONSTER_ATTACK_ALT_RANGE;
+          m.state = m.waitingBelowTarget ? 'idle' : 'chase';
         }
       } else {
         // Gentle 2.5D idle/patrol
@@ -1550,21 +1838,38 @@ export class GameWorld {
         }
       }
 
-      m.x = Math.max(36, Math.min(zone.width - 36, m.x));
-      m.z = Math.max(zone.zMin, Math.min(zone.zMax, m.z));
-
-      // Keep elevated monsters anchored to platform if standing on one, or drop cleanly if knocked off!
-      if (m.alt > 0) {
-        const sup = this.getSupportHeight(m.x, m.z, m.alt, zone);
-        if (sup < m.alt) {
-          m.vAlt -= CONFIG.GRAVITY * dt;
-          m.alt = Math.max(sup, m.alt + m.vAlt * dt);
-          if (m.alt <= sup) m.vAlt = 0;
-        }
-      }
-      m.y = m.z - m.alt;
-      m.vy = -m.vAlt;
+      this.resolveMonsterMovement(m, zone, dt, start, boxes);
     }
+  }
+
+  private resolveMonsterMovement(m: MonsterEntity, zone: ZoneDef, dt: number,
+    start: { x: number; z: number; alt: number }, boxes: readonly CoverBox[]): void {
+    const point = moveWithCover(boxes, start, m, m.width * 0.4, m.height, false);
+    const wantedX = m.x;
+    m.x = Math.max(36, Math.min(zone.width - 36, point.x));
+    m.z = Math.max(zone.zMin, Math.min(zone.zMax, point.z));
+    const attemptedMove = m.vx !== 0 || m.vz !== 0;
+    if (m.x === start.x) m.vx = 0;
+    if (m.z === start.z) m.vz = 0;
+    if (m.kind === 'clacker' && m.state === 'attack' && Math.abs(m.x - wantedX) > 1e-6) {
+      m.vx = 0;
+      m.state = 'idle';
+      m.attackCooldown = MONSTER_SPECS.clacker.attackCooldown;
+    }
+    if (attemptedMove && m.vx === 0 && m.vz === 0 && (m.state === 'patrol' || m.state === 'chase')) {
+      m.waitingBelowTarget = m.state === 'chase';
+      m.state = 'idle';
+    }
+    if (m.alt > 0 && m.kind !== 'wisp') {
+      const sup = this.getSupportHeight(m.x, m.z, m.alt, zone);
+      if (sup < m.alt) {
+        m.vAlt -= CONFIG.GRAVITY * dt;
+        m.alt = Math.max(sup, m.alt + m.vAlt * dt);
+        if (m.alt <= sup) m.vAlt = 0;
+      }
+    }
+    m.y = m.z - m.alt;
+    m.vy = -m.vAlt;
   }
 
   private damagePlayer(rawDamage: number, knockDir: number): void {
@@ -1575,22 +1880,26 @@ export class GameWorld {
     p.hp = Math.max(0, p.hp - dmg);
     p.invulnTimer = CONFIG.INVULN_TIME;
     p.hurtFlashTimer = 0.32;
+    p.actionPose = undefined;
     p.vx = knockDir * 190;
     this.emit('sfx', { name: 'player_hurt' });
     this.emit('damage_number', { x: p.x, y: p.y - 92, value: dmg, playerHit: true });
     this.emit('shake', { intensity: 6.5, duration: 0.2 });
 
-    if (p.hp <= 0) {
-      p.dead = true;
-      p.respawnTimer = CONFIG.RESPAWN_DELAY;
-      p.aiming = false;
-      this.cancelReload();
-      this.emit('sfx', { name: 'player_death' });
-      this.emit('toast', { text: '你倒下了！正在紧急撤回罗德岛驻地医疗恢复...' });
-    }
+    if (p.hp <= 0) this.onPlayerDeath();
   }
 
-  private completeRespawn(): void {
+  protected onPlayerDeath(): void {
+    const p = this.player;
+    p.dead = true;
+    p.respawnTimer = CONFIG.RESPAWN_DELAY;
+    p.aiming = false;
+    this.cancelReload();
+    this.emit('sfx', { name: 'player_death' });
+    this.emit('toast', { text: '你倒下了！正在紧急撤回罗德岛驻地医疗恢复...' });
+  }
+
+  protected completeRespawn(): void {
     const p = this.player;
     p.dead = false;
     p.hp = p.maxHp;
@@ -1601,6 +1910,8 @@ export class GameWorld {
   }
 
   private handleMonsterDeath(m: MonsterEntity): void {
+    // Radio waves can be restarted indefinitely by leaving the station.
+    if (m.signalWave) return;
     this.killCounts[m.kind] = (this.killCounts[m.kind] ?? 0) + 1;
     this.recordQuestKill(m.kind);
     this.grantXp(m.xpReward);
@@ -1645,29 +1956,44 @@ export class GameWorld {
   private updateProjectiles(dt: number): void {
     const zone = this.getZone();
     const rt = this.getRuntime();
-    const p = this.player;
-
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
+      const travel = Math.min(dt, pr.life);
       pr.life -= dt;
-
+      // A previous projectile may have broken a barrier in this tick.
+      const boxes = this.activeCover();
+      const origin = pr.origin;
+      pr.origin = undefined;
+      const gravity = CONFIG.GRAVITY * (pr.kind === 'grenade' ? 0.85 : pr.kind === 'stone' ? 0.32 : 0);
+      const end = {
+        x: pr.x + pr.vx * travel,
+        z: pr.z + pr.vz * travel,
+        alt: pr.alt + (pr.vAlt - gravity * travel / 2) * travel,
+      };
+      pr.vAlt -= gravity * travel;
       if (pr.kind === 'grenade') {
-        pr.vAlt -= CONFIG.GRAVITY * 0.85 * dt;
-        pr.x += pr.vx * dt;
-        pr.z += pr.vz * dt;
-        pr.alt += pr.vAlt * dt;
-        pr.z = Math.max(zone.zMin, Math.min(zone.zMax, pr.z));
+        const handHit = origin && firstCover(boxes, origin, pr);
+        const hit = handHit ?? firstCover(boxes, pr, end);
+        let impact = 0;
+        if (origin && handHit) {
+          impact = bounceCover(pr, origin, pr, handHit);
+        } else if (hit) {
+          impact = bounceCover(pr, pr, end, hit);
+        } else {
+          Object.assign(pr, end);
+        }
         if (pr.alt <= 6) {
           pr.alt = 6;
-          const impactDown = -pr.vAlt;
-          if (impactDown > 145 && pr.life > 0) {
-            this.emit('sfx', { name: 'grenade_bounce', volume: Math.min(0.5, impactDown / 1100) });
-          }
-          pr.vAlt = -pr.vAlt * 0.42;
+          impact = Math.max(impact, -pr.vAlt);
+          pr.vAlt = Math.abs(pr.vAlt) * 0.42;
           pr.vx *= 0.62;
           pr.vz *= 0.62;
         }
+        if (impact > 145 && pr.life > 0) {
+          this.emit('sfx', { name: 'grenade_bounce', volume: Math.min(0.5, impact / 1100) });
+        }
         pr.x = Math.max(24, Math.min(zone.width - 24, pr.x));
+        pr.z = Math.max(zone.zMin, Math.min(zone.zMax, pr.z));
         pr.y = pr.z - pr.alt;
         pr.vy = pr.vz - pr.vAlt;
         if (pr.life <= 0) {
@@ -1677,78 +2003,75 @@ export class GameWorld {
         continue;
       }
 
-      if (pr.kind === 'stone') {
-        pr.vAlt -= CONFIG.GRAVITY * 0.32 * dt;
+      // Check the shoulder-to-muzzle segment too: a nearby wall may lie
+      // entirely behind the spawned projectile.
+      const handHit = origin && traceShot(boxes, origin, pr, pr.fromPlayer, rt.monsters, this.player, zone.isSafe);
+      const hit = handHit ?? traceShot(boxes, pr, end, pr.fromPlayer, rt.monsters, this.player, zone.isSafe);
+      if (pr.kind === 'bullet' && pr.fromPlayer && nightCombat(this)) {
+        const stop = hit?.point ?? end;
+        const close = origin && traceDisk(this, pr, origin, handHit?.point ?? pr);
+        const disk = close ?? (handHit ? undefined : traceDisk(this, pr, pr, stop));
+        if (!handHit && !close) {
+          this.emit('bullet_trace', { x: pr.x, y: pr.y, tx: disk?.x ?? stop.x, ty: disk?.y ?? stop.z - stop.alt });
+        }
+        if (disk) {
+          this.emit('hit_spark', { x: disk.x, y: disk.y, color: 0xffd166 });
+          this.emit('sfx', { name: 'bullet_hit' });
+          if (disk.hint) this.emit('toast', { text: disk.hint });
+          else this.hitObject(disk.id, pr.damage);
+          this.projectiles.splice(i, 1);
+          continue;
+        }
       }
-
-      pr.x += pr.vx * dt;
-      pr.z += pr.vz * dt;
-      pr.alt += pr.vAlt * dt;
-      pr.y = pr.z - pr.alt;
-      pr.vy = pr.vz - pr.vAlt;
-
-      if (
-        pr.life <= 0 ||
-        pr.x < 0 ||
-        pr.x > zone.width ||
-        pr.alt < -12 ||
-        pr.alt > 620 ||
-        pr.z < zone.zMin - 40 ||
-        pr.z > zone.zMax + 40
-      ) {
+      if (hit) {
+        const { x, z, alt } = hit.point;
+        const y = z - alt;
+        const dir = Math.sign(pr.vx) || 1;
+        if (hit.box) {
+          if (hit.box.maxHp === undefined) this.emit('hit_spark', { x, y, color: 0xffd166 });
+          else this.combatImpact(hit.box, pr.damage, x, y);
+        } else if (hit.monster) {
+          const m = hit.monster;
+          const killed = applyDamageToMonster(m, pr.damage, dir, pr.knockback);
+          this.emit('sfx', { name: 'bullet_hit' });
+          this.emit('hit_spark', { x, y, color: 0xffd166 });
+          this.emit('damage_number', { x: m.x, y: m.y - m.height - 6, value: pr.damage });
+          if (killed) this.handleMonsterDeath(m);
+        } else {
+          this.damagePlayer(pr.damage, dir);
+          if (pr.kind === 'coldlight') this.emit('hit_spark', { x, y, color: 0x63faff });
+        }
         this.projectiles.splice(i, 1);
         continue;
       }
-
-      if (pr.fromPlayer) {
-        let hit = false;
-        for (const m of rt.monsters) {
-          if (m.state === 'dead' || (zone.isSafe && m.neutral)) continue;
-          const halfW = m.width * 0.55;
-          // 3-axis bullet collision: X body + Z depth lane + Altitude height!
-          if (
-            pr.x >= m.x - halfW &&
-            pr.x <= m.x + halfW &&
-            Math.abs(pr.z - m.z) <= CONFIG.BULLET_Z_TOLERANCE &&
-            pr.alt >= m.alt - 8 &&
-            pr.alt <= m.alt + m.height + 10
-          ) {
-            const killed = applyDamageToMonster(m, pr.damage, Math.sign(pr.vx) || 1, pr.knockback);
-            this.emit('sfx', { name: 'bullet_hit' });
-            this.emit('hit_spark', { x: pr.x, y: pr.y, color: 0xffd166 });
-            this.emit('damage_number', { x: m.x, y: m.y - m.height - 6, value: pr.damage });
-            if (killed) this.handleMonsterDeath(m);
-            hit = true;
-            break;
-          }
-        }
-        if (hit) this.projectiles.splice(i, 1);
-      } else {
-        // Enemy projectile vs player (3-axis!)
-        if (
-          Math.abs(pr.x - p.x) <= CONFIG.PLAYER_WIDTH * 0.55 &&
-          Math.abs(pr.z - p.z) <= CONFIG.MONSTER_ATTACK_Z_RANGE &&
-          pr.alt >= p.alt - 6 &&
-          pr.alt <= p.alt + CONFIG.PLAYER_HEIGHT + 8
-        ) {
-          this.damagePlayer(pr.damage, Math.sign(pr.vx) || 1);
-          this.projectiles.splice(i, 1);
-        }
+      Object.assign(pr, end);
+      pr.y = pr.z - pr.alt;
+      pr.vy = pr.vz - pr.vAlt;
+      if (pr.life <= 0 || pr.x < 0 || pr.x > zone.width || pr.alt < -12 ||
+          pr.alt > 620 - this.cameraTop || pr.z < zone.zMin - 40 || pr.z > zone.zMax + 40) {
+        this.projectiles.splice(i, 1);
       }
     }
   }
 
   private explodeGrenade(pr: ProjectileEntity): void {
     const rt = this.getRuntime();
+    const zone = this.getZone();
     this.emit('sfx', { name: 'explosion' });
     this.emit('explosion', { x: pr.x, y: pr.z - pr.alt, z: pr.z, radius: CONFIG.GRENADE_RADIUS });
     this.emit('shake', { intensity: 11, duration: 0.34 });
+    const cover = this.activeCover();
+    for (const { box, point, distance } of blastTargets(cover, pr)) {
+      const damage = pr.damage * (1 - 0.45 * distance / CONFIG.GRENADE_RADIUS);
+      this.combatImpact(box, damage, point.x, point.z - point.alt);
+    }
 
     for (const m of rt.monsters) {
-      if (m.state === 'dead') continue;
+      if (m.state === 'dead' || (zone.isSafe && m.neutral)) continue;
       // 2.5D elliptical ground blast check + vertical altitude check!
       const dist = Math.hypot(m.x - pr.x, (m.z - pr.z) * CONFIG.GRENADE_Z_SCALE);
       if (dist <= CONFIG.GRENADE_RADIUS && Math.abs(m.alt - pr.alt) <= 130) {
+        if (firstCover(cover, pr, { x: m.x, z: m.z, alt: m.alt + m.height * 0.45 })) continue;
         const falloff = 1 - (dist / CONFIG.GRENADE_RADIUS) * 0.45;
         const dmg = Math.round(pr.damage * falloff);
         const dir = m.x >= pr.x ? 1 : -1;
@@ -1768,9 +2091,9 @@ export class GameWorld {
       const d = rt.drops[i];
       d.age += dt;
       d.bobPhase += dt * 4;
+      const sup = this.getSupportHeight(d.x, d.z, d.alt, zone);
       d.vAlt -= CONFIG.GRAVITY * 0.7 * dt;
       d.alt += d.vAlt * dt;
-      const sup = this.getSupportHeight(d.x, d.z, d.alt + 4, zone);
       if (d.alt <= sup) {
         d.alt = sup;
         d.vAlt = 0;
@@ -1788,7 +2111,7 @@ export class GameWorld {
         const added = this.inventory.addItem(d.itemId, d.count);
         if (added > 0) {
           this.emit('sfx', { name: 'pickup' });
-          this.emit('pickup', { x: d.x, y: d.y - 12, text: `+${added} ${ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
+          this.emit('pickup', { x: d.x, y: d.y - 12, text: `+${added} ${(nightCombat(this) && (d.itemId === 'ammo_45' || d.itemId === 'ammo_9mm')) ? AMMO_NAMES[d.itemId] : ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
           if (added >= d.count) {
             rt.drops.splice(i, 1);
           } else {
@@ -1800,6 +2123,7 @@ export class GameWorld {
   }
 
   private updateNightSpawns(dt: number): void {
+    if (this.rail.hold) return;
     const zone = this.getZone();
     if (zone.zoneType !== 'outdoor' || zone.isSafe || !zone.nightSpawnKinds?.length) return;
     if (this.dayNightCycle < CONFIG.NIGHT_START) return;
@@ -1814,7 +2138,7 @@ export class GameWorld {
 
     const kind = zone.nightSpawnKinds[Math.floor(Math.random() * zone.nightSpawnKinds.length)];
     const spawnLeft = this.cameraX - 80;
-    const spawnRight = this.cameraX + VIEWPORT.WIDTH + 80;
+    const spawnRight = this.cameraX + this.viewWidth + 80;
     const x =
       Math.random() < 0.5 && spawnLeft > 60
         ? spawnLeft
@@ -1822,7 +2146,9 @@ export class GameWorld {
           ? spawnRight
           : Math.max(80, Math.min(zone.width - 80, this.player.x + (Math.random() < 0.5 ? -480 : 480)));
     const z = zone.zMin + 16 + Math.random() * Math.max(10, zone.zMax - zone.zMin - 32);
-    rt.monsters.push(createMonster(kind, x, z, zone.threatLevel));
+    const enemy = createMonster(kind, x, z, zone.threatLevel);
+    clearGroundSpawn(enemy, zone, this.activeCover());
+    rt.monsters.push(enemy);
   }
 
   private updateSupplyDrop(dt: number): void {
@@ -1858,7 +2184,7 @@ export class GameWorld {
   // ── Quest System ────────────────────────────────────────────────────────
   acceptQuest(questId: string): boolean {
     const qp = this.quests[questId];
-    if (!qp || qp.status !== 'available') return false;
+    if (!qp || qp.status !== 'available' || railLock(questId)) return false;
     qp.status = 'active';
     this.emit('sfx', { name: 'pickup' });
     this.emit('quest_received', { questId });
@@ -1870,7 +2196,7 @@ export class GameWorld {
     for (const q of QUEST_DEFS) {
       const qp = this.quests[q.id];
       if (!qp || qp.status !== 'active') continue;
-      if (q.objectiveType === 'kill' && q.targetId === kind) {
+      if (q.objectiveType === 'kill' && (q.targetId === kind || (q.targetId === 'zombie' && isInfected(kind)))) {
         qp.count = Math.min(q.targetCount, qp.count + 1);
         if (qp.count >= q.targetCount) {
           qp.status = 'done';
@@ -1901,6 +2227,13 @@ export class GameWorld {
         return false;
       }
       this.inventory.transact([{ id: q.targetId, count: q.targetCount }], q.rewards.items);
+      if (q.id === 'main_blackbox' && this.rail.route) {
+        const count = this.quests.white_roll.count;
+        const reply = count === 0 ? '沿线工号还没核对，先留着空位。'
+          : count === 3 ? '三人的工号都补进转送名单了。'
+          : '已把核对过的 ' + count + ' 个工号补进转送名单。';
+        this.emit('toast', { text: '前哨回电 · 黑匣子收到。' + reply });
+      }
       qp.count = q.targetCount;
       qp.status = 'claimed';
       this.grantXp(q.rewards.xp);
@@ -1910,12 +2243,13 @@ export class GameWorld {
     }
 
     if (qp.status === 'done') {
-      if (!this.inventory.canAddItems(q.rewards.items)) {
+      const items = this.rail.rewards(q);
+      if (!this.inventory.canAddItems(items)) {
         this.emit('sfx', { name: 'error' });
         this.emit('toast', { text: '背包空间不足，无法领取任务奖励' });
         return false;
       }
-      for (const r of q.rewards.items) this.inventory.addItem(r.id, r.count);
+      for (const r of items) this.inventory.addItem(r.id, r.count);
       qp.status = 'claimed';
       this.grantXp(q.rewards.xp);
       this.emit('sfx', { name: 'heal' });
@@ -1950,6 +2284,7 @@ export class GameWorld {
         spawned: rt.spawned,
         lootedNodes: { ...rt.lootedNodes },
         barricadeHp: { ...rt.barricadeHp },
+        coverHp: { ...rt.coverHp },
       };
     }
     return {
@@ -1964,6 +2299,7 @@ export class GameWorld {
         y: this.player.y,
         z: this.player.z,
         alt: this.player.alt,
+        vAlt: this.player.vAlt,
         hp: this.player.hp,
         maxHp: this.player.maxHp,
         xp: this.player.xp,
@@ -1975,6 +2311,7 @@ export class GameWorld {
       inventory: this.inventory.serialize(),
       zones,
       quests: JSON.parse(JSON.stringify(this.quests)),
+      heatRoute: this.rail.route,
       discoveredCodes: { ...this.discoveredCodes },
       killCounts: { ...this.killCounts },
     };
@@ -2007,7 +2344,10 @@ export class GameWorld {
     this.player.mags = { ...data.player.mags };
     this.player.flashlightOn = data.player.flashlightOn;
     this.inventory.deserialize(data.inventory);
-    this.quests = data.quests;
+    // Older version 2 saves have no railway contracts. Keep their new defaults.
+    this.quests = { ...this.quests, ...data.quests };
+    if (data.heatRoute === 'carriage' || data.heatRoute === 'shelters') this.rail.route = data.heatRoute;
+    this.events = [];
     this.discoveredCodes = data.discoveredCodes ?? {};
     this.killCounts = data.killCounts ?? {};
 
@@ -2016,12 +2356,34 @@ export class GameWorld {
         this.zoneRuntimes[id].visited = zData.visited;
         this.zoneRuntimes[id].lootedNodes = { ...zData.lootedNodes };
         this.zoneRuntimes[id].barricadeHp = { ...zData.barricadeHp };
+        for (const box of coverForZone(this.getZone(id))) {
+          const hp = zData.coverHp?.[box.id];
+          if (box.maxHp !== undefined && hp !== undefined && Number.isFinite(hp)) {
+            this.zoneRuntimes[id].coverHp[box.id] = Math.max(0, Math.min(box.maxHp, hp));
+          }
+        }
       }
     }
 
     const loadZ = data.player.z ?? data.player.y;
     const loadAlt = data.player.alt ?? 0;
-    this.enterZoneImmediate(data.zoneId, data.player.x, loadZ, loadAlt);
+    // An autosave during evacuation must resume at the outpost, never alive at zero HP.
+    if (data.player.hp <= 0) this.completeRespawn();
+    else {
+      this.enterZoneImmediate(data.zoneId, data.player.x, loadZ, loadAlt);
+      const p = this.player;
+      // A save is not a fresh spawn. Only grant a jump when supported by
+      // today's geometry, after restoring destroyed props. Old v2 saves
+      // lack vertical velocity and fall from their saved height.
+      p.vAlt = Number.isFinite(data.player.vAlt) ? data.player.vAlt! : 0;
+      p.vy = -p.vAlt;
+      p.onGround = p.vAlt === 0 && (p.alt === 0 || this.getZone().platforms.some(plat =>
+        plat.height === p.alt && p.x >= plat.x - 10 && p.x <= plat.x + plat.width + 10 &&
+        p.z >= plat.zMin && p.z <= plat.zMax) || this.activeCover().some(b =>
+        b.solid && !b.platformPart && b.top === p.alt && coverUnderfoot(b, p.x, p.z, CONFIG.PLAYER_WIDTH / 2)));
+      p.coyoteTimer = p.jumpBufferTimer = 0;
+      if (!p.onGround) p.locomotion = 'AIRBORNE';
+    }
     this.emit('sfx', { name: 'loot_open' });
     this.emit('toast', { text: `已读取存档槽位 #${slot}（${data.zoneName}）` });
     return true;

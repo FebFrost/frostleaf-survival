@@ -4,7 +4,8 @@ export type OutfitMode = 'auto' | 'base' | 'coat';
 export type AmmoId = 'ammo_45' | 'ammo_9mm';
 export type ItemCategory = 'material' | 'ammo' | 'consumable' | 'throwable' | 'armor' | 'quest';
 export type LocomotionState = 'IDLE' | 'WALK' | 'RUN' | 'AIRBORNE' | 'RUN_JUMP';
-export type MonsterKind = 'zombie' | 'hound' | 'raider' | 'survivor';
+export type MonsterKind = 'zombie' | 'hound' | 'raider' | 'survivor' | 'clacker' | 'wisp'
+  | 'quilter' | 'traveller' | 'worker' | 'miner' | 'blackice' | 'mask';
 export type ZoneType = 'outdoor' | 'indoor';
 export type BiomeId =
   | 'outpost'
@@ -16,6 +17,9 @@ export type BiomeId =
   | 'village'
   | 'house'
   | 'hospital'
+  | 'white_yard'
+  | 'thaw_pump'
+  | 'wind_signal'
   | 'bunker';
 
 export interface ItemDef {
@@ -79,7 +83,7 @@ export interface QuestDef {
   level: number;
   location: string;
   description: string;
-  objectiveType: 'kill' | 'deliver' | 'explore';
+  objectiveType: 'kill' | 'deliver' | 'explore' | 'rail';
   targetId: string;
   targetCount: number;
   rewards: {
@@ -102,6 +106,7 @@ export interface PlatformDef {
   zMax: number;
   height: number; // elevation above ground plane (alt)
   style: 'concrete' | 'wood' | 'steel' | 'car';
+  vehicle?: 'suv' | 'sedan';
 }
 
 export interface LightDef {
@@ -151,7 +156,7 @@ export interface StationDef {
   x: number;
   z?: number;
   alt?: number;
-  kind: 'workbench' | 'merchant' | 'medbay' | 'quest_board';
+  kind: 'workbench' | 'merchant' | 'medbay' | 'quest_board' | 'rail';
   label: string;
   prop: string;
 }
@@ -191,11 +196,13 @@ export interface ZoneDef {
   lootNodes: LootNodeDef[];
   stations: StationDef[];
   props: PropDef[];
-  initialSpawns: Array<{ kind: MonsterKind; x: number; z?: number; alt?: number; neutral?: boolean; dialogue?: string }>;
+  initialSpawns: Array<{ kind: MonsterKind; x: number; z?: number; alt?: number; neutral?: boolean; dialogue?: string; giftId?: string }>;
   nightSpawnKinds?: MonsterKind[];
 }
 
 export interface PlayerState {
+  /** Short visual actions only. Gameplay effects still resolve immediately. */
+  actionPose?: { kind: 'throw' | 'heal' | 'land' | 'loot'; remaining: number; duration: number };
   x: number;
   y: number;   // derived screen-space feet Y = z - alt
   z: number;   // ground-plane depth axis (zone.zMin .. zone.zMax)
@@ -211,6 +218,8 @@ export interface PlayerState {
   maxHp: number;
   xp: number;
   level: number;
+  hands?: { main: WeaponId | null; off: WeaponId | null };
+  unarmed?: boolean;
   weaponSlot: 1 | 2 | 3 | 4;
   mags: Record<WeaponId, number>;
   aiming: boolean;
@@ -219,6 +228,7 @@ export interface PlayerState {
   aimAngle: number;
   crosshairSpread: number;
   attackCooldown: number;
+  recoilWeapon?: WeaponId;
   meleeAnimTimer: number;
   meleeAnimDuration: number;
   reloading: boolean;
@@ -237,6 +247,7 @@ export interface PlayerState {
 }
 
 export interface MonsterEntity {
+  signalWave?: boolean;
   uid: string;
   kind: MonsterKind;
   x: number;
@@ -262,6 +273,7 @@ export interface MonsterEntity {
   state: 'idle' | 'patrol' | 'chase' | 'windup' | 'attack' | 'stun' | 'dead';
   neutral: boolean;
   dialogue?: string;
+  giftId?: string;
   gifted?: boolean;
   aiTimer: number;
   attackCooldown: number;
@@ -276,11 +288,16 @@ export interface MonsterEntity {
   deathTimer: number;
   rangedCooldown: number;
   voiceCooldown?: number;
+  waitingBelowTarget?: boolean;
+  targetAlt?: number;
 }
 
 export interface ProjectileEntity {
+  launchX?: number;
+  focused?: boolean;
+  origin?: { x: number; z: number; alt: number };
   uid: string;
-  kind: 'bullet' | 'stone' | 'grenade';
+  kind: 'bullet' | 'stone' | 'grenade' | 'coldlight';
   fromPlayer: boolean;
   x: number;
   y: number;   // derived screen Y = z - alt
@@ -337,17 +354,21 @@ export interface ZoneRuntime {
   drops: WorldDropEntity[];
   lootedNodes: Record<string, boolean>;
   barricadeHp: Record<string, number>;
+  coverHp: Record<string, number>;
 }
 
 export interface GameEvent {
   type:
+    | 'rail_panel'
     | 'sfx'
     | 'toast'
     | 'damage_number'
+    | 'bullet_trace'
     | 'muzzle_flash'
     | 'slash'
     | 'explosion'
     | 'hit_spark'
+    | 'cover_hit'
     | 'pickup'
     | 'level_up'
     | 'shake'
@@ -365,8 +386,10 @@ export interface GameEvent {
 }
 
 export interface SaveSlotPayload {
+  heatRoute?: 'carriage' | 'shelters';
   version: number;
   savedAt: string;
+  savedAtMs?: number;
   zoneId: string;
   zoneName: string;
   dayCount: number;
@@ -376,6 +399,7 @@ export interface SaveSlotPayload {
     y: number;
     z?: number;
     alt?: number;
+    vAlt?: number;
     hp: number;
     maxHp: number;
     xp: number;
@@ -387,6 +411,7 @@ export interface SaveSlotPayload {
   inventory: {
     slots: Array<InventoryItem | null>;
     armor: Array<InventoryItem | null>;
+    storedArmor?: Record<string, number>;
   };
   zones: Record<
     string,
@@ -395,6 +420,7 @@ export interface SaveSlotPayload {
       spawned: boolean;
       lootedNodes: Record<string, boolean>;
       barricadeHp: Record<string, number>;
+      coverHp?: Record<string, number>;
     }
   >;
   quests: Record<string, QuestProgress>;

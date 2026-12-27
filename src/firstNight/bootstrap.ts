@@ -1,0 +1,73 @@
+import { CONFIG, VIEWPORT } from '../data/config';
+import { SoundEngine } from '../engine/audio';
+import { InputManager } from '../engine/input';
+import { HD2DRenderer } from '../engine/renderer';
+import { settings } from '../engine/settings';
+import '../ui/styles.css';
+import { HudController } from '../ui/hud';
+import { nightEffects } from './effects';
+import { FirstNightWorld } from './world';
+import { equippedId } from './combat';
+
+async function bootstrap() {
+  const action = location.hash;
+  if (action === '#new' || action === '#continue') {
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
+  const world = new FirstNightWorld();
+  world.setCameraZoom(new URLSearchParams(location.search).get('wide') === '1' ? 1 : CONFIG.CAMERA_ZOOM);
+  const sound = new SoundEngine();
+  const input = new InputManager();
+  const renderer = new HD2DRenderer();
+  const canvas = await renderer.init(document.getElementById('canvas-mount')!);
+  input.attach(canvas);
+  const hud = new HudController(world,sound);
+  const effects = nightEffects(world,hud);
+  input.uiBlocked = hud.isBlocked();
+  hud.onUiBlockingChanged = blocked => { input.uiBlocked = blocked; };
+  input.onToggleInventory = () => hud.toggleInventory();
+  input.onToggleMap = () => hud.toggleMap();
+  input.onToggleDebug = () => hud.toggleDebug();
+  input.onTogglePause = () => hud.togglePauseOrClose();
+  if (action === '#new') hud.startNight();
+  else if (action === '#continue') hud.loadNightSave();
+  // A full navigation can require the next input to unlock Web Audio.
+  for (const event of ['keydown','pointerdown']) window.addEventListener(event, () => sound.unlock(), {once:true});
+  window.addEventListener('keydown', event => {
+    if (event.code === 'KeyT' && !event.repeat && !event.ctrlKey && !event.metaKey &&
+      !hud.isBlocked() && !settings.resolve(event.code)) world.eat();
+  });
+
+  Object.defineProperty(window,'__FIRST_NIGHT_STATE__',{value: () => {
+    const zone = world.getZone(), p = world.player;
+    return structuredClone({
+      titleOpen:hud.titleOpen, activeModal:hud.activeModal, zoneId:zone.id, zoneName:zone.name,
+      player:p, night:world.night, objects:zone.objects, exits:zone.exits, pits:zone.pits ?? [],
+      interaction:world.getActiveInteractPrompt(), objective:world.objective, hint:world.hint,
+      nearFire:world.nearFire, remaining:world.remaining, resting:world.resting,
+      time:world.time, clock:world.getClockString(), day:world.dayCount, equipped:equippedId(world),
+      camera:{ x:world.cameraX, y:world.cameraY, zoom:world.cameraZoom }, viewport:VIEWPORT,
+      inventory:world.inventory.serialize(), transitionState:world.transitionState,
+      monsters:world.getRuntime().monsters, projectiles:world.projectiles, cell:zone.cell,
+      map:Object.values(world.zones).filter(z=>z.cell).map(z=>({id:z.id,cell:z.cell,type:z.nodeType})),
+    });
+  }});
+
+  renderer.app.ticker.add(ticker => {
+    const dt = Math.min(ticker.deltaMS/1000,0.05);
+    const snapshot = input.sampleAndReset();
+    if (!hud.isBlocked()) world.step(dt,snapshot);
+    const events = world.drainEvents();
+    for (const ev of events) if (ev.type === 'sfx')
+      sound.play(String(ev.payload?.name ?? ''),Number(ev.payload?.volume ?? 0.65));
+    renderer.consumeEvents(events);
+    hud.consumeEvents(events);
+    const z = world.getZone();
+    sound.updateSceneAudio(dt,z.zoneType,z.biome,z.isSafe,z.weather==='blizzard',world.getNightFactor(),hud.titleOpen);
+    renderer.render(world,dt);
+    hud.update(dt);
+    effects(dt);
+  });
+}
+
+void bootstrap();

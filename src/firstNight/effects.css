@@ -1,0 +1,57 @@
+.journey-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: inline-size;
+  box-shadow: inset 0 0 4vw rgb(220 58 65 / var(--hurt,0));
+}
+.journey-rime {
+  position: absolute;
+  inset: 0;
+  transition: opacity .45s;
+  box-shadow: inset 0 0 5cqw #bfefffaa;
+  background: radial-gradient(ellipse,#afdfff00 60%,#8ccce677);
+}
+.journey-rime canvas {
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(to bottom,black,transparent var(--depth)),
+    linear-gradient(to top,black,transparent var(--depth)),
+    linear-gradient(to left,black,transparent var(--depth)),
+    linear-gradient(to right,black,transparent var(--depth));
+}
+.journey-cue, .journey-dawn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-family: var(--font-display);
+  color: var(--text-pure);
+  font-weight: 700;
+  background: linear-gradient(90deg,transparent,#090a0df0 9%,#090a0df0 91%,transparent);
+  padding: .48em 2em;
+}
+.journey-cue {
+  bottom: max(64px, 11%);
+  width: max-content;
+  max-width: 46%;
+  font-size: clamp(10px,1.3cqw,17px);
+  text-shadow: 0 2px 4px #000;
+}
+.journey-cue:empty { display:none; }
+.journey-dawn {
+  top: 24%;
+  font-size: 2.2cqw;
+  letter-spacing: .14em;
+  animation: journey-daybreak .6s ease-out;
+}
+@keyframes journey-daybreak { from { opacity:0; } to { opacity:1; } }
+
+#toast-root[hidden] { display: none; }
+.journey-pause { container-type: size; }
+@container (height < 490px) {
+  .journey-pause .modal-box.narrow { max-height: 94cqh; overflow-y: auto; }
+  .journey-pause .modal-header { padding: 2cqh 16px; }
+  .journey-pause .modal-body { padding: 2.4cqh 16px; gap: 1.6cqh !important; }
+  .journey-pause .tac-btn { padding-block: 2cqh; min-height: 0; }
+}

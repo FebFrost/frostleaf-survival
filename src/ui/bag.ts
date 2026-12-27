@@ -1,0 +1,207 @@
+import { keyLabel, settings } from '../engine/settings';
+import { glyph, supplyArt } from './bagIcons';
+import './bag.css';
+
+const groups = { all:'全部', weapon:'武器', armor:'防具', supply:'补给', ammo:'弹药', material:'材料' };
+const categories = Object.keys(groups) as (keyof typeof groups)[];
+const tabs = { bag:'背包与护甲', quests:'任务日志', saves:'存档' };
+type Tab = keyof typeof tabs;
+const columns = 5;
+
+export interface BagAction { label:string; run:()=>void; disabled?:boolean }
+export interface BagItem {
+  id:string; name:string; group:Exclude<keyof typeof groups,'all'>; count:number;
+  image?:string; description:string; badge?:string; actions?:BagAction[];
+}
+export interface BagModel {
+  items:(BagItem|null)[];
+  stats:{icon:string; value:string}[];
+  portrait:string;
+  status?:string;
+  defaultTab?:Tab;
+  pages?:{
+    quests:()=>string; saves:()=>string;
+    onClick:(button:HTMLButtonElement)=>void;
+    onTab?:(tab:Tab)=>void;
+  };
+}
+
+const text = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+const key = (name:string) => '<kbd>'+text(name)+'</kbd>';
+
+export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
+  const shell = document.createElement('div');
+  shell.className = 'modal-backdrop bag-shell';
+  shell.tabIndex = -1;
+  shell.setAttribute('role','dialog');
+  shell.setAttribute('aria-label','随身物资与记录');
+  root.replaceChildren(shell);
+  let model = read();
+  let tab = model.defaultTab ?? 'bag';
+  let category = 0, slot = 0;
+  const visible = () => category ? model.items.filter(x=>x?.group===categories[category]) : model.items;
+  const size = () => Math.max(20, Math.ceil(visible().length/columns)*columns);
+  const actionKeys = ['Digit1','Digit2','Digit3','Digit4'] as const;
+
+  function details(item:BagItem | null | undefined) {
+    if (!item) return '';
+    return `<section class="detail-card bag-info" aria-live="polite">
+      <div><strong>${text(item.name)}</strong><b>×${item.count}</b></div>
+      <p>${text(item.description)}</p>
+      <div class="bag-actions">${(item.actions??[]).map((a,i)=>
+        `<button class="tac-btn" data-act="${i}" ${a.disabled?'disabled':''}>${key(keyLabel(actionKeys[i]))}${text(a.label)}</button>`
+      ).join('')}</div>
+    </section>`;
+  }
+
+  function inventory() {
+    const list = visible();
+    const item = list[slot];
+    return `<section class="bag-layout">
+      <div class="bag-rack">
+        <nav aria-label="分类">${categories.map((id,i)=>
+          `<button data-group="${id}" aria-label="${groups[id]}" aria-pressed="${category===i}">
+            ${category===i?'<span>'+groups[id]+'</span>':''}${glyph(id)}</button>`).join('')}</nav>
+        <div class="bag-grid">${Array.from({length:size()},(_,i)=>{
+          const x = list[i];
+          return `<button class="bag-cell ${x?'filled':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}">
+            ${x ? (x.image || supplyArt(x.id)) + (x.badge?'<em>'+text(x.badge)+'</em>':'')+'<b>×'+x.count+'</b>' : ''}
+            <i></i></button>`;
+        }).join('')}</div>
+      </div>
+      <aside class="bag-side">
+        <div class="bag-hero">${model.portrait}</div>
+        <div class="bag-state"><strong>霜叶</strong>${text(model.status??'')}</div>
+        ${details(item)}
+      </aside>
+    </section>
+    <footer>${key(keyLabel('KeyQ'))}${key(keyLabel('KeyE'))} 分类　 ${key('← ↑ ↓ →')} 选择
+    ${item?.actions?.[0]&&!item.actions[0].disabled?'　 '+key('Enter')+' '+text(item.actions[0].label):''}
+    </footer>`;
+  }
+
+  function draw(reset=false) {
+    if (!root.contains(shell)) return;
+    const scroller = tab==='bag'?'.bag-grid':'.modal-body';
+    const y = reset ? 0 : shell.querySelector(scroller)?.scrollTop ?? 0;
+    shell.innerHTML = `<div class="modal-box" data-page="${tab}">
+      <div class="modal-header">
+        <div class="modal-tabs">${(Object.keys(tabs) as Tab[]).map((id,i)=>
+          `<button class="tab-btn ${id===tab?'active':''}" data-tab="${id}">${key('F'+(i+2))}${tabs[id]}</button>`).join('')}</div>
+        <div class="bag-stats">${model.stats.map(s=>glyph(s.icon)+text(s.value)).join('')}</div>
+        <button class="modal-close" id="btn-modal-close" aria-label="Tab 返回游戏" aria-keyshortcuts="Tab">
+          ${key('TAB')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path d="M9 5 3 11l6 6M4 11h11a5 5 0 0 1 5 5v3"/>
+          </svg>返回
+        </button>
+      </div>
+      <div class="modal-body">${tab==='bag'?inventory():model.pages?.[tab]()??''}</div>
+    </div>`;
+    const pane = shell.querySelector<HTMLElement>(scroller)!;
+    pane.scrollTop = y;
+    const cell = pane.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (cell) {
+      const margin = cell.offsetWidth*.1;
+      const delta = cell.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      if (delta < margin) pane.scrollTop += delta-margin;
+      else if (delta+cell.offsetHeight+margin>pane.clientHeight)
+        pane.scrollTop += delta+cell.offsetHeight+margin-pane.clientHeight;
+    }
+    if (tab==='bag' && size()>20) {
+      const updateScroll = () => {
+        const range = pane.scrollHeight-pane.clientHeight;
+        const rack = pane.parentElement!;
+        rack.style.setProperty('--thumb-y',100*pane.scrollTop/(range||1)+'%');
+        rack.style.setProperty('--thumb-height',100*pane.clientHeight/pane.scrollHeight+'%');
+      };
+      pane.onscroll = updateScroll;
+      updateScroll();
+    }
+    shell.focus({preventScroll:true});
+  }
+
+  function page(next:Tab) {
+    tab = next;
+    model.pages?.onTab?.(tab);
+    draw(true);
+  }
+  function group(i:number) {
+    category = (i+categories.length)%categories.length;
+    slot = 0;
+    draw(true);
+  }
+  function refresh() {
+    if (!root.contains(shell)) return;
+    model = read();
+    slot = Math.min(slot,size()-1);
+    draw();
+  }
+  function act(i:number) {
+    const a = visible()[slot]?.actions?.[i];
+    if (!a || a.disabled) return;
+    a.run();
+    refresh();
+  }
+  shell.onclick = event => {
+    event.stopPropagation();
+    if (event.target===shell) return close();
+    const button = (event.target as Element).closest('button');
+    if (!button || button.disabled) return;
+    const d = button.dataset;
+    if (button.id==='btn-modal-close') return close();
+    if (d.tab) return page(d.tab as Tab);
+    if (tab!=='bag') {
+      model.pages?.onClick(button);
+      return refresh();
+    }
+    if (d.group) return group(categories.indexOf(d.group as keyof typeof groups));
+    if (d.act) return act(Number(d.act));
+    if (d.slot) {
+      const index = Number(d.slot);
+      if (slot===index && event.detail===2) return act(0);
+      slot = index;
+      draw();
+    }
+  };
+
+  function keyboard(e:KeyboardEvent) {
+    if (!root.contains(shell) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const code = settings.resolve(e.code);
+    if (['Escape','Tab','KeyI','KeyM','F1'].includes(code)) {
+      if (e.repeat) e.preventDefault();
+      return; // InputManager owns global navigation, including rebound keys.
+    }
+    const delta:Record<string,number> = {ArrowUp:-columns,ArrowDown:columns,ArrowLeft:-1,ArrowRight:1};
+    const movement = delta[code];
+    const pageIndex = ['F2','F3','F4'].indexOf(code);
+    if (pageIndex<0 && tab!=='bag') {
+      if (tab==='saves' && movement) {
+        const choices = [...shell.querySelectorAll<HTMLButtonElement>('.save-card button:enabled')];
+        const index = choices.findIndex(b=>b===document.activeElement);
+        const next = Math.max(0,Math.min(choices.length-1,index+Math.sign(movement)));
+        e.preventDefault();
+        choices[next]?.focus();
+      }
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat && !movement) return;
+    if (pageIndex>=0) return page((Object.keys(tabs) as Tab[])[pageIndex]);
+    if (code==='KeyQ' || code==='KeyE') return group(category+(code==='KeyQ'?-1:1));
+    if (movement) {
+      slot = Math.min(size()-1,Math.max(0,slot+movement));
+      draw();
+    } else if (code==='Enter'||code==='NumpadEnter') act(0);
+    else if (code.startsWith('Digit')) act(Number(code.slice(5))-1);
+  }
+  window.addEventListener('keydown',keyboard,true);
+  const observer = new MutationObserver(()=>{
+    if (!root.contains(shell)) {
+      window.removeEventListener('keydown',keyboard,true);
+      observer.disconnect();
+    }
+  });
+  observer.observe(root,{childList:true});
+  draw(true);
+}

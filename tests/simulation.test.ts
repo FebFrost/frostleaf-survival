@@ -28,8 +28,71 @@ function emptyInput(overrides: Partial<InputSnapshot> = {}): InputSnapshot {
 }
 
 describe('Frostleaf Survival Core Simulation', () => {
+  it.each([20, 30, 60, 120])('lands on reachable platforms at %i Hz and drops through on command', (fps) => {
+    const world = new GameWorld(new MemoryStorage());
+    for (const [zone, x, z, height, sprint] of [
+      ['base_exterior', 530, 538, 84, false],
+      ['desolate_highway', 920, 512, 106, true],
+      ['abandoned_hospital', 1140, 560, 112, true],
+    ] as const) {
+      world.enterZoneImmediate(zone, x, z);
+      world.getRuntime().monsters = [];
+      world.step(1 / fps, emptyInput({ jumpJustPressed: true, sprintHeld: sprint, moveX: 1 }));
+      for (let i = 1; i < fps; i++) world.step(1 / fps, emptyInput());
+      expect(world.player.alt, zone).toBe(height);
+      world.step(1 / fps, emptyInput({ jumpJustPressed: true, downHeld: true }));
+      for (let i = 1; i < fps; i++) world.step(1 / fps, emptyInput());
+      expect(world.player.alt).toBe(0);
+    }
+  });
+
+  it.each([20, 60, 120])('reaches upper loot platforms from their lower neighbors at %i Hz', (fps) => {
+    for (const [zone, x, z, alt, direction, target] of [
+      ['underground_bunker', 1440, 560, 92, -1, 136],
+      ['desolate_highway', 1790, 592, 68, 1, 146],
+      ['village_house', 590, 556, 84, 1, 152],
+    ] as const) {
+      const world = new GameWorld(new MemoryStorage());
+      world.enterZoneImmediate(zone, x, z, alt);
+      world.getRuntime().monsters = [];
+      world.player.vx = direction * CONFIG.RUN_SPEED;
+      for (let i = 0; i < fps; i++) {
+        world.step(1 / fps, emptyInput({
+          jumpJustPressed: i === 0, sprintHeld: true, moveX: direction,
+          moveZ: zone === 'desolate_highway' && i < fps / 2 ? -1 : 0,
+        }));
+        if (world.player.onGround) break;
+      }
+      expect(world.player.alt, zone).toBe(target);
+      expect(world.player.onGround).toBe(true);
+    }
+  });
+
+  it('misses a platform when entering its footprint after descending below the surface', () => {
+    const world = new GameWorld(new MemoryStorage());
+    world.enterZoneImmediate('base_exterior', 442, 538, 85);
+    Object.assign(world.player, { onGround: false, vAlt: -150, vx: CONFIG.RUN_SPEED });
+    world.step(0.05, emptyInput({ moveX: 1, sprintHeld: true }));
+    expect(world.player.x).toBeGreaterThan(450);
+    expect(world.player.alt).toBeLessThan(84);
+    expect(world.player.onGround).toBe(false);
+  });
+
+  it('does not pull a pursuer from beyond the altitude limit through a door', () => {
+    const world = new GameWorld(new MemoryStorage());
+    world.enterZoneImmediate('ruined_village', 1140, 520);
+    const enemy = createMonster('hound', 1140, 520, 1, { alt: CONFIG.MONSTER_LOSE_ALT_RANGE + 1 });
+    enemy.state = 'chase';
+    world.getRuntime().monsters = [enemy];
+    world.beginTransition('village_house', 185, 575);
+    expect(world.pendingBreaches).toHaveLength(0);
+    expect(enemy.state).toBe('chase');
+  });
+
   it('supports smooth walk, sprint, RUN_JUMP momentum, and one-way platforms', () => {
     const world = new GameWorld(new MemoryStorage());
+    // Use the empty lane behind the solid campfire.
+    world.enterZoneImmediate('base_exterior', 680, 535);
     // Sprint right
     for (let i = 0; i < 30; i++) {
       world.step(1 / 60, emptyInput({ moveX: 1, sprintHeld: true }));
@@ -216,7 +279,8 @@ describe('Frostleaf Survival Core Simulation', () => {
   it('clamps W/S depth plane movement strictly to each zone custom zMin..zMax span', () => {
     const world = new GameWorld(new MemoryStorage());
     // Wide highway (span 192px)
-    world.enterZoneImmediate('desolate_highway', 500, 560, 0);
+    // Cross the full depth away from the SUV footprint.
+    world.enterZoneImmediate('desolate_highway', 810, 560, 0);
     const hw = world.getZone();
     expect(hw.zMax - hw.zMin).toBeGreaterThanOrEqual(180);
 

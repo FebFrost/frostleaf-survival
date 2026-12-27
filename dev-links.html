@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>霜叶 · 本地测试导航</title>
+<style>
+  body { margin: auto; padding: 6vh 6vw; max-width: 960px; background: #101b22; color: #eaf4f6; font: 16px/1.6 system-ui, sans-serif }
+  small { color: #96cabf; letter-spacing: .18em }
+  h1 { margin: .2em 0 1em }
+  h2 { font-size: 1rem; margin: 2em 0 .7em; color: #a9c1cd }
+  nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr)); gap: 10px }
+  a { background: #1b303c; color: inherit; padding: 14px 18px; border-radius: 6px; text-decoration: none }
+  a[href]::after { content: '↗'; float: right; color: #96cabf }
+  a[href]:is(:focus-visible,:hover) { outline: 2px solid #96cabf }
+  a:not([href]) { color: #9bacb5 }
+  #play[href] { background: #24635a }
+</style>
+<main>
+  <small>FROSTLEAF SURVIVAL</small>
+  <h1>本地测试导航</h1>
+  <h2>正式篇章 · 第一夜</h2>
+  <nav aria-label="第一夜">
+    <a id="play" data-page="/first-night.html" data-entry="/src/firstNight/bootstrap.ts">进入第一夜</a>
+    <a data-page="/docs/first-night.html">第一夜 · 关卡与生存说明</a>
+  </nav>
+  <h2>原型与测试工具</h2>
+  <nav>
+    <a href="/">进入原型主游戏</a>
+    <a href="/prop-lab.html">场景素材实验室</a>
+    <a href="/cover-lab.html">掩体实验室</a>
+    <a id="edges">玩家边缘对照 · 待上线</a>
+    <a href="/compare/north-v3/sequences/index.html">北境人物动作台</a>
+    <a href="/compare/north-v3/index.html">人物像素比例</a>
+  </nav>
+  <h2>设计与开发志</h2>
+  <nav>
+    <a href="/docs/lineage.html">游戏设计谱系</a>
+    <a id="story" data-page="/docs/main-story.html">主线故事</a>
+    <a href="/docs/model-comparison.html">扣轨蟹与家具选型</a>
+    <a href="/docs/index.html">更新日志</a>
+    <a href="/docs/gameplay.html">交互与机制</a>
+    <a href="/docs/character.html">人物与双皮肤</a>
+    <a href="/docs/animation.html">动画系统</a>
+    <a href="/docs/assets.html">场景与素材</a>
+    <a href="/docs/audio.html">音效与音乐</a>
+    <a href="/docs/ui.html">界面与视觉</a>
+  </nav>
+  <h2>素材对比</h2>
+  <nav>
+    <a href="/actions.html">双皮肤动作</a>
+    <a href="/compare.html">行走与奔跑</a>
+    <a href="/creatures.html">生物底图</a>
+    <a href="/creatures_anim.html">生物动作</a>
+    <a href="/props-compare.html">场景素材</a>
+    <a href="/still-life-picker.html">静物挑选</a>
+  </nav>
+</main>
+<script type="module">
+  // Check the file itself because Vite can serve the game for missing pages.
+  const pages = import.meta.glob(['/*.html', '/docs/*.html', '/src/firstNight/bootstrap.ts'], { query: '?raw' })
+  for (const link of document.querySelectorAll('a[data-page]')) {
+    const path = link.dataset.page
+    if (path in pages && (!link.dataset.entry || link.dataset.entry in pages)) link.href = path
+    else link.textContent += ' · 待上线'
+  }
+  // Generated comparisons live in public, outside Vite's module graph.
+  const edges = document.querySelector('#edges')
+  const comparison = '/compare/player-edges/index.html'
+  const response = await fetch(comparison, { cache: 'no-store' }).catch(() => null)
+  if (response?.ok && !(await response.text()).includes('id="game-stage"')) {
+    edges.href = comparison
+    edges.textContent = '玩家边缘对照'
+  }
+</script>
+</html>

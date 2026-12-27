@@ -1,6 +1,6 @@
 import { CONFIG } from '../data/config';
 import { ITEM_DEFS } from '../data/items';
-import type { CostEntry, InventoryItem } from './types';
+import type { CostEntry, InventoryItem, SaveSlotPayload } from './types';
 
 export interface TransactionResult {
   ok: boolean;
@@ -10,6 +10,11 @@ export interface TransactionResult {
 export class InventorySystem {
   slots: Array<InventoryItem | null>;
   armor: Array<InventoryItem | null>;
+  private readonly locker = new Map<string, number>();
+
+  get storedArmor(): ReadonlyMap<string, number> {
+    return this.locker;
+  }
 
   constructor() {
     this.slots = Array.from({ length: CONFIG.INVENTORY_SIZE }, () => null);
@@ -17,6 +22,7 @@ export class InventorySystem {
   }
 
   resetStarterKit(): void {
+    this.locker.clear();
     this.slots = Array.from({ length: CONFIG.INVENTORY_SIZE }, () => null);
     this.armor = Array.from({ length: CONFIG.ARMOR_SLOTS }, () => null);
     this.addItem('ammo_45', 16);
@@ -170,14 +176,39 @@ export class InventorySystem {
     return true;
   }
 
+  storeArmor(slotIndex: number): boolean {
+    const item = this.slots[slotIndex];
+    if (!item || item.count !== 1 || ITEM_DEFS[item.id]?.category !== 'armor') return false;
+    const count = this.locker.get(item.id) ?? 0;
+    if (!Number.isSafeInteger(count + 1)) return false;
+    this.locker.set(item.id, count + 1);
+    this.slots[slotIndex] = null;
+    return true;
+  }
+
+  retrieveArmor(id: string): boolean {
+    const count = this.locker.get(id);
+    if (!count || this.addItem(id, 1) !== 1) return false;
+    if (count === 1) this.locker.delete(id);
+    else this.locker.set(id, count - 1);
+    return true;
+  }
+
   serialize() {
     return {
       slots: this.slots.map((s) => (s ? { ...s } : null)),
       armor: this.armor.map((a) => (a ? { ...a } : null)),
+      storedArmor: Object.fromEntries(this.locker),
     };
   }
 
-  deserialize(data: { slots: Array<InventoryItem | null>; armor: Array<InventoryItem | null> }): void {
+  deserialize(data: SaveSlotPayload['inventory']): void {
+    this.locker.clear();
+    for (const [id, count] of Object.entries(data.storedArmor ?? {})) {
+      if (ITEM_DEFS[id]?.category === 'armor' && Number.isSafeInteger(count) && count > 0) {
+        this.locker.set(id, count);
+      }
+    }
     this.slots = Array.from({ length: CONFIG.INVENTORY_SIZE }, (_, i) => {
       const s = data.slots?.[i];
       return s && ITEM_DEFS[s.id] && s.count > 0 ? { id: s.id, count: s.count } : null;
