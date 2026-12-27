@@ -1,8 +1,7 @@
 import { hasNightSave, openNight, testSeed } from '../firstNight/menuLink';
 import type { FirstNightWorld } from '../firstNight/world';
-import { dialogueHints, keyHints, keyLabel, weaponKeys } from '../engine/settings';
+import { dialogueHints, keyHints, keyLabel, movementKeys, weaponKeys } from '../engine/settings';
 import { openSettings } from './settingsDialog';
-import './titleMotion.css';
 import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
 import { QUEST_DEFS } from '../data/quests';
 import { ZONE_DEFS, ZONE_LIST } from '../data/zones';
@@ -142,7 +141,7 @@ export class HudController {
         <div class="title-mid-row">
           <div class="title-menu-list">
             <button class="title-nav-item primary-focus" id="btn-start-new">
-              <span class="nav-arrow">▸</span><span>开始新旅程</span>
+              <span class="nav-arrow">▸</span><span>开始新旅程 <small style="font-size:11px;color:#ffca7c">第一夜</small></span>
             </button>
             ${this.firstNight || canResumeNight ? `
             <button class="title-nav-item red-hover" id="${this.firstNight ? 'btn-continue-save' : 'btn-continue-night'}" ${canResumeNight ? '' : 'disabled'}>
@@ -159,20 +158,24 @@ export class HudController {
               <span class="nav-arrow">▸</span><span id="prototype-save-name"></span>
             </button>
             <button class="title-nav-item red-hover" id="btn-white-line" title="新旅程 · 从编组场开始">
-              <span class="nav-arrow">▸</span><span>白线末班车</span>
+              <span class="nav-arrow">▸</span><span>白线末班车 <small style="font-size:11px;color:#ffca7c">章节直达</small></span>
             </button>`}
             <button class="title-nav-item red-hover" id="btn-title-settings">
               <span class="nav-arrow">▸</span><span>游戏设置</span>
             </button>
             <button class="title-nav-item red-hover" id="btn-title-controls" aria-controls="title-controls-drawer" aria-expanded="true">
-              <span class="nav-arrow">▸</span><span>操作档案</span>
+              <span class="nav-arrow">▸</span><span>操作档案说明</span>
             </button>
           </div>
 
-          <div class="title-controls-drawer" id="title-controls-drawer" role="img" aria-label="Tab 打开背包">
-            <img src="./assets/ui/tab-key.svg" alt="Tab" />
-            <span class="tab-link" aria-hidden="true"></span>
-            ${ICONS.bag}
+          <div class="title-controls-drawer" id="title-controls-drawer">
+            <div class="drawer-kicker">// FIELD MANUAL · CONTROLS</div>
+            <ul class="title-feature-list">
+              <li>${movementKeys()} 或方向键移动 · ${keyLabel('ShiftLeft')} 疾跑 · ${keyLabel('Space')} 跳跃 · ${keyLabel('KeyC')} + ${keyLabel('Space')} 下落</li>
+              <li>滚轮或 ${weaponKeys()} 切武器 · 右键瞄准 · 左键攻击 · ${keyLabel('KeyR')} 装弹</li>
+              <li>${keyLabel('KeyE')} 交互（${this.firstNight ? '拾取、开门、存档、设家' : '门、搜刮、制作、交易'}）· ${keyLabel('KeyF')} 手电</li>
+              <li>${keyLabel('KeyQ')} 手榴弹 · ${keyLabel('KeyH')} 急救 · ${keyLabel('KeyV')} 换装 · ${keyLabel('KeyI')} 背包存档 · ${keyLabel('KeyM')} 地图 · Esc 暂停</li>
+            </ul>
           </div>
         </div>
 
@@ -183,6 +186,11 @@ export class HudController {
               <span>00 PROFILE: <strong>霜叶</strong> // RHODES NORTH OUTPOST</span>
             </div>
             <div class="rss-ticker">// SIGNAL LIVE // TEMP -24°C // BLIZZARD ADVISORY // HD-2D V2.2 //</div>
+          </div>
+          <div class="title-prompts-right">
+            <span><span class="k-pill">CLICK</span>${this.sound.muted ? '已静音，可在设置中开启' : '点击背景开启声音'}</span>
+            <span><span class="k-pill">WHEEL</span>切换武器</span>
+            <span><span class="k-pill">F1</span>${this.firstNight ? '旅程信息' : '快速调试'}</span>
           </div>
         </div>
       </div>
