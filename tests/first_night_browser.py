@@ -307,42 +307,87 @@ def play(page):
     assert "→ 回到中央木门" in state()["hint"] and state()["camera"]==watch["camera"]
     shot("07-warmed")
     leave()
-    assert state()["remaining"]==180
+    snow=state()
+    assert snow["zoneId"]=="fn_snow_start" and snow["day"]==1 and snow["night"]["coat"]
+    assert 0<snow["remaining"]<1440 and abs(snow["remaining"]+snow["night"]["clockMinutes"]-1440)<.01
     key("m")
     wait("w.activeModal==='map'")
     shot("08-snow")
     key("Escape")
+    wait("!w.activeModal")
+    bundle=next(o for o in snow["objects"] if any(i["id"]=="wood" for i in o.get("items",[])))
+    assert not snow["night"].get("wood") and not snow["night"]["flags"].get(bundle["id"])
+    interact(bundle["id"])
+    wood=state()["night"]["wood"]
+    assert wood==sum(i["count"] for i in bundle["items"] if i["id"]=="wood")
+    shot("08-wood")
     leave("fn_snow_start_room")
+    hearth=next(o for o in state()["objects"] if o["kind"]=="hearth")
+    assert not state()["night"]["flags"].get(hearth["id"])
+    interact(hearth["id"])
+    assert state()["nearFire"] and state()["night"]["wood"]==wood-1
+    shot("08-lit")
+    key("e")
+    wait("!w.night.flags['"+hearth["id"]+"'] && !w.nearFire")
+    assert state()["night"]["wood"]==wood-1
+    shot("08-off")
+    print("picked up wood, lit and extinguished hearth PASS",flush=True)
     home=next(o for o in state()["objects"] if o["kind"]=="home")
     move(home["x"])
     move(home["z"],"z")
     wait("w.interaction?.id === '"+home["id"]+"'")
     key("e")
-    wait("w.night.home && w.remaining<180")
+    wait("w.night.home?.zoneId===w.zoneId")
+    bedtime=state()
+    assert not bedtime["night"]["completed"] and not bedtime["sleeping"]
+    assert snow["night"]["clockMinutes"]<bedtime["night"]["clockMinutes"]<1440
     key("e")
-    wait("w.resting")
-    wait("w.night.completed",95000)
+    # Observe the committed frame in the same browser tick as the black overlay.
+    wait("""w.sleeping && w.sleepAlpha===1 && w.night.completed && w.day===2 &&
+        w.night.clockMinutes===1440 && w.clock==='06:00' &&
+        !document.querySelector('.journey-sleep').hidden &&
+        getComputedStyle(document.querySelector('.journey-sleep')).opacity==='1'""",8000)
+    shot("09-blackout")
+    wait("!w.sleeping && w.night.completed && document.querySelector('.journey-sleep').hidden",8000)
     shot("09-dawn")
-    assert state()["day"]==2 and state()["interaction"] is None
-    print("dawn",state()["clock"],flush=True)
+    def check_progress(expected):
+        w=state()
+        assert w["zoneId"]==expected["zoneId"] and w["day"]==2
+        assert w["night"]["completed"] and w["night"]["home"]==bedtime["night"]["home"]
+        assert w["night"]["flags"][bundle["id"]] and not w["night"]["flags"].get(hearth["id"])
+        assert w["night"]["wood"]==wood-1 and w["night"]["seed"]==saved["night"]["seed"]
+        assert abs(w["night"]["clockMinutes"]-expected["night"]["clockMinutes"])<.1
+    # No manual saves since the watch house. Reload before moving to prove the
+    # dawn checkpoint itself is durable, independently of a later exit save.
+    dawn=state()
+    assert dawn["clock"]=="06:00" and dawn["zoneId"]==bedtime["zoneId"]
+    page.reload()
+    page.locator("#btn-continue-save").click()
+    wait("!w.titleOpen && w.night.completed")
+    check_progress(dawn)
+    print("blackout and dawn autosave",state()["clock"],flush=True)
     leave("fn_snow_start")
     for dest in ["fn_road","fn_village","fn_road","fn_snow_start"]:
         move(577 if state()["zoneId"]=="fn_road" else 627,"z")
         leave(dest)
-        if dest=="fn_village": shot("10-village")
-    wait("w.time>0")
+        if dest=="fn_village":
+            assert state()["day"]==2 and state()["night"]["completed"]
+            shot("10-village")
+    returned=state()
     page.goto(urljoin(url,"./"))
     page.locator("#btn-continue-night").wait_for()
     shot("11-root-continue")
     page.locator("#btn-continue-night").click()
     page.wait_for_function("window.__FIRST_NIGHT_STATE__?.()?.night.completed")
     assert "#" not in page.url
-    assert state()["night"]["seed"]==saved["night"]["seed"]
+    check_progress(returned)
     assert not errors, errors[:5]
     print("PASS",flush=True)
 
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel="chrome",headless=True,args=["--mute-audio","--enable-unsafe-swiftshader"])
-        play(browser.new_page(viewport={"width":1280,"height":720}))
+        page=browser.new_page(viewport={"width":1280,"height":720})
+        page.route_web_socket("**/*",lambda socket: socket.close())
+        play(page)
         browser.close()

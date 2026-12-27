@@ -37,12 +37,12 @@ function session() {
 }
 const room = SNOW_ID+'_room';
 
-it('blocks inventory actions while dead, keeps consumables and resets the full night on death', () => {
+it('blocks inventory actions while dead and preserves consumables and time on death', () => {
   const {world:w, advance, gear, use, fall} = session();
   gear();
   use(room,room+'_home');
   advance(170);
-  expect(w.remaining).toBeCloseTo(10);
+  expect(w.remaining).toBeCloseTo(891.5);
   fall();
   const counts = w.inventory.serialize();
   const hands = structuredClone(w.player.hands);
@@ -64,7 +64,8 @@ it('blocks inventory actions while dead, keeps consumables and resets the full n
   expect(w.currentZoneId).toBe(room);
   expect(w.player.hp).toBe(w.player.maxHp);
   expect(w.night.completed).toBe(false);
-  expect(w.remaining).toBeGreaterThan(165);
+  expect(w.remaining).toBeLessThan(891.5);
+  expect(w.remaining).toBeGreaterThan(890.8);
   expect(w.night.flags.fn_food).toBe(true);
 });
 
@@ -117,25 +118,148 @@ it('resets pending transitions, thrown projectiles, death countdown and timer on
   expect(w.player.hands).toEqual({main:null,off:null});
 });
 
-it('starts time only after an explicit home claim, cancels rest on movement, and saves dawn once', () => {
-  const {world:w, gear, use, advance} = session();
+it('keeps fractional time across home claim, commits only at blackout and continues after dawn', () => {
+  const {world:w, gear, use, advance, storage} = session();
+  expect(w.getClockString()).toBe('15:00');
   gear();
+  w.enterZoneImmediate(SNOW_ID,545,560);
+  advance(10);
+  expect(w.getClockString()).toBe('15:01');
   w.enterZoneImmediate(room,w.zones[room].width/2,w.zones[room].floorY);
   advance(185);
-  expect(w.remaining).toBe(180);
+  expect(w.remaining).toBeCloseTo(889.75);
   use(room,room+'_home');
   advance(2);
-  expect(w.remaining).toBeCloseTo(178);
+  expect(w.remaining).toBeCloseTo(889.65);
+  const before = structuredClone(w.night);
   expect(w.tryInteract()).toBe(true);
-  advance(1);
-  expect(w.remaining).toBeCloseTo(168);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.saveManual()).toBe(false);
+  advance(.3);
+  expect(w.sleepAlpha).toBeCloseTo(.5);
   w.step(.05,{...idle, moveX:1});
+  advance(.2);
+  expect(w.night).toEqual(before);
+  advance(.05);
+  expect(w.sleepPhase).toBe('black');
+  expect(w.sleepAlpha).toBe(1);
+  expect(w.night.completed).toBe(true);
+  const auto = () => storage.getItem('frostleaf.first-night.v1.auto');
+  const black = auto();
+  advance(.5);
+  expect(w.sleepAlpha).toBeCloseTo(.5);
+  advance(.3);
   expect(w.resting).toBe(false);
-  advance(169);
+  expect(w.night.survival).toEqual(before.survival);
   expect(w.getClockString()).toBe('06:00');
   expect(w.night.stage).toBe('complete');
-  expect(w.getActiveInteractPrompt()).toBeNull();
+  expect(w.getActiveInteractPrompt()?.sublabel).toContain('休息至清晨');
+  advance(20);
+  expect(w.getClockString()).toBe('06:01');
+  expect(auto()).toBe(black);
   expect(w.continueGame('auto')).toBe(true);
+  expect(w.sleepAlpha).toBe(0);
+  expect(w.night.clockMinutes).toBe(1440);
   expect(w.night.completed).toBe(true);
   expect(w.dayCount).toBe(2);
+  w.drainEvents();
+  expect(w.tryInteract()).toBe(true);
+  advance(1.4);
+  expect(w.dayCount).toBe(3);
+  expect(w.drainEvents().some(e=>e.payload?.name==='level_up')).toBe(false);
+  expect(w.continueGame('auto')).toBe(true);
+  expect(w.night.clockMinutes).toBe(2880);
+});
+
+it('resets sleep on reload or restart and completes once on a natural dawn or a late first claim', () => {
+  const {world:w, gear, use, advance} = session();
+  gear();
+  w.night.clockMinutes = 1439.95;
+  use(room,room+'_home');
+  w.saveManual();
+  w.tryInteract();
+  advance(.3);
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.sleeping).toBe(false);
+  expect(w.night.clockMinutes).toBe(1439.95);
+  advance(1);
+  expect(w.night.completed).toBe(true);
+  expect(w.getClockString()).toBe('06:00');
+  w.continueGame('manual');
+  w.tryInteract();
+  advance(.65);
+  w.startNew(1217);
+  expect(w.sleepAlpha).toBe(0);
+  gear();
+  w.night.clockMinutes = 1445;
+  advance(.1);
+  expect(w.night.completed).toBe(false);
+  use(room,room+'_home');
+  expect(w.night.completed).toBe(true);
+  expect(w.getClockString()).toBe('06:05');
+});
+
+it('guides timber pickups until the yard is clear without overriding cold, home or completion', () => {
+  const {world:w, use} = session();
+  w.enterZoneImmediate('fn_woods',640,560);
+  expect(w.hint).toContain('进入木屋');
+  const yard = w.zones.fn_timber;
+  w.enterZoneImmediate(yard.id,500,560);
+  expect(w.hint).toBe('拾取地上的木材 · 高台上有手斧');
+  w.night.survival.temperature = 33;
+  expect(w.hint).toContain('极寒');
+  w.night.survival.temperature = 37;
+  use(yard.id,yard.objects.find(o=>o.items?.some(i=>i.id==='axe'))!.id);
+  const wood = yard.objects.filter(o=>o.items?.some(i=>i.id==='wood'));
+  for (const o of wood) {
+    expect(w.hint).toBe('拾取地上的木材');
+    use(yard.id,o.id);
+  }
+  expect(w.hint).toBe('[M] 寻找空屋');
+  w.night.home = {zoneId:room,x:306,z:527};
+  expect(w.hint).toContain('查看家的方向');
+  w.night.completed = true;
+  expect(w.hint).toContain('已度过第一夜');
+});
+
+it('tracks wood, pickups and each hearth independently through slot changes', () => {
+  const {world:w, use, advance} = session();
+  const fire = room+'_hearth';
+  const h = w.zones[room].objects.find(o=>o.id===fire)!;
+  w.enterZoneImmediate(room,h.x,h.z);
+  expect(w.hint).toContain('木材');
+  expect(w.nearFire).toBe(false);
+  expect(w.tryInteract()).toBe(false);
+  const wood = w.zones.fn_woods.objects.filter(o=>o.items?.some(i=>i.id==='wood'));
+  use('fn_woods',wood[0].id);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.night.unreadItems).toContain('wood');
+  expect(w.night.wood).toBe(1);
+  expect(w.saveManual()).toBe(true);
+  use(room,fire);
+  expect(w.nearFire).toBe(true);
+  expect(w.hint).toContain('回暖');
+  expect(w.night.wood).toBe(0);
+  expect(w.night.unreadItems).not.toContain('wood');
+  advance(.1);
+  expect(w.saveManual('manual2')).toBe(true);
+  expect(w.tryInteract()).toBe(true);
+  expect(w.nearFire).toBe(false);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.night.wood).toBe(1);
+  expect(w.continueGame('manual2')).toBe(true);
+  expect(w.nearFire).toBe(true);
+  expect(w.night.wood).toBe(0);
+  expect(w.night.unreadItems).not.toContain('wood');
+  use('fn_woods',wood[1].id);
+  expect(w.night.unreadItems).toContain('wood');
+  use('fn_woods',wood[2].id);
+  use('fn_woods_room','fn_woods_room_hearth');
+  expect(w.night.wood).toBe(1);
+  expect(w.night.unreadItems).toContain('wood');
+  expect(w.tryInteract()).toBe(true);
+  expect(w.nearFire).toBe(false);
+  expect(w.night.flags[fire]).toBe(true);
 });

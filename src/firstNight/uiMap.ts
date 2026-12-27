@@ -2,6 +2,7 @@ import type { NightZone } from './contracts';
 import { SNOW_ID } from './contracts';
 import type { FirstNightWorld } from './world';
 import { gateBadge, worksRoute } from './worksGuide';
+import { inlineMark } from './mapMarks';
 import './uiMap.css';
 
 // Follow the shortest way outside when a room has no explicit site.
@@ -49,6 +50,7 @@ export function nightMapBody(w: FirstNightWorld): string {
   const {current, nodes, cells, cols, tutorial, here, home, base} = nightAtlas(w);
   const route = worksRoute(w,current);
   const visited = (id: string) => !!w.zoneRuntimes[id]?.visited;
+  const occupied = (id: string) => id === 'fn_camp_room' && home?.id !== id && !w.night.flags.hunter_invited;
   const destinations = current.exits.map(e => {
     if (route && (current.siteId || e.targetZone === 'fn_works')) return '';
     const dst = w.zones[e.targetZone];
@@ -59,6 +61,7 @@ export function nightMapBody(w: FirstNightWorld): string {
       !current.cell ? '出屋' : !dst.cell ? '进屋' :
       dst.cell.x !== current.cell.x ? (dst.cell.x > current.cell.x ? '→' : '←') :
       dst.cell.y > current.cell.y ? '↓' : '↑';
+    if (occupied(dst.id)) return `<span>${dst.name} · 有人居住</span>`;
     return `<span>${dir} ${dst.name}${locked ? ' · 未解锁' : ''}</span>`;
   }).join('');
   const cards = nodes.map(z => {
@@ -66,7 +69,8 @@ export function nightMapBody(w: FirstNightWorld): string {
     const isHere = z === here;
     const discovered = isHere || visited(z.id) || cell.rooms.some(r => visited(r.id)) || w.night.flags.fn_works_power;
     const gate = z.id === 'fn_siding' && discovered ? gateBadge(w.night, !!current.siteId && !!route) : '';
-    const shelter = cell.rooms.some(r => r.objects.some(o => o.kind === 'home'));
+    const shelter = cell.rooms.some(r => !occupied(r.id) && r.objects.some(o => o.kind === 'home'));
+    const icon = !tutorial && !gate ? inlineMark(z.id, z === base) : '';
     const badge = z === base ? '家' : shelter && !tutorial ? '可安家' : '';
     const links = z.exits.map(e => {
       const dst = cells.get(e.targetZone);
@@ -77,7 +81,7 @@ export function nightMapBody(w: FirstNightWorld): string {
     }).join('');
     return `<div class="map-node-card ${isHere ? 'current' : ''} ${visited(z.id) ? 'visited' : ''}"
       data-zone="${z.id}" style="grid-area:${cell.y+1}/${cell.x+1}">
-      ${links}<strong>${z.name}${gate}</strong>
+      ${links}<strong>${icon}${z.name}${gate}</strong>
       <div>${isHere ? (current === here ? '当前' : '当前 · 屋内') : visited(z.id) ? '已探索' : '未探索'}
       ${badge ? `<b class="threat-badge threat-0">${badge}</b>` : ''}</div>
     </div>`;
@@ -85,13 +89,19 @@ export function nightMapBody(w: FirstNightWorld): string {
   const indoor = current !== here;
   const roomNotes = (cells.get(here.id)?.rooms ?? []).map(r =>
     `${r.name} · ${r === current ? '当前' : visited(r.id) ? '已探索' : '未探索'}`).join('　');
-  const facilities = indoor ? current.objects.filter(o => o.kind === 'home' || o.kind === 'fire')
-    .sort((a,b) => a.x-b.x).map(o => o.kind === 'home' ? (home === current ? '家' : '可安家') : o.label).join('　') : '';
+  const facilities = indoor ? current.objects.filter(o => (o.kind === 'home' && !occupied(current.id)) || o.kind === 'fire' || o.kind === 'hearth')
+    .sort((a,b) => a.x-b.x).map(o => {
+      if (o.kind === 'home') return home === current ? '家' : '可安家';
+      if (o.kind === 'hearth') return w.night.flags[o.id] ? '壁炉已点燃' : '壁炉未燃 · 需木材 ×1';
+      return o.label;
+    }).join('　') : '';
+  const wood = current.objects.some(o => !w.night.flags[o.id] && o.items?.some(item => item.id === 'wood'));
   return `<section class="fn-atlas${route ? ' works-atlas' : ''}">
     <div class="map-node-card current fn-location">
       <strong>${current.name} (当前)</strong>
       <span class="threat-badge threat-${current.threatLevel}">${current.isSafe ? 'SAFE' : 'L'+current.threatLevel}</span>
       ${home ? `<span>家 · ${home.name}</span>` : ''}
+      ${wood ? '<small>可拾取木材</small>' : current.objects.some(o => o.kind === 'hearth') ? `<small>随身木材 ×${w.night.wood ?? 0}</small>` : ''}
       ${destinations ? `<div class="fn-directions">${destinations}</div>` : ''}
       ${route}
     </div>
@@ -109,13 +119,13 @@ export function nightMap(zones: Record<string, NightZone>, current: NightZone, h
     const x = i % 5, y = Math.floor(i / 5);
     const z = list.find(v => v.cell?.x === x && v.cell.y === y);
     if (!z) return '<i></i>';
-    const house = z.exits.some(e => zones[e.targetZone]?.objects.some(o => o.kind === 'home'));
+    const house = z.exits.some(e => e.targetZone !== 'fn_camp_room' && zones[e.targetZone]?.objects.some(o => o.kind === 'home'));
     const roads = z.exits.map(e => {
       const dest = zones[e.targetZone]?.cell;
       if (!dest || (dest.x === x && dest.y === y)) return '';
       return '<b class="' + (dest.x > x ? 'east' : dest.x < x ? 'west' : dest.y > y ? 'south' : 'north') + '"></b>';
     }).join('');
-    const symbol = z === base ? '家' : house ? '⌂' : z.id === 'fn_village' ? '村' : z.id === 'fn_snow_start' ? '入' : '';
+    const symbol = inlineMark(z.id, z === base) || (house ? '⌂' : z.id === 'fn_snow_start' ? '入' : '');
     return `<i class="land ${runtime[z.id]?.visited ? '' : 'unknown'} ${z === here ? 'here' : ''} ${house || z === base ? 'shelter' : ''}" title="${z.name}">
       ${roads}<strong>${symbol}</strong><span>${z.name}</span></i>`;
   });

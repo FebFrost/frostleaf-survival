@@ -53,14 +53,14 @@ function footprint(roll: Roll) {
 const forest = 'frost_forest', road = 'desolate_highway', village = 'ruined_village';
 const yard = 'white_yard', ridge = 'wind_signal', house = 'village_house';
 const themes = {
-  start: ['守林人岔口', forest, '亮灯的木屋可以安家'],
+  start: ['守林人岔口', forest, '捡起木材，右前方的旧屋可以安家'],
   road: ['白桦村道', road, '沿公路向东到霜叶村'],
   village: ['霜叶村废墟', village, '从西口返回雪原'],
   ice: ['裂镜冰原', ridge, '冰面断裂，贴近岸边绕行'],
-  timber: ['锯木场', forest, '木台上有伐木工具'],
+  timber: ['伐木场', forest, '地上有木材，高台上有手斧'],
   convoy: ['失联车队', road, '车阵间有遗留的弹药'],
   clinic: ['雪地救护站', 'base_exterior', '进门搜寻药箱'],
-  siding: ['末班货台', yard, '铁路值班室还亮着灯'],
+  siding: ['末班货台', yard, '废弃的铁路值班室可以安家'],
   lookout: ['风标断崖', ridge, '登高取回守卫的步枪'],
   camp: ['猎人火塘', forest, '火边有风干的肉'],
   quarry: ['冻石采场', road, '碎石后有爆破物'],
@@ -106,15 +106,15 @@ function connect(a: NightZone, b: NightZone) {
   });
 }
 
-function room(out: NightZone, name: string, x: number, source: string, home: boolean, roll: Roll): NightZone {
+function room(out: NightZone, name: string, x: number, source: string, homeLayout: boolean, roll: Roll, occupied = false): NightZone {
   const old = out.nodeType === 'village';
   const id = old ? 'fn_village_house' : out.id + '_room';
-  const inside = shell(id,source,name,home ? '可安家 · 炉火与床铺':'可搜寻物资',out.mapPos);
-  furnishRoom(out,inside,x,home,roll);
+  const inside = shell(id,source,name,occupied ? '有人居住' : homeLayout ? '可安家 · 壁炉与床铺':'可搜寻物资',out.mapPos);
+  furnishRoom(out,inside,x,homeLayout,roll,occupied);
   return inside;
 }
 
-function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean): NightZone | undefined {
+function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean, hunterInvited: boolean): NightZone | undefined {
   const {floorY:f, zMin:back, zMax:front} = zone;
   const deck = (source: string, i: number, x: number, z = back+12) => {
     const p = ZONE_DEFS[source].platforms[i];
@@ -137,13 +137,15 @@ function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean
   const offset = roll(91)-45;
   switch(theme) {
     case 'start':
-      fixture(zone,'sign',554,f,'守林人木屋 ↗','右前方亮灯的木屋 · 进门后用床边终端安家');
+      fixture(zone,'sign',554,f,'守林人木屋 ↗','捡起木材 · 右前方的废弃木屋可以安家');
+      loot(zone,680,604,'木材','wood');
       bush(1030);
       deck(forest,0,1280);
       loot(zone,1375,back+42,'木工包','material',2+roll(3),84);
       lamp(1730);
       return room(zone,'守林人木屋',800,house,true,roll);
     case 'road':
+      loot(zone,810,f+38,'木材','wood');
       lamp(680);
       deck(road,2,885+offset);
       fixture(zone,'sign',1230,f,'霜叶村 →','沿公路向东进村');
@@ -173,7 +175,9 @@ function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean
       deck(forest,0,650);
       deck(forest,2,882);
       deck(forest,1,1300+offset,front-72);
-      loot(zone,960,back+40,'伐木斧','axe',1,152);
+      loot(zone,960,back+40,'手斧','axe',1,152);
+      zone.background = './assets/firstNight/lumberyard.png';
+      for (const x of [580,1090,1660]) loot(zone,x,f+38,'木材','wood');
       bush(1170);
       break;
     case 'convoy':
@@ -208,7 +212,7 @@ function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean
       fixture(zone,'fire',960,f,'猎人火塘');
       prop(forest,2,1150,front-26);
       loot(zone,1320+offset,f,'风干肉','food',2);
-      return room(zone,'猎人小屋',1490+offset,house,extraHome,roll);
+      return room(zone,'猎人小屋',1490+offset,house,extraHome,roll,!hunterInvited);
     case 'quarry':
       deck(road,1,750,front-80);
       for (const x of [900,1080,1500]) prop(forest,2,x,back+25);
@@ -305,7 +309,27 @@ function addWorkshop(zones: NightMap['zones']) {
   );
 }
 
-export function createSnow(seed: number): NightMap {
+// The nearest empty cell always touches the old graph. Row order breaks ties
+// without drawing from the streams that assign existing landmarks and caches.
+function addWoods(zones: NightMap['zones'], outside: NightZone[], seed: number) {
+  const start = outside[0].cell!;
+  const distance = (p: Cell) => Math.abs(p.x-start.x)+Math.abs(p.y-start.y);
+  const cell = Array.from({length:25}, (_,i)=>({x:i%5,y:Math.floor(i/5)}))
+    .filter(p=>!outside.some(z=>z.cell!.x===p.x && z.cell!.y===p.y))
+    .sort((a,b)=>distance(a)-distance(b))[0];
+  const woods = shell('fn_woods',forest,'树林','拾取枯木，林间旧屋可以安家',cell);
+  woods.background = './assets/firstNight/woods.png';
+  woods.cell = cell;
+  woods.nodeType = 'woods';
+  for (const x of [640,1370,1690]) loot(woods,x,woods.floorY+38,'木材','wood');
+  for (const x of [310,825,1510]) woods.props.push({...ZONE_DEFS[forest].props[0],x,z:woods.zMax-16});
+  const cabin = room(woods,'林间旧屋',1050,house,true,dice(seed^0x574f4f44));
+  zones[woods.id] = woods;
+  zones[cabin.id] = cabin;
+  outside.push(woods);
+}
+
+export function createSnow(seed: number, hunterInvited = false): NightMap {
   const cells = footprint(dice(seed));
   const roll = dice(seed ^ 0x49ac92);
   const fixed: Theme[] = ['start','road','village'];
@@ -327,10 +351,11 @@ export function createSnow(seed: number): NightMap {
     zone.nodeType = theme;
     zone.cell = cell;
     zones[id] = zone;
-    const interior = landscape(zone,theme,dice(seed ^ Math.imul(i+1,0x57ac7221)),extraHome);
+    const interior = landscape(zone,theme,dice(seed ^ Math.imul(i+1,0x57ac7221)),extraHome,hunterInvited);
     if (interior) zones[interior.id] = interior;
     return zone;
   });
+  addWoods(zones,outside,seed);
   for (const a of outside) for (const b of outside) {
     if (adjacent(a.cell!,b.cell!)) connect(a,b);
   }

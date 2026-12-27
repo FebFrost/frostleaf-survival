@@ -19,7 +19,9 @@ function usable({night,player,inventory,runtime,zoneId,anchor,time}:NightSnapsho
       || !Number.isInteger(night.seed) || !night.flags || !night.damage || !Array.isArray(night.weapons)
       || !Array.isArray(inventory.slots) || !Array.isArray(inventory.armor)
       || !player.mags || player.dead || !(player.hp > 0) || typeof player.onGround !== 'boolean'
-      || ![night.elapsed, night.intensity, night.survival.temperature, night.survival.hunger,
+      || (night.wood !== undefined && (!Number.isSafeInteger(night.wood) || night.wood < 0))
+      || (night.clockMinutes !== undefined && (!Number.isFinite(night.clockMinutes) || night.clockMinutes < 0))
+      || ![night.clockMinutes ?? night.elapsed, night.intensity, night.survival.temperature, night.survival.hunger,
         player.x, player.z, player.alt, player.vx, player.vz, player.vAlt, player.vy,
         player.hp, player.maxHp, anchor.x, anchor.z, time].every(Number.isFinite)) return false;
   return Object.values(runtime).every(rt => Array.isArray(rt.monsters) && Array.isArray(rt.drops) &&

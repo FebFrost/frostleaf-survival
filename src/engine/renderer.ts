@@ -1,7 +1,7 @@
 import { nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
 import { RELAY_TOWER } from '../data/relayTower';
 import { NightScenery } from '../firstNight/scenery';
-import { sceneArt } from '../firstNight/sceneArt';
+import { forestFraming, sceneArt } from '../firstNight/sceneArt';
 import { backgroundTravel, roomKey } from '../firstNight/roomView';
 import { tutorialWall } from '../firstNight/tutorialWall';
 import { RoomPainting } from '../firstNight/roomPainting';
@@ -336,6 +336,7 @@ export class HD2DRenderer {
   private skyOverlay = new Graphics();
   private relayLayer?: Container;
   private bgTiling!: TilingSprite;
+  private forestView = false;
   private worldContainer = new Container();
   private groundContainer = new Container(); // Ground plane, AO seams, platform shadows, floorboards
   private depthContainer = new Container(); // Unified Z-sorted layer (props, platforms, player, monsters, loot, drops)
@@ -835,6 +836,7 @@ export class HD2DRenderer {
     this.bgTiling.texture = bgTex;
     // Cover the entire parallax travel with one painting, preserving aspect.
     const travel = Math.max(0, zone.width - VIEWPORT.WIDTH) * backgroundTravel(zone, !!first);
+    this.forestView = !!custom?.forestView;
     const bgScale = Math.max(VIEWPORT.HEIGHT / bgTex.height, (VIEWPORT.WIDTH + travel) / bgTex.width);
     this.bgTiling.tileScale.set(bgScale);
     this.bgTiling.tilePosition.y = zone.zMin - 565 * bgScale;
@@ -859,8 +861,13 @@ export class HD2DRenderer {
 
     // 3. Wall-to-floor AO seam + crisp foreground apron below zMax (protects bottom weapon HUD clarity!)
     const trim = new Graphics();
-    // The lake continues through the horizon, with no wall casting a shadow.
-    if (!customGround || zone.zoneType !== 'outdoor') {
+    if (this.forestView) {
+      // Carry the snow at the tree line onto the dark edge of ground_forest.
+      for (let i = 0; i < 28; i++) {
+        trim.rect(0, zone.zMin - 6 + i, zone.width, 1)
+          .fill({ color: 0xb9ccdf, alpha: .94 * (1 - i / 28) ** 2 });
+      }
+    } else if (!customGround || zone.zoneType !== 'outdoor') {
       trim.rect(0, zone.zMin - 10, zone.width, 10).fill({ color: 0x090d16, alpha: 0.48 });
       trim.rect(0, zone.zMin, zone.width, 8).fill({ color: 0x090d16, alpha: 0.28 });
       trim.rect(0, zone.zMin + 8, zone.width, 10).fill({ color: 0x090d16, alpha: 0.12 });
@@ -1302,6 +1309,10 @@ export class HD2DRenderer {
       this.bgTiling.tilePosition.set(
         -2 - (bg.width * scale - world.viewWidth - 4) * camX / (zone.width - world.viewWidth),
         -2 - (bg.height * scale - world.viewHeight - 4) * (1 - ascent));
+    } else if (this.forestView && this.nightScenery) {
+      const frame = forestFraming(this.nightScenery.zone, world.viewWidth, this.bgTiling.texture.width);
+      this.bgTiling.tileScale.set(frame.scale);
+      this.bgTiling.tilePosition.set(-camX * parallaxRatio - frame.inset, frame.top);
     } else this.bgTiling.tilePosition.x = -camX * parallaxRatio;
 
     // Atmospheric Day/Dusk/Night Sky Grade

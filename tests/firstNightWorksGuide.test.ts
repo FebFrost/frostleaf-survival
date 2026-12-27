@@ -3,8 +3,9 @@ import { MemoryStorage } from '../src/core/save';
 import { CONFIG } from '../src/data/config';
 import { SNOW_ID } from '../src/firstNight/contracts';
 import { nightAtlas, nightMapBody } from '../src/firstNight/uiMap';
-import { worksCue, worksRoute } from '../src/firstNight/worksGuide';
+import { WorksGuide, worksCue, worksRoute } from '../src/firstNight/worksGuide';
 import { FirstNightWorld } from '../src/firstNight/world';
+import { HudController } from '../src/ui/hud';
 
 function session() {
   const w = new FirstNightWorld(new MemoryStorage());
@@ -13,6 +14,34 @@ function session() {
   const enter = (id:string, x:number) => w.enterZoneImmediate(id,x,w.zones[id].floorY);
   return { w,enter };
 }
+
+it('hides the running shutter cue before rendering M without waiting for a frame', () => {
+  const { w, enter } = session();
+  enter('fn_works_control',940);
+  w.night.flags.fn_works_power = true;
+  w.night.worksSeconds = 4.2;
+  // Only the mounted HUD nodes are doubles. No browser, animation frame or clock tick.
+  const label = { textContent: '' };
+  const cue = { hidden: true, style: { setProperty() {} }, querySelector: () => label };
+  const mini = { dataset: {}, querySelector: () => ({ innerHTML: '' }) };
+  const guide = new WorksGuide();
+  Object.assign(guide, { cue, mini });
+  const root = {} as HTMLElement;
+  guide.update(root, w, false);
+  expect(cue.hidden).toBe(false);
+  let hiddenAtRender = false;
+  const hud: HudController = Object.assign(Object.create(HudController.prototype), {
+    firstNight: w, hudRoot: root, worksGuide: guide, toastRoot: {}, sound: { play() {} },
+    renderModal() { hiddenAtRender = cue.hidden; },
+  });
+  hud.toggleMap();
+  expect(hiddenAtRender).toBe(true);
+  expect(cue.hidden).toBe(true);
+  expect(w.night.worksSeconds).toBe(4.2);
+  expect(label.textContent).toBe('5s');
+  guide.update(root, w, false);
+  expect(cue.hidden).toBe(false);
+});
 
 it('marks only discovered shutters and preserves the home on the shared site', () => {
   const { w,enter } = session();

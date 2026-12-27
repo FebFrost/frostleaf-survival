@@ -1,13 +1,23 @@
 import { Assets, Container, Sprite, Texture } from 'pixi.js';
 import type { NightZone } from './contracts';
-import { roomArt } from './roomView';
+import { backgroundTravel, roomArt } from './roomView';
 
-const backdrops = new Set<string>(['cabin_wall', 'frozen_lake', 'ice_ground', ...roomArt]);
+const forestViews = new Set(['woods', 'lumberyard']);
+const backdrops = new Set<string>(['cabin_wall', 'frozen_lake', 'ice_ground', ...roomArt, ...forestViews]);
 const props = ['cabin', 'terminal', 'ration', 'broken_plank'];
 const gear = ['pistol', 'mp5', 'axe', 'crowbar'];
 const loaded = new Map<string, Texture>();
 const pending = new Map<string, Promise<Texture>>();
 const anchors: Record<string, number> = { cabin: .995, ration: 94 / 96, broken_plank: 76 / 78 };
+
+// Fit the whole camera traverse and the sky above the floor. The clear snow
+// below the tree roots and mill feet is hidden by the existing forest ground.
+export function forestFraming(zone: NightZone, viewWidth: number, imageWidth: number) {
+  const inset = 30;
+  const span = viewWidth + Math.max(0, zone.width - viewWidth) * backgroundTravel(zone, true);
+  const scale = Math.max((zone.zMin + 2) / 582, (span + inset + 2) / imageWidth);
+  return { scale, inset, top: zone.zMin - 582 * scale };
+}
 
 // Only local first-night PNGs are resolved here. Other biomes keep the
 // renderer’s existing manifests, including the painted wall door system.
@@ -41,7 +51,7 @@ export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refr
     for (const asset of [...props, ...gear]) void textureFor(asset);
     for (const z of Object.values(zones)) {
       for (const key of [sceneName(z.background), sceneName(z.groundPlane)]) {
-        if (key) void textureFor(key);
+        if (key && !forestViews.has(key)) void textureFor(key);
       }
     }
   }
@@ -59,6 +69,7 @@ export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refr
   }
   return {
     background: bg ? loaded.get(bg) : undefined,
+    forestView: !!bg && forestViews.has(bg) && loaded.has(bg),
     ground: ground ? loaded.get(ground) : undefined,
     fallback: fallback ? loaded.get(fallback) : undefined,
     wall: wall ? loaded.get(wall) : undefined,

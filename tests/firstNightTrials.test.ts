@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FirstNightWorld } from '../src/firstNight/world';
+import { InputManager } from '../src/engine/input';
 import { getTrial } from '../src/firstNight/worksTrial.dev';
 
 function start(name: string) {
@@ -63,7 +64,50 @@ describe('local First Night trial checkpoints', () => {
     expect(sign.x - w.player.x).toBeLessThan(200);
   });
 
-  it.each(['works','cabin','clinic','stairs'])('preserves the %s entrance', name => {
+  it.each(['woods','timber'])('places %s beside unclaimed wood', name => {
+    const w = start(name);
+    expect(w.currentZoneId).toBe('fn_'+name);
+    expect(w.night.wood ?? 0).toBe(0);
+    const bundle = w.getZone().objects.find(o => o.items?.some(i => i.id === 'wood'))!;
+    expect(w.getActiveInteractPrompt()?.id).toBe(bundle.id);
+    expect(w.tryInteract()).toBe(true);
+    expect(w.night.wood).toBe(1);
+    expect(start(name).night.flags[bundle.id]).toBeFalsy();
+  });
+
+  it('keeps the occupied cabin locked', () => {
+    const w = start('hunter');
+    expect(w.currentZoneId).toBe('fn_camp');
+    expect(w.night.flags.hunter_invited).toBeFalsy();
+    expect(w.getActiveInteractPrompt()?.id).toBe('fn_camp_enter');
+    expect(w.tryInteract()).toBe(false);
+    expect(w.transitionState).toBe('none');
+  });
+
+  it('spends collected wood only when lighting the abandoned cabin hearth', () => {
+    const w = start('hearth');
+    const piles = w.getZone().objects.filter(o => o.items?.some(i => i.id === 'wood'));
+    expect(piles.filter(o => w.night.flags[o.id])).toHaveLength(2);
+    expect(w.night.wood).toBe(2);
+    expect(w.getActiveInteractPrompt()?.id).toBe('fn_woods_enter');
+    expect(w.tryInteract()).toBe(true);
+    const idle = new InputManager().sampleAndReset();
+    for (let i=0; i<60; i++) w.step(1/60, idle);
+    expect(w.currentZoneId).toBe('fn_woods_room');
+    const room = w.getZone();
+    const fire = room.objects.find(o => o.kind === 'hearth')!;
+    expect(room.objects.some(o => o.kind === 'home')).toBe(true);
+    w.enterZoneImmediate(room.id,fire.x,fire.z);
+    expect(w.nearFire).toBe(false);
+    expect(w.tryInteract()).toBe(true);
+    expect(w.nearFire).toBe(true);
+    expect(w.tryInteract()).toBe(true);
+    expect(w.nearFire).toBe(false);
+    expect(w.night.wood).toBe(1);
+    expect(start('hearth').night.wood).toBe(2);
+  });
+
+  it.each(['works','cabin','clinic','stairs','siding'])('preserves the %s entrance', name => {
     const w = start(name);
     expect(w.getActiveInteractPrompt()?.kind).toBe('exit');
     expect(w.tryInteract()).toBe(true);

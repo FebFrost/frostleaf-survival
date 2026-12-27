@@ -1,6 +1,8 @@
 import { target } from './rangeTarget';
 import { controlCable } from './controlCable';
 import { trailSign } from './trailSign';
+import { edgeSign } from './edgeSign';
+import { hearthArt } from './hearthArt';
 import { timber } from './hallBarrier';
 import { roomStair, woodenStair } from './woodenStair';
 import { breaker, shutter, worksDoor, workshopEntry } from './worksScenery';
@@ -71,7 +73,11 @@ function supplies(root: Container, o: NightObject, tex: Art): Tick {
   const pile = root.addChild(new Container()); pile.y = 10;
   items.forEach(({ id }, i) => {
     const x = (i - (items.length - 1) / 2) * 43;
-    if (id === 'coat') {
+    if (id === 'wood') {
+      const bundle = nightSprite(root, 'firewood', 52, 39);
+      bundle.anchor.set(.5, .9653);
+      bundle.x = x;
+    } else if (id === 'coat') {
       nightSprite(root, 'coat_field', 64, 64).x = x;
     } else if (id === 'food') {
       nightSprite(root, 'ration', 42, 32).x = x;
@@ -129,14 +135,27 @@ function device(root: Container, o: NightObject, zone: NightZone): Tick {
   };
 }
 
+// The painted thresholds, rather than the canvas edges, sit on the door trigger.
+const shelters: Record<string, [string, number, number]> = {
+  fn_snow_start_room: ['shelter_ranger', 767, 993],
+  fn_siding_room: ['shelter_siding', 770, 998],
+  fn_woods_room: ['shelter_woods', 765, 996],
+};
+
 function cabin(root: Container, ex: NightZone['exits'][number], home: boolean, theme?: string): Tick {
   foot(root, 164);
-  const house = nightSprite(root, 'cabin', 315, 220);
-  // Same footprint, cold unoccupied windows and a thematic gable sign.
-  house.tint = home || ex.requires?.length ? 0xffffff : 0x9ab5d3;
-  if (theme === 'siding') house.tint = 0xc6d6ed;
+  const shelter = shelters[ex.targetZone];
+  const hunter = ex.targetZone === 'fn_camp_room';
+  if (shelter) {
+    const [asset, x, y] = shelter;
+    nightSprite(root, asset, 324, 216).anchor.set(x / 1536, y / 1024);
+  } else {
+    const house = nightSprite(root, 'cabin', 315, 220);
+    house.tint = hunter || home || ex.requires?.length ? 0xffffff : 0x9ab5d3;
+  }
   const crest = pen(root);
-  crest.y = -155;
+  crest.label = 'cabin-crest';
+  crest.y = shelter ? -150 : -155;
   if (home) {
     line(crest, [-16, 2, 0, -11, 16, 2], 0xffffff, 4);
     crest.rect(-10, 0, 20, 11).fill(0xffffff).rect(-3, 3, 6, 9).fill(ink);
@@ -145,6 +164,21 @@ function cabin(root: Container, ex: NightZone['exits'][number], home: boolean, t
   } else if (theme === 'relay') {
     for (const d of [-1, 1]) line(crest, [d * 9, -9, d * 15, -2, d * 9, 6], ice, 3);
     crest.circle(0, -2, 4).fill(ice);
+  }
+  if (shelter) return s => { crest.tint = s.home?.zoneId === ex.targetZone ? green : gold; };
+  if (hunter) {
+    const lock = pen(root);
+    lock.label = 'hunter-lock';
+    lock.position.set(16, -54);
+    lock.roundRect(-4, -10, 8, 11, 4).stroke({ color: ink, width: 4 });
+    lock.roundRect(-4, -10, 8, 11, 4).stroke({ color: 0xb4c3ce, width: 2 });
+    lock.roundRect(-7, -4, 14, 11, 2).fill(0xd39a4a).stroke({ color: ink, width: 2 });
+    lock.rect(-1, -1, 2, 5).fill(ink);
+    return s => {
+      lock.visible = !s.flags.hunter_invited;
+      crest.visible = home && !lock.visible;
+      crest.tint = s.home?.zoneId === ex.targetZone ? green : gold;
+    };
   }
   const opening = pen(root);
   opening.position.set(-22, -15);
@@ -238,12 +272,18 @@ export class NightScenery {
   private roots: Container[] = [];
   private ticks: Tick[] = [];
   handlesExit(ex: NightZone['exits'][number]) {
-    return roomStair(this.zone, ex) || worksDoor(ex) || ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
+    return roomStair(this.zone, ex) || worksDoor(ex) || ex.kind === 'edge' || ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
   }
   constructor(readonly zone: NightZone, l: Layers) {
 
     const floor = l.ground.addChild(new Container());
     this.roots.push(floor);
+    if (zone.id === 'fn_timber') {
+      // Part of the backdrop, behind every walkable lane and the axe platform.
+      const pile = nightSprite(floor, 'log_pile', 264, 88);
+      pile.anchor.set(.5, .9844);
+      pile.position.set(1350, 510);
+    }
     const place = (x: number, z: number, alt = 0) => {
       const root = l.depth.addChild(new Container());
       this.roots.push(root);
@@ -273,6 +313,13 @@ export class NightScenery {
       const z = ex.kind === 'door' ? (front ? zone.zMax : zone.zMin) : ex.z ?? zone.zMin + 12;
       if (ex.kind === 'hatch' || ex.kind === 'edge') {
         light(ex.x, ex.kind === 'edge' ? zone.zMin - 48 : z, 72, gold, .47).nightOnly = true;
+      }
+      if (ex.kind === 'edge') {
+        const root = place(ex.x, zone.zMin + 14);
+        root.scale.set(1);
+        root.zIndex = root.y;
+        edgeSign(root, ex.x < zone.width / 2 ? -1 : 1);
+        continue;
       }
       if (ex.kind === 'hatch') {
         const d = ex.label.startsWith('↓') ? 1 : -1;
@@ -305,7 +352,13 @@ export class NightScenery {
       if (zone.zoneType === 'outdoor') {
         root.scale.set(l.scale(z) * 1.11);
         this.ticks.push(cabin(root, ex, house, zone.nodeType));
-        if (house || ex.requires?.length) for (const d of [-1, 1])
+        if (shelters[ex.targetZone]) {
+          const windows = [-1, 1].map(d => light(ex.x + d * 75 * root.scale.x,
+            z - 79 * root.scale.y, 98, 0xff9235, 0));
+          this.ticks.push(s => {
+            for (const window of windows) window.intensity = s.flags[ex.targetZone + '_hearth'] ? .65 : 0;
+          });
+        } else if (house || ex.requires?.length || ex.targetZone === 'fn_camp_room') for (const d of [-1, 1])
           light(ex.x + d * 75 * root.scale.x, z - 79 * root.scale.y, 104, 0xff9235, .65);
       } else if (ex.requires?.length) {
         const lamp = light(ex.x, root.y - 177 * root.scale.y, 100, red, .85);
@@ -348,6 +401,9 @@ export class NightScenery {
         case 'sign':
           if (!trailSign(root, o, zone)) post(root, o, zone, l.tex);
           if (!zone.tutorial) light(root.x, root.y - 65, 84, gold, .46).nightOnly = true;
+          break;
+        case 'hearth':
+          this.ticks.push(hearthArt(root, o, light(o.x, root.y - 52 * root.scale.y, 235, 0xff933a, 0)));
           break;
         case 'fire': {
           foot(root, 40);

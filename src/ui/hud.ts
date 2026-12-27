@@ -8,6 +8,7 @@ import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DE
 import { QUEST_DEFS } from '../data/quests';
 import { ZONE_DEFS, ZONE_LIST } from '../data/zones';
 import { nightAtlas, nightMapBody } from '../firstNight/uiMap';
+import { mapMark } from '../firstNight/mapMarks';
 import { miniGate, WorksGuide } from '../firstNight/worksGuide';
 import type { GameEvent, MonsterKind } from '../core/types';
 import type { GameWorld } from '../core/world';
@@ -368,6 +369,8 @@ export class HudController {
     if (this.nightLock === 'falling' && kind === 'debug') return;
     this.sound.play('ui_click', 0.45);
     this.activeModal = kind;
+    // The map can pause the next HUD tick. Hide the route cue before the modal appears.
+    if (kind === 'map' && this.firstNight) this.worksGuide.update(this.hudRoot, this.firstNight, true);
     this.renderModal();
     this.notifyBlocking();
   }
@@ -817,9 +820,10 @@ export class HudController {
       const rect = `<rect x="${nx - 9}" y="${ny - 4.5}" width="18" height="9" rx="1" fill="${fill}" stroke="${isCur ? '#ff4754' : 'rgba(255,255,255,0.34)'}" stroke-width="${isCur ? 1.8 : 0.9}" />`;
       if (!atlas) return rect;
       const home = atlas.base?.id === z.id;
-      const mark = home ? '家' : z.id === 'fn_village' ? '村' : '';
-      return `<g><title>${isCur ? atlas.current.name : z.name}</title>${rect}${mark ?
-        `<text x="${nx}" y="${ny + 3}" text-anchor="middle" font-size="9" font-weight="bold" fill="${isCur ? '#14181d' : home ? '#58e39a' : '#fff'}">${mark}</text>` : ''}</g>`;
+      const mark = mapMark(z.id, home, nx, ny);
+      const tile = mark ? `<rect x="${nx - 10}" y="${ny - 6.5}" width="20" height="13" rx="1"
+        fill="#101217" stroke="${isCur ? '#ff4754' : visited ? '#aaa' : '#555'}" stroke-width="${isCur ? 1.8 : 0.9}" />` : rect;
+      return `<g><title>${home ? '家 · ' : ''}${isCur ? atlas.current.name : z.name}</title>${tile}${mark}</g>`;
     }).join('');
 
     const gate = siding && this.firstNight ? miniGate(this.firstNight.night, cx+siding.x*dx,cy+siding.y*dy) : '';

@@ -1,7 +1,7 @@
 import type { ZoneDef, ExitDef, WeaponId } from '../core/types';
 
-export type NightItem = WeaponId | 'food' | 'coat' | 'medicine' | 'grenade' | 'ammo_45' | 'ammo_9mm' | 'material';
-export type NightKind = 'loot' | 'switch' | 'shutter' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'home' | 'sign';
+export type NightItem = WeaponId | 'food' | 'coat' | 'medicine' | 'grenade' | 'ammo_45' | 'ammo_9mm' | 'material' | 'wood';
+export type NightKind = 'loot' | 'switch' | 'shutter' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'hearth' | 'home' | 'sign';
 export interface NightPoint { x:number; z:number; alt?:number }
 export interface NightObject extends NightPoint {
   id:string; kind:NightKind; label:string; hint?:string;
@@ -27,6 +27,9 @@ export interface NightState {
   weapons:WeaponId[]; hasCoat:boolean; coat:boolean; food:number; survival:SurvivalState;
   home:NightSpawn|null; elapsed:number; deaths:number; completed:boolean;
   worksSeconds?:number;
+  wood?:number;
+  /** Game minutes since D1 06:00, including fractional progress. */
+  clockMinutes?:number;
   stage:'collect'|'home'|'survive'|'complete'; intensity:number;
 }
 export const NIGHT_MANUAL_SLOTS = ['manual','manual2','manual3'] as const;

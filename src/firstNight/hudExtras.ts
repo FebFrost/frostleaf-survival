@@ -9,8 +9,10 @@ import './hudExtras.css';
 export function dawnCountdown(world: FirstNightWorld) {
   if (world.night.stage !== 'survive') return '';
   const remaining = Math.max(0, Math.ceil(world.remaining));
-  const clock = [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2,'0')).join(':');
-  return '距天亮 ' + clock;
+  const hours = Math.floor(remaining / 60);
+  const minutes = remaining % 60;
+  if (!hours) return `距天亮 ${minutes}分钟`;
+  return minutes ? `距天亮 ${hours}时${minutes}分` : `距天亮 ${hours}小时`;
 }
 
 export function nightObjective(world: FirstNightWorld) {

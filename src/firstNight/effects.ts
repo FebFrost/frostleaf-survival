@@ -20,6 +20,13 @@ export function nightEffects(world: FirstNightWorld, hud: HudController) {
   dawn.hidden = true;
   layer.append(frost, hint, dawn);
   document.getElementById('hud-root')!.before(layer);
+  // Cover the entire viewport, including the HUD, toasts and letterbox margins.
+  const sleep = document.createElement('div');
+  sleep.className = 'journey-sleep';
+  sleep.hidden = true;
+  sleep.setAttribute('aria-hidden', 'true');
+  sleep.addEventListener('contextmenu', e => e.preventDefault());
+  document.body.append(sleep);
   let previous = world.night;
   let finished = previous.completed;
   let hp = world.player.hp;
@@ -36,6 +43,14 @@ export function nightEffects(world: FirstNightWorld, hud: HudController) {
   sizes.observe(layer);
   return (dt: number) => {
     const n = world.night, p = world.player;
+    // No CSS interpolation: the world owns both the blackout and its commit frame.
+    if (world.sleeping) {
+      sleep.style.opacity = String(world.sleepAlpha);
+      sleep.hidden = false;
+    } else if (!sleep.hidden) {
+      sleep.hidden = true;
+      sleep.style.removeProperty('opacity');
+    }
     if (previous !== n) {
       previous = n;
       finished = n.completed;

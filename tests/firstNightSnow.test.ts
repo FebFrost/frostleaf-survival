@@ -25,7 +25,7 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
     const {zones,spawn} = createSnow(seed);
     const all = Object.values(zones);
     const outside = all.filter(z=>z.cell);
-    expect(outside.length>=10 && outside.length<=16).toBe(true);
+    expect(outside.length>=11 && outside.length<=17).toBe(true);
     expect(new Set(outside.map(z=>z.nodeType)).size).toBe(outside.length);
     const cells = outside.map(z=>z.cell!.y*5+z.cell!.x);
     expect(new Set(cells).size).toBe(cells.length);
@@ -33,10 +33,14 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
     expect(zones.fn_village.cell).toEqual({x:4,y:2});
     if (all.some(z=>z.objects.some(o=>String(o.kind)==='save'))) throw Error('Physical save point');
     const homes = all.filter(z=>z.objects.some(o=>o.kind==='home'));
-    expect([2,3]).toContain(homes.length);
+    expect(homes.map(z=>z.id).sort()).toEqual(['fn_siding_room','fn_snow_start_room','fn_woods_room']);
     expect(homes.some(z=>z.exits[0].targetZone===spawn.zoneId)).toBe(true);
     for (const z of homes) {
-      expect(z.objects.map(o=>o.kind)).toEqual(expect.arrayContaining(['fire','loot']));
+      expect(z.objects.map(o=>o.kind)).toContain('loot');
+      const hearth = z.objects.find(o=>o.kind==='hearth')!;
+      expect(hearth?.id).toBe(z.id+'_hearth');
+      expect(z.objects.some(o=>o.kind==='fire') || z.lights.some(l=>l.flicker)).toBe(false);
+      expect(Math.abs(hearth.x-z.objects.find(o=>o.kind==='home')!.x)).toBeGreaterThan(2*CONFIG.INTERACT_RADIUS);
     }
     clear(zones[spawn.zoneId],spawn);
     const visited = new Set([spawn.zoneId]);
@@ -81,10 +85,14 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
         if (doors.some(b=>b!==e && Math.abs(e.x-b.x)<=(e.width+b.width)*0.68)) throw Error('Overlapping '+e.id);
       }
     }
-    // With east locked, every room must still be reachable from the west.
+    // With the shortcut locked, the hunter's private cabin is the only exception.
     const open = new Set([spawn.zoneId]);
     for (const id of open) for (const e of zones[id].exits) if (!e.requires?.length) open.add(e.targetZone);
-    expect(open.size).toBe(all.length);
+    expect(all.filter(z=>!open.has(z.id)).map(z=>z.id)).toEqual(['fn_camp_room']);
+    const woods=zones.fn_woods.cell!;
+    const radius=Math.abs(woods.x-2)+Math.abs(woods.y-2);
+    for(let i=0;i<25;i++) if(Math.abs(i%5-2)+Math.abs(Math.floor(i/5)-2)<radius && !cells.includes(i))
+      throw Error('Closer empty cell for woods in seed '+seed);
   }
   expect(layouts.size).toBeGreaterThan(500);
 },15000);
@@ -120,13 +128,14 @@ it('uses real interaction prompts to traverse every sample exit, claim homes and
     expect(world.night.home).toBeNull();
     for (const z of Object.values(world.zones).filter(z=>!z.tutorial)) {
       for (const e of z.exits) {
-        if (e.id==='fn_siding_works_east' || e.id==='fn_works_east') {
-          expect(e.requires).toEqual(['fn_works_passed']);
+        if (e.id==='fn_siding_works_east' || e.id==='fn_works_east' || e.id==='fn_camp_enter') {
+          const flag=e.id==='fn_camp_enter' ? 'hunter_invited' : 'fn_works_passed';
+          expect(e.requires).toEqual([flag]);
           world.enterZoneImmediate(z.id,e.x,e.z);
-          world.night.flags.fn_works_passed=false;
+          world.night.flags[flag]=false;
           expect(world.tryInteract()).toBe(false);
           expect(world.transitionState).toBe('none');
-          world.night.flags.fn_works_passed=true;
+          world.night.flags[flag]=true;
         }
         if (e.kind==='door') {
           for (const depth of [z.floorY,z.zMin+31,z.zMin+30]) {
@@ -177,6 +186,54 @@ function route(w: FirstNightWorld) {
   }
   return {walk,use};
 }
+
+it('walks to every wood pile without an axe or jump and keeps each pile spent on load', () => {
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.startNew(1217);
+  const {walk,use}=route(w);
+  const ids:string[]=[];
+  for (const [id,xs] of Object.entries({
+    fn_snow_start:[680], fn_road:[810], fn_woods:[640,1370,1690], fn_timber:[580,1090,1660],
+  })) {
+    const z=w.zones[id];
+    w.enterZoneImmediate(id,id===SNOW_ID ? 545 : 165,z.floorY);
+    for (const x of xs) {
+      // Follow the centre aisle around the low timber platform in the front lane.
+      if (id==='fn_timber' && x===1660) { walk(1150,z.floorY); walk(x,z.floorY); }
+      walk(x,z.floorY+38);
+      const key=id+'_cache_'+x;
+      expect(w.getActiveInteractPrompt()?.id).toBe(key);
+      expect(w.player.alt).toBe(0);
+      use(id);
+      ids.push(key);
+      expect(w.night.wood).toBe(ids.length);
+      expect(w.tryInteract()).toBe(false);
+    }
+  }
+  expect(w.night.weapons).not.toContain('axe');
+  expect(w.saveManual()).toBe(true);
+  w.startNew(8430);
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.night.wood).toBe(8);
+  for (const id of ids) expect(w.night.flags[id],id).toBe(true);
+});
+
+it('allows a saved visitor to leave the occupied cabin but not enter again', () => {
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.startNew(8429);
+  w.enterZoneImmediate('fn_camp_room',440,560);
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.night.flags.hunter_invited).toBeFalsy();
+  const {walk,use}=route(w);
+  walk(440,500); use('fn_camp');
+  const door=w.getZone().exits.find(e=>e.id==='fn_camp_enter')!;
+  expect(door.hint).toContain('有人居住');
+  walk(door.x,door.z!);
+  expect(w.getActiveInteractPrompt()?.id).toBe(door.id);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.transitionState).toBe('none');
+});
 
 it('walks from the snow entrance to the first home, saves and returns via the village and north junction', () => {
   const w = new FirstNightWorld();
@@ -311,10 +368,18 @@ it('keeps small rooms on the parent site and the middle walkway clear of furnitu
 });
 
 it('enters and leaves every snowfield cabin variant and reaches its supplies without jumping', () => {
-  const w=new FirstNightWorld();
+  const w=new FirstNightWorld(new MemoryStorage());
   const seen=new Set<string>();
   for (const {seed} of SNOW_SAMPLES) {
     w.startNew(seed);
+    if (seed===8429) {
+      // The old shelter variant only reappears when loading an existing home.
+      w.enterZoneImmediate('fn_camp_room',440,560);
+      w.night.home={zoneId:'fn_camp_room',x:306,z:527};
+      expect(w.saveManual()).toBe(true);
+      expect(w.continueGame('manual')).toBe(true);
+      expect(w.night.flags.hunter_invited).toBe(true);
+    } else w.night.flags.hunter_invited=true;
     const {walk,use}=route(w);
     for (const room of Object.values(w.zones).filter(z=>!z.tutorial && z.background.endsWith('/cabin_room_v2.png'))) {
       seen.add(room.id+'/'+room.nodeType);
@@ -340,7 +405,7 @@ it('enters and leaves every snowfield cabin variant and reaches its supplies wit
     }
   }
   expect([...seen]).toEqual(expect.arrayContaining(['fn_snow_start_room/shelter','fn_village_house/interior',
-    'fn_camp_room/shelter','fn_camp_room/interior',
+    'fn_camp_room/shelter','fn_camp_room/interior','fn_woods_room/shelter',
     'fn_siding_room/shelter','fn_relay_room/interior','fn_farm_room/interior']));
 });
 

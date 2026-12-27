@@ -29,7 +29,7 @@ async function bootstrap() {
   const hud = new HudController(world,sound);
   const effects = nightEffects(world,hud);
   const hudRoot = document.getElementById('hud-root')!;
-  const locked = () => world.falling || world.player.dead;
+  const locked = () => world.falling || world.player.dead || world.sleeping;
   function syncInput() {
     const blocked = locked() || hud.isBlocked();
     if (input.uiBlocked !== blocked) input.uiBlocked = blocked;
@@ -40,7 +40,7 @@ async function bootstrap() {
   input.onToggleInventory = () => { if (!locked()) hud.toggleInventory(); };
   input.onToggleMap = () => { if (!locked()) hud.toggleMap(); };
   input.onToggleDebug = () => { if (!locked()) hud.toggleDebug(); };
-  input.onTogglePause = () => hud.togglePauseOrClose();
+  input.onTogglePause = () => { if (!world.sleeping) hud.togglePauseOrClose(); };
   if (trial?.prepare) {
     trial.prepare(world);
     hud.loadNightSave('manual');
@@ -51,7 +51,7 @@ async function bootstrap() {
   for (const event of ['keydown','pointerdown']) window.addEventListener(event, () => sound.unlock(), {once:true});
   window.addEventListener('keydown', event => {
     if (event.code === 'KeyT' && !event.repeat && !event.ctrlKey && !event.metaKey &&
-      !hud.isBlocked() && !settings.resolve(event.code)) world.eat();
+      !locked() && !hud.isBlocked() && !settings.resolve(event.code)) world.eat();
   });
 
   Object.defineProperty(window,'__FIRST_NIGHT_STATE__',{value: () => {
@@ -62,6 +62,7 @@ async function bootstrap() {
       fallPit:world.fallPit, falling:world.falling, fallDepth:world.fallDepth, deathReason:world.deathReason,
       interaction:world.getActiveInteractPrompt(), objective:world.objective, hint:world.hint,
       nearFire:world.nearFire, remaining:world.remaining, resting:world.resting,
+      sleeping:world.sleeping, sleepAlpha:world.sleepAlpha,
       time:world.time, clock:world.getClockString(), day:world.dayCount, equipped:equippedId(world),
       camera:{ x:world.cameraX, y:world.cameraY, zoom:world.cameraZoom }, viewport:VIEWPORT,
       inventory:world.inventory.serialize(), transitionState:world.transitionState,
@@ -73,6 +74,7 @@ async function bootstrap() {
   renderer.app.ticker.add(ticker => {
     const dt = Math.min(ticker.deltaMS/1000,0.05);
     const snapshot = input.sampleAndReset();
+    const previousDay = world.dayCount;
     if (!hud.isBlocked()) world.step(dt,snapshot);
     syncInput();
     const events = world.drainEvents();
@@ -83,6 +85,8 @@ async function bootstrap() {
     const z = world.getZone();
     sound.updateSceneAudio(dt,z.zoneType,z.biome,z.isSafe,z.weather==='blizzard',world.getNightFactor(),hud.titleOpen);
     renderer.render(world,dt);
+    // Commit both parts of the HUD clock on the dawn frame, even between HUD ticks.
+    if (world.dayCount !== previousDay) hud.forceHudRefresh();
     hud.update(dt);
     effects(dt);
   });

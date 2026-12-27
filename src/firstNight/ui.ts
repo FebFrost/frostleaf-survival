@@ -11,6 +11,7 @@ import { temperatureBand, temperatureTrend, hungerBand, FROST_THRESHOLD } from '
 import type { FirstNightWorld } from './world';
 import { NIGHT_SLOTS, type NightSlot } from './contracts';
 import { mountNightBag } from './nightBag';
+import { dawnCountdown } from './hudExtras';
 import { nightMap, localRoute } from './uiMap';
 
 type Panel = 'pause' | 'map' | 'inventory' | 'load' | null;
@@ -20,7 +21,6 @@ const btn = (action:string, text:string, disabled=false, cls='') =>
   `<button class="${cls}" data-do="${action}" ${disabled ? 'disabled' : ''}>${text}</button>`;
 const pic = (id:string) => `<img src="./assets/ui/${id}.png" alt="">`;
 const escapeText = (value:unknown) => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const time = (n:number) => [Math.floor(n/60), n%60].map(v => String(v).padStart(2,'0')).join(':');
 
 export class FirstNightUI {
   titleOpen = true;
@@ -251,7 +251,7 @@ export class FirstNightUI {
       <b class="${rate<0?'cold':rate>0?'hot':''}">${['↓↓','↓','→','↑','↑↑'][rate+2]}</b>　
       <span class="${h}">${({hungry:'饥饿',normal:'饱食',full:'充足'})[h]} ${Math.ceil(s.hunger)}</span>
       ${w.nearFire?'　火堆':n.coat?'　防寒衣':''}`);
-    this.write('goal',`<small>${n.home&&!n.completed?'距天亮 '+time(Math.ceil(Math.max(0,w.remaining))):w.getClockString()}</small> ${w.objective}`);
+    this.write('goal',`<small>${dawnCountdown(w) || w.getClockString()}</small> ${w.objective}`);
     if (p.dead) {
       this.write('hint','返回' + (n.home?'家':'安全点') + '　' + Math.max(0,p.respawnTimer).toFixed(1) + ' 秒');
       this.write('tools','');

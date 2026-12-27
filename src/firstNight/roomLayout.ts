@@ -6,7 +6,9 @@ const doorX = 440;
 const stairX = 725;
 const stairZ = 524;
 
-export function furnishRoom(out: NightZone, room: NightZone, x: number, home: boolean, roll: (n:number)=>number) {
+export function furnishRoom(out: NightZone, room: NightZone, x: number, homeLayout: boolean, roll: (n:number)=>number, occupied = false) {
+  // Occupancy changes access, never the seeded furniture or old cache keys.
+  const home = homeLayout && !occupied;
   const clinic = out.nodeType === 'clinic';
   const village = out.nodeType === 'village';
   Object.assign(room, {
@@ -17,26 +19,26 @@ export function furnishRoom(out: NightZone, room: NightZone, x: number, home: bo
   });
   const z = out.zMin;
   out.exits.push({id:out.id+'_enter',kind:'door',x,z,width:105,targetZone:room.id,
-    targetX:doorX,targetZ:landingZ,label:'进入'+room.name+(home ? ' · 可安家':'')});
-  out.lights.push({x,y:z-75,z,radius:180,color:home ? 0xffc56a : 0x87c4d4,intensity:0.78});
+    targetX:doorX,targetZ:landingZ,label:occupied ? '猎人小屋 · 有人居住' : '进入'+room.name+(home ? ' · 可安家':''),
+    ...(out.nodeType==='camp' ? {requires:['hunter_invited'],hint:'有人居住'} : {})});
+  out.lights.push({x,y:z-75,z,radius:180,color:occupied ? 0xffc56a : 0x87c4d4,intensity:home ? 0.32 : 0.78});
   room.exits.push({id:room.id+'_leave',kind:'door',x:doorX,z:room.zMin,width:90,
     targetZone:out.id,targetX:x,targetZ:z+60,label:'返回'+out.name});
-  room.lights.push({x:440,y:352,radius:330,color:clinic ? 0xbce2ff : 0xffd29c,intensity:0.55});
+  room.lights.push({x:440,y:352,radius:330,color:clinic ? 0xbce2ff : home ? 0xc0d8e6 : 0xffd29c,intensity:0.55});
 
   // Keep the original slot keys (once based on world X), even when moved upstairs.
   function cache(key:number, x:number, z:number, label:string, id:NightItem, count=1) {
     room.objects.push({id:room.id+'_cache_'+key,kind:'loot',label,x,z,items:[{id,count}]});
   }
-  if (home) {
+  if (homeLayout) {
     room.props.push({type:'bed',x:152,z:518,width:238,height:78});
     // The ranger's stairs occupy this bay. Elsewhere keep the emergency kit
     // within reach on the floor in front of the breakable table.
     if (out.nodeType !== 'start') room.props.push({type:'table',x:734,z:516,width:157,height:68});
-    room.objects.push(
+    if (home) room.objects.push(
       {id:room.id+'_home',kind:'home',x:306,z:527,label:'床边终端',hint:'免费安家 · 可更换'},
-      {id:room.id+'_fire',kind:'fire',x:569,z:521,label:'炉火'},
+      {id:room.id+'_hearth',kind:'hearth',x:569,z:521,label:'壁炉'},
     );
-    room.lights.push({x:569,y:473,z:521,radius:235,color:0xff933a,intensity:0.92,flicker:true});
     cache(840,76,573,'储粮箱','food',1+roll(2));
     cache(1290,765,552,'应急箱',roll(2)?'medicine':'material',2);
   } else if (village) {

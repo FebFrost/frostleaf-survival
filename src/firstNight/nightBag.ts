@@ -11,7 +11,7 @@ const names = { axe: '手斧', pistol: '手枪', mp5: '步枪', crowbar: '撬棍
 const image = (src: string) => `<img src="${src}" alt="">`;
 const escape = (text: string) => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
-function nightBag(w: FirstNightWorld): BagModel {
+export function nightBag(w: FirstNightWorld): BagModel {
   const { night: n, inventory: inv, player: p } = w;
   const held = equippedId(w), main = handWeapon(w, 'main'), off = handWeapon(w, 'off');
   const items: BagItem[] = [];
@@ -53,6 +53,11 @@ function nightBag(w: FirstNightWorld): BagModel {
       : [AMMO_NAMES[id], `持${id === 'ammo_45' ? '手枪' : '步枪'}时按 ${keyLabel('KeyR')} 装填。`];
     items.push({ id, name, count, group: id === 'material' ? 'material' : 'ammo', image: image(ITEM_DEFS[id].icon), description });
   }
+  const wood = n.wood ?? 0;
+  if (wood > 0) items.push({
+    id: 'wood', name: '木材', count: wood, group: 'material', image: image('./assets/firstNight/firewood.png'),
+    description: `靠近壁炉按 ${keyLabel('KeyE')}，消耗 1 份木材生火取暖。`,
+  });
   for (const item of items) {
     if (n.unreadItems?.some(id => id === item.id)) item.onRead = () => acknowledgeItem(n,item.id);
   }
@@ -81,7 +86,7 @@ function quests(w: FirstNightWorld) {
     ${row('第一夜 · ' + w.getZone().name, w.hint, w.objective, completed)}
     ${row('收集物资', supplies, stage === 'collect' ? '进行中' : '已集齐', stage !== 'collect')}
     ${row('设立第一个家', home ? w.zones[home.zoneId].name : '进入雪原木屋，靠近床边的屋标。', home ? '已设立' : '待设立', !!home)}
-    ${row('活到次日清晨', '安家后可在床边休息，移动即可起身。', completed ? '已完成' : home ? '剩余 ' + Math.ceil(w.remaining) + ' 秒' : '待安家', completed)}
+    ${row('活到次日清晨', '拾柴点燃壁炉取暖，安家后可在床边睡到天亮。', completed ? '已完成' : home ? '清晨 06:00' : '待安家', completed)}
   </div>`;
 }
 

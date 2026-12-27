@@ -1,3 +1,11 @@
+.journey-sleep {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #000;
+  cursor: none;
+  touch-action: none;
+}
 .journey-effects {
   position: absolute;
   inset: 0;

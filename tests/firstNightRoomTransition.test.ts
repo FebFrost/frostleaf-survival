@@ -20,6 +20,48 @@ function setup(storage = new MemoryStorage()) {
   return {w,storage,step,slot};
 }
 
+it('keeps old hunter homes invited through a move but does not invite an old guest', () => {
+  const {w,storage,slot,step} = setup();
+  w.startNew(8429); // The camp at this seed had a bed terminal in v1.
+  const camp = 'fn_camp_room';
+  w.enterZoneImmediate(camp,306,527);
+  w.night.stage = 'home';
+  expect(w.saveManual()).toBe(true);
+  const old = slot();
+  delete old.night.clockMinutes;
+  delete old.night.wood;
+  storage.setItem(key('manual'),JSON.stringify(old));
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.tryInteract()).toBe(false);
+  w.enterZoneImmediate(camp,440,500);
+  expect(w.tryInteract()).toBe(true);
+  step(45);
+  expect(w.currentZoneId).toBe('fn_camp');
+  const door = w.getZone().exits.find(e=>e.targetZone===camp)!;
+  w.enterZoneImmediate('fn_camp',door.x,door.z);
+  expect(w.hint).not.toContain('进入木屋');
+  expect(w.getActiveInteractPrompt()?.sublabel).toBe('有人居住');
+  expect(w.tryInteract()).toBe(false);
+
+  old.night.home = {zoneId:camp,x:306,z:527};
+  old.night.stage = 'complete';
+  old.night.completed = true;
+  storage.setItem(key('manual'),JSON.stringify(old));
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.night.clockMinutes).toBe(1440);
+  expect(w.night.flags.hunter_invited).toBe(true);
+  expect(w.getActiveInteractPrompt()?.id).toBe(camp+'_home');
+  const bed = w.zones[cabin].objects.find(o=>o.kind==='home')!;
+  w.enterZoneImmediate(cabin,bed.x,bed.z);
+  expect(w.tryInteract()).toBe(true);
+  expect(w.saveManual('manual2')).toBe(true);
+  expect(w.continueGame('manual2')).toBe(true);
+  w.enterZoneImmediate('fn_camp',door.x,door.z);
+  expect(w.tryInteract()).toBe(true);
+  step(45);
+  expect(w.currentZoneId).toBe(camp);
+});
+
 it.each([[905,490],[658,615],[1242,640],[658,590]])('migrates the old control-room player and checkpoint at %i,%i without losing the switch or supplies', (x,z) => {
   const {w,storage,slot,step} = setup();
   const room = w.zones.fn_control;
@@ -286,6 +328,8 @@ it.each([cabin,'fn_camp_room','fn_clinic_room',house])('relocates old v1 %s save
   old.night.flags.fn_save = old.night.flags[house+'_cache_1230'] = true;
   old.night.stage = 'survive';
   old.night.elapsed = 59;
+  delete old.night.clockMinutes;
+  delete old.night.wood;
   old.night.food = 4;
   Object.assign(old.player,{x:1230,z:556,alt:152});
   const raw = JSON.stringify(old);
@@ -297,6 +341,8 @@ it.each([cabin,'fn_camp_room','fn_clinic_room',house])('relocates old v1 %s save
   expect(w.currentZoneId).toBe(id);
   expect(w.getActiveInteractPrompt()).toBeNull();
   expect(w.night).toMatchObject({stage:'survive',elapsed:59,food:4,home:{zoneId:cabin,x:bed.x,z:bed.z}});
+  expect(w.night.clockMinutes).toBeCloseTo(956);
+  expect(w.night.wood).toBe(0);
   expect(storage.getItem(key('manual'))).toBe(raw);
   const loft = w.zones[house+'_loft'], bag = loft.objects.find(o=>o.kind==='loot')!;
   w.enterZoneImmediate(loft.id,bag.x,bag.z);

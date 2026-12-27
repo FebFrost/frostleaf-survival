@@ -1,3 +1,10 @@
+@container (width < 790px) {
+  .night-hud .hud-top-right:not(.stair-hud) .minimap-box:has([data-mark]) {
+    transform: scale(1.18);
+    transform-origin: right center;
+  }
+}
+
 .fn-atlas {
   --route-gap: 16px;
   --route-ink: rgba(255, 255, 255, .4);

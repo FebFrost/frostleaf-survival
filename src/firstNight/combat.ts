@@ -17,6 +17,7 @@ export function nightCombat(world: GameWorld): world is CombatWorld {
 export const AMMO_NAMES: Record<AmmoId, string> = { ammo_45: '手枪弹', ammo_9mm: '步枪弹' };
 export const NIGHT_WEAPONS: Record<WeaponId, WeaponDef> = {
   ...WEAPON_DEFS,
+  axe: { ...WEAPON_DEFS.axe, name: '手斧' },
   pistol: { ...WEAPON_DEFS.pistol, name: '手枪', description: '使用手枪弹，单发射击。右键切换瞄准，等待准星收紧。',
     spreadMax: 0.21, spreadMin: 0.014, shrinkRate: 0.32 },
   mp5: { ...WEAPON_DEFS.mp5, name: '步枪', description: '使用步枪弹，按住左键连射。短点射更准。',
