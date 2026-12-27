@@ -169,7 +169,8 @@ it('keeps dead hands unchanged and loads only rifle rounds for sustained fire',(
   tick(w,110);
   expect(w.player.mags.mp5).toBe(30);
   expect(w.inventory.getCount('ammo_9mm')).toBe(3);
-  tick(w,13,{leftHeld:true,aimScreen:aim(w,660)});
+  tick(w,1,{leftClickJustPressed:true,leftHeld:true,aimScreen:aim(w,660)});
+  tick(w,12,{leftHeld:true,aimScreen:aim(w,660)});
   expect(w.player.mags.mp5).toBe(27);
   expect(w.inventory.getCount('ammo_45')).toBe(16);
   expect(w.player.mags.pistol).toBe(8);

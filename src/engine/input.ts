@@ -22,6 +22,7 @@ export class InputManager {
   private weaponSlotJustPressed: 1 | 2 | 3 | 4 | null = null;
   private weaponWheelDelta = 0;
 
+  private leftPressScreen?: InputSnapshot['aimScreen'];
   private pointer?: { x: number; y: number };
   private canvas?: HTMLCanvasElement;
 
@@ -122,6 +123,8 @@ export class InputManager {
       if (this.uiBlocked) return;
       this.pointer = { x: e.clientX, y: e.clientY };
       if (e.button === 0) {
+        // Preserve the down-event position if the pointer moves before the next sample.
+        this.leftPressScreen = this.screenPoint(this.pointer);
         this.leftClickJustPressed = true;
         this.leftHeld = true;
       } else if (e.button === 2) {
@@ -151,12 +154,16 @@ export class InputManager {
     });
   }
 
-  sampleAndReset(): InputSnapshot {
+  private screenPoint(pointer?: { x: number; y: number }) {
     const rect = this.canvas?.getBoundingClientRect();
-    const aimScreen = this.pointer && rect?.width && rect.height ? {
-      x: (this.pointer.x - rect.left) * VIEWPORT.WIDTH / rect.width,
-      y: (this.pointer.y - rect.top) * VIEWPORT.HEIGHT / rect.height,
+    return pointer && rect?.width && rect.height ? {
+      x: (pointer.x - rect.left) * VIEWPORT.WIDTH / rect.width,
+      y: (pointer.y - rect.top) * VIEWPORT.HEIGHT / rect.height,
     } : undefined;
+  }
+
+  sampleAndReset(): InputSnapshot {
+    const aimScreen = this.screenPoint(this.pointer);
     const left = this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft');
     const right = this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight');
     const up = this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp');
@@ -183,6 +190,7 @@ export class InputManager {
       rightHeld: !this.uiBlocked && this.rightHeld,
       rightClickJustPressed: this.rightClickJustPressed,
       aimScreen,
+      leftPressScreen: this.leftPressScreen,
       aimDeltaX: 0,
       aimDeltaY: 0,
       reloadJustPressed: this.reloadJustPressed,
@@ -198,6 +206,7 @@ export class InputManager {
     this.sprintJustPressed = false;
     this.jumpJustPressed = false;
     this.leftClickJustPressed = false;
+    this.leftPressScreen = undefined;
     this.rightClickJustPressed = false;
     this.reloadJustPressed = false;
     this.grenadeJustPressed = false;

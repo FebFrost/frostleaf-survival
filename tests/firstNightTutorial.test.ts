@@ -14,10 +14,10 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
   function wait(seconds: number, input: Partial<InputSnapshot> = {}) {
     for (let i = 0; i < seconds * hz; i++) frame(input);
   }
-  function go(x: number) {
+  function go(x: number, sprint = true) {
     const moveX = Math.sign(x - w.player.x);
     for (let i = 0; i < 12 * hz && moveX * (x - w.player.x) > 20 && !w.player.dead; i++)
-      frame({ moveX, sprintHeld: true });
+      frame({ moveX, sprintHeld: sprint, sprintJustPressed: sprint && i === 0 });
     wait(0.3);
     expect(Math.abs(x - w.player.x), w.currentZoneId + ' → ' + x).toBeLessThan(23);
   }
@@ -52,15 +52,18 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
   }
   function shoot(x: number, focused: boolean) {
     const click = { rightClickJustPressed: true, rightHeld: false };
-    if (focused) {
+    if (focused && !w.player.aiming) {
       frame({ ...click, aimScreen: aim(x) });
       const initial = w.player.crosshairSpread;
       wait(0.8, { aimScreen: aim(x), rightHeld: false });
       expect(w.player.aiming).toBe(true);
       expect(w.player.crosshairSpread).toBeLessThan(initial);
-      expect(w.player.crosshairSpread).toBeLessThan(0.02);
     }
+    if (focused) expect(w.player.crosshairSpread).toBeLessThan(0.02);
+    const rounds = w.player.mags.pistol;
     frame({ aimScreen: aim(x), leftClickJustPressed: true });
+    expect(w.player.mags.pistol).toBe(rounds - 1);
+    expect(w.player.aiming).toBe(true);
     wait(0.4);
     if (focused) {
       expect(w.player.aiming).toBe(true);
@@ -151,6 +154,8 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.night.flags.fn_near).toBe(true);
     expect(w.hint).toContain('→ 向右走到黄色线');
     go(960);
+    expect(w.player.aiming).toBe(false);
+    expect(w.hint).toContain('点一次右键瞄准');
     shoot(1310, true);
     expect(w.night.flags.fn_far).toBe(true);
     leave('fn_control');
@@ -181,6 +186,23 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.night.flags.fn_save).toBe(true);
     leave(SNOW_ID);
     expect(w.night.stage).toBe('home');
+  });
+
+  it('keeps the first left-click aim while walking and fires at the far target without toggling', () => {
+    const { w, use, go, shoot } = session(hz);
+    w.enterZoneImmediate('fn_range', 295, 560);
+    use('fn_pistol');
+    go(535);
+    expect(w.player.aiming).toBe(false);
+    expect(w.hint).toContain('左键开火');
+    shoot(660, false);
+    expect(w.night.flags.fn_near).toBe(true);
+    go(960, false);
+    expect(w.player.aiming).toBe(true);
+    expect(w.hint).toContain('对准靶心点左键');
+    expect(w.hint).not.toContain('右键瞄准');
+    shoot(1310, true);
+    expect(w.night.flags.fn_far).toBe(true);
   });
 
   it('registers an unfocused impact without passing, refuses close shots and replenishes a depleted pistol', () => {

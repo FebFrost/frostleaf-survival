@@ -1458,7 +1458,7 @@ export class HD2DRenderer {
       else if (p.vAlt > -130) jf = 2;
       else jf = 3;
       texKey = `fl_${skin}_jump_${jf}`;
-    } else if ((p.aiming || nightCombat(world)) && w.type === 'ranged') {
+    } else if (p.aiming && w.type === 'ranged') {
       const gun = w.id === 'mp5' ? 'mp5' : 'pistol';
       if (Math.hypot(p.vx, p.vz) > 8) {
         const f = Math.floor(this.animClock * 9.5) % 8;
@@ -2075,14 +2075,14 @@ export class HD2DRenderer {
     // 2. Dynamic Tactical Crosshair (Scheme III: stark white + subtle red reload/center dot)
     const cg = this.crosshairGraphics;
     cg.clear();
-    const freeAim = nightCombat(world) && world.getEquippedWeapon().type === 'ranged';
-    if ((p.aiming || freeAim) && !p.dead && !pit) {
+    if (p.aiming && !p.dead && !pit) {
+      const nightSight = nightCombat(world) && world.getEquippedWeapon().type === 'ranged';
       const cx = (p.x + p.aimOffsetX - camX) * zoom;
       const cy = (p.y - 52 + p.aimOffsetY - camY) * zoom;
       const distance = Math.max(0, Math.hypot(p.aimOffsetX, p.aimOffsetY) - 34);
-      const gap = freeAim ? Math.max(5, zoom * distance * Math.tan(p.crosshairSpread)) : 8 + p.crosshairSpread * 62;
+      const gap = nightSight ? Math.max(5, zoom * distance * Math.tan(p.crosshairSpread)) : 8 + p.crosshairSpread * 62;
       const len = 9;
-      const col = p.reloading ? 0xf5c445 : freeAim && p.aiming && p.crosshairSpread <= 0.045 ? 0x87ffd4 : 0xf8fbff;
+      const col = p.reloading ? 0xf5c445 : nightSight && p.crosshairSpread <= 0.045 ? 0x87ffd4 : 0xf8fbff;
 
       cg.circle(cx, cy, 2).fill(0xff4754);
       cg.moveTo(cx - gap - len, cy).lineTo(cx - gap, cy).stroke({ color: col, width: 1.8 });

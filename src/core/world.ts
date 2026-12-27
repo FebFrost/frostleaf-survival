@@ -1,4 +1,4 @@
-import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, PUNCH_CONTACT, switchNightWeapon, traceDisk } from '../firstNight/combat';
+import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, switchNightWeapon, traceDisk } from '../firstNight/combat';
 import { CONFIG, VIEWPORT } from '../data/config';
 import { coverForZone, type CoverBox } from '../data/cover';
 import { bounceCover, firstCover, traceShot } from './coverRay';
@@ -47,6 +47,7 @@ export interface InputSnapshot {
   rightClickJustPressed: boolean;
   aimDeltaX: number;
   aimScreen?: { x: number; y: number };
+  leftPressScreen?: { x: number; y: number };
   aimDeltaY: number;
   reloadJustPressed: boolean;
   grenadeJustPressed: boolean;
@@ -155,9 +156,11 @@ export class GameWorld {
     const shoulder = p.y - 52;
     const scale = this.cameraZoom;
     const sensitivity = applyDelta ? CONFIG.AIM_MOUSE_SENS / scale : 0;
-    const x = input.aimScreen ? this.cameraX + input.aimScreen.x / scale
+    const point = input.leftClickJustPressed && input.leftPressScreen && nightCombat(this) && p.aiming
+      ? input.leftPressScreen : input.aimScreen;
+    const x = point ? this.cameraX + point.x / scale
       : p.x + p.aimOffsetX + input.aimDeltaX * sensitivity;
-    const y = input.aimScreen ? this.cameraY + input.aimScreen.y / scale
+    const y = point ? this.cameraY + point.y / scale
       : shoulder + p.aimOffsetY + input.aimDeltaY * sensitivity;
     const pad = CONFIG.AIM_EDGE_PADDING / scale;
     p.aimOffsetX = Math.max(this.cameraX + pad, Math.min(this.cameraX + this.viewWidth - pad, x)) - p.x;
@@ -540,7 +543,7 @@ export class GameWorld {
     }
 
     this.followPlayer(safeDt);
-    if (this.player.aiming || (nightCombat(this) && this.getEquippedWeapon().type === 'ranged')) {
+    if (this.player.aiming) {
       this.updateAim(input, false);
     }
   }
@@ -674,29 +677,30 @@ export class GameWorld {
 
     // Aim toggle & firing logic
     if (weapon.type === 'ranged') {
-      const hipFire = nightCombat(this);
-      if (input.rightClickJustPressed) {
-        if (p.aiming) {
-          p.aiming = false;
-        } else {
-          this.enterAim();
-        }
+      const night = nightCombat(this);
+      const wasAiming = p.aiming;
+      if (input.rightClickJustPressed && !(night && input.sprintJustPressed)) {
+        if (p.aiming) p.aiming = false;
+        else this.enterAim();
+      } else if (night && !p.aiming && input.leftClickJustPressed && !input.sprintJustPressed) {
+        this.enterAim();
       }
 
-      // Both campaigns latch aim on the press edge, even for a tap between frames.
-      if (p.aiming || hipFire) {
+      const shoot = night
+        ? nightTrigger(p, input, !!weapon.auto, wasAiming)
+        : weapon.auto ? input.leftHeld : input.leftClickJustPressed;
+      if (p.aiming) {
         this.updateAim(input, true);
-        if (p.aiming) {
+        // A fresh left click fires with the full spread set by enterAim().
+        if (!(night && !wasAiming && shoot)) {
           const spreadMin = weapon.spreadMin ?? 0.03;
           const shrinkRate = weapon.shrinkRate ?? 0.36;
           p.crosshairSpread = Math.max(spreadMin, p.crosshairSpread - shrinkRate * dt);
-        } else {
-          const max = weapon.spreadMax ?? 0.22;
-          p.crosshairSpread = Math.min(max, (p.crosshairSpread || max) + dt * 1.2);
         }
-        const shoot = weapon.auto ? input.leftHeld || (hipFire && input.leftClickJustPressed)
-          : input.leftClickJustPressed;
         if (shoot && !p.reloading && p.attackCooldown <= 0) this.fireRangedWeapon();
+      } else if (night) {
+        const max = weapon.spreadMax ?? 0.22;
+        p.crosshairSpread = Math.min(max, (p.crosshairSpread || max) + dt * 1.2);
       } else if (input.leftClickJustPressed) {
         this.enterAim();
       }

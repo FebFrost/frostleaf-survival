@@ -38,10 +38,24 @@ export function handWeapon(world: CombatWorld, hand: Hand): WeaponId | null {
   return id && world.night.weapons.includes(id) ? id : null;
 }
 
+// A held button may continue only the burst started on this player and weapon.
+// Keep input state out of saves and invalidate it on every equipment path.
+const bursts = new WeakSet<PlayerState>();
+export function nightTrigger(p: PlayerState, input: InputSnapshot, automatic: boolean, wasAiming: boolean) {
+  if (!p.aiming || !wasAiming || !automatic || !input.leftHeld) bursts.delete(p);
+  if (!p.aiming) return false;
+  if (input.leftClickJustPressed) {
+    if (automatic && input.leftHeld) bursts.add(p);
+    return true;
+  }
+  return bursts.has(p);
+}
+
 function select(world: CombatWorld, id: WeaponId | null, slot = id ? NIGHT_WEAPONS[id].slot : 1 as const) {
   const p = world.player;
   const prevSlot = p.weaponSlot;
   if (equippedId(world) === id && prevSlot === slot && !!p.unarmed === !id) return;
+  bursts.delete(p);
   world.cancelReload();
   p.weaponSlot = slot;
   p.unarmed = !id;
@@ -132,7 +146,7 @@ export function traceDisk(world: CombatWorld, pr: ProjectileEntity, a: Point, b:
     const t = Math.max(0, (dot - Math.sqrt(disc)) / len2);
     if (t > 1 || (first && t >= first.t)) continue;
     const hint = o.kind !== 'target_far' ? '' : o.x - (pr.launchX ?? a.x) < 280
-      ? '退回射击线后' : !pr.focused ? '右键瞄准，准星收紧后开火' : '';
+      ? '退回射击线后' : !pr.focused ? '等准星收紧后再开火' : '';
     first = { id: o.id, t, x: a.x + t * dx, y: a.z - a.alt + t * dy, hint };
   }
   return first;

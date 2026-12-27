@@ -125,11 +125,11 @@ export function tutorialHint(w: FirstNightWorld): string {
       if (Math.abs(p.z - lane) > 30) return (p.z > lane ? '↑' : '↓') + ' 与靶架站在同一排';
       if (!f.fn_near) {
         if (p.x < 511 || p.x > 596) return (p.x < 511 ? '→ ' : '← ') + '走到近靶前的蓝线';
-        return '鼠标指向近靶红心 · 左键直接射击';
+        return p.aiming ? '对准近靶红心 · 左键射击' : '指向近靶红心 · 左键开火并保持瞄准';
       }
       if (p.x < 921) return '→ 向右走到黄色线';
       if (p.x > 1015) return '← 退回黄色线';
-      if (!p.aiming) return '点一次右键 · 松开后准星继续收紧';
+      if (!p.aiming) return '点一次右键瞄准 · 松开后准星继续收紧';
       return p.crosshairSpread > 0.045 ? '等准星收紧 · 再点右键退出' : '对准靶心点左键 · 再点右键退出';
     case 'fn_control':
       if (!f.fn_ordnance) return interact(430, '拿步枪弹和手雷');

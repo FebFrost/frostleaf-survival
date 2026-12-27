@@ -22,16 +22,16 @@ def play(page):
             print("failed",condition,w["zoneId"],w["player"],w["night"],errors[:4],flush=True)
             raise
     def key(k): page.keyboard.press(k)
-    def move(x,axis="x"):
+    def move(x,axis="x",sprint=True):
         low, high=("a","d") if axis=="x" else ("w","s")
         diff=x-state()["player"][axis]
         if abs(diff)<14: return
         k=high if diff>0 else low
-        page.keyboard.down("Shift")
+        if sprint: page.keyboard.down("Shift")
         page.keyboard.down(k)
         wait(f"w.player.{axis}"+(">=" if diff>0 else "<=")+str(x-(14 if diff>0 else -14)),40000)
         page.keyboard.up(k)
-        page.keyboard.up("Shift")
+        if sprint: page.keyboard.up("Shift")
         wait("Math.abs(w.player.vx)+Math.abs(w.player.vz)<1")
     def obj(id):
         return next(o for o in state()["objects"] if o["id"]==id)
@@ -134,12 +134,20 @@ def play(page):
         c=state()["camera"]
         page.mouse.move(rect["x"]+(x-c["x"])*c["zoom"]*rect["width"]/1280,
                         rect["y"]+(506-c["y"])*c["zoom"]*rect["height"]/720)
-    for x,tx,flag in [(535,660,"fn_near"),(950,1310,"fn_far")]:
+    for x,tx,flag in [(535,660,"fn_near"),(990,1310,"fn_far")]:
+        if flag=="fn_far":
+            move(950,sprint=False)
+            held=state()
+            assert held["player"]["aiming"] and "对准靶心点左键" in held["hint"]
+            shot("05-walk")
+            print("walk to yellow line still aiming PASS",flush=True)
         move(x)
         wait("w.player.attackCooldown<=0 && !w.player.reloading")
         aim(tx)
+        assert not state()["player"]["aiming"]
         if flag=="fn_far":
-            assert not state()["player"]["aiming"]
+            assert "点一次右键瞄准" in state()["hint"]
+            shot("05-sprint")
             initial=state()["player"]["crosshairSpread"]
             page.mouse.down(button="right")
             page.mouse.up(button="right")
@@ -147,12 +155,20 @@ def play(page):
             assert state()["player"]["crosshairSpread"] < initial
             aim(tx)
             shot("05-aim")
-        for _ in range(4):
+        else:
+            assert state()["equipped"]=="pistol"
+            shot("05-ready")
+        for attempt in range(4):
             aim(tx)
+            rounds=state()["player"]["mags"]["pistol"]
             page.mouse.down()
             page.mouse.up()
-            wait("w.player.attackCooldown>0")
+            wait(f"w.player.mags.pistol==={rounds-1} && w.player.aiming")
             wait("w.player.attackCooldown<=0")
+            assert state()["player"]["aiming"]
+            if flag=="fn_near" and attempt==0:
+                print("first left click",rounds,"->",rounds-1,"aim retained PASS",flush=True)
+                shot("05-first-hit")
             if state()["night"]["flags"].get(flag): break
         wait("!!w.night.flags."+flag)
         if flag=="fn_far":
