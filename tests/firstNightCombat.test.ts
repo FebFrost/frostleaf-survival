@@ -84,7 +84,7 @@ it('sweeps a thin barrier before disk and bounces a grenade without duplicating 
   expect(w.projectiles).toHaveLength(0);
 });
 
-it('reloads only available reserve, cancels on switch, blooms on release',()=>{
+it('reloads only available reserve, cancels on switch, blooms on the second click',()=>{
   const w=range();
   w.player.mags.pistol=2;
   w.inventory.consumeItem('ammo_45',13);
@@ -96,8 +96,10 @@ it('reloads only available reserve, cancels on switch, blooms on release',()=>{
   tick(w,80);
   expect(w.player.mags.pistol).toBe(5);
   expect(w.inventory.getCount('ammo_45')).toBe(0);
-  tick(w,45,{rightHeld:true});
+  tick(w,1,{rightClickJustPressed:true});
+  tick(w,44);
   expect(w.player.crosshairSpread).toBeCloseTo(.014);
+  tick(w,1,{rightClickJustPressed:true});
   tick(w,12);
   expect(w.player.crosshairSpread).toBeCloseTo(.21);
 });
@@ -118,10 +120,13 @@ it('measures physical disk strikes independently from tutorial credit at three r
           w.player.attackCooldown=0;
           w.player.crosshairSpread=.21;
           w.player.mags.pistol=8;
-          if(focus) tick(w,42,{rightHeld:true});
+          if(focus) {
+            tick(w,1,{rightClickJustPressed:true});
+            tick(w,41);
+          }
           w.drainEvents();
           rng.mockReturnValue((i+.5)/n);
-          tick(w,1,{aimScreen:aim(w,target),rightHeld:focus,leftClickJustPressed:true});
+          tick(w,1,{aimScreen:aim(w,target),leftClickJustPressed:true});
           tick(w,7);
           const events=w.drainEvents();
           if(events.some(e=>e.payload?.name==='bullet_hit')) hits++;
@@ -140,8 +145,9 @@ it.each([1040,1600])('far disk sparks but gives no credit from x=%i',x=>{
   const w=range();
   w.night.flags.fn_near=true;
   w.enterZoneImmediate('fn_range',x,560);
-  tick(w,44,{rightHeld:true,aimScreen:aim(w,1310)});
-  tick(w,1,{rightHeld:true,aimScreen:aim(w,1310),leftClickJustPressed:true});
+  tick(w,1,{rightClickJustPressed:true,aimScreen:aim(w,1310)});
+  tick(w,43,{aimScreen:aim(w,1310)});
+  tick(w,1,{aimScreen:aim(w,1310),leftClickJustPressed:true});
   tick(w,6);
   expect(w.drainEvents().some(e=>e.payload?.name==='bullet_hit')).toBe(true);
   expect(w.night.flags.fn_far).toBeFalsy();

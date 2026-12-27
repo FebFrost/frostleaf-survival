@@ -1,0 +1,42 @@
+/* Preview only. Sit on the snow below the outpost, clear of the footer. */
+.title-pack {
+  position:absolute;
+  z-index:3;
+  right:2cqw;
+  top:calc(50% + 10cqh);
+  width:clamp(48px,6.4cqw,74px);
+  aspect-ratio:1;
+  background:url('./titlePack.svg') center / contain no-repeat;
+  filter:drop-shadow(0 2px 3px #000);
+  pointer-events:none;
+  transition:opacity .14s;
+}
+.title-pack.painted { background-image:url('/assets/ui/field-pack.png') }
+.title-pack.hidden-drawer { opacity:0 }
+.title-pack kbd {
+  position:absolute;
+  right:-8%;
+  bottom:0;
+  padding:.08em .32em;
+  color:#fafafa;
+  border:1px solid #c8c8c8;
+  border-radius:3px;
+  background:linear-gradient(#353638,#141517);
+  box-shadow:0 1px 0 #737578,0 0 0 1px #08090c,0 2px 3px #000;
+  font:700 clamp(10px,1.15cqw,14px)/1.1 var(--font-mono);
+}
+@container title-stage (width < 900px) {
+  .title-pack { width:86px }
+  .title-pack kbd { font-size:18px; right:-10% }
+}
+
+/* The original first item already has its full-size transform at rest. */
+.pack-preview #btn-start-new:is(:hover,:focus-visible) {
+  color:var(--signal-red-bright);
+  text-shadow:-1px 0 #9c101d,1px 0 #ffe3df88,0 0 12px #e6323e88,0 2px 4px black;
+}
+.pack-preview #btn-start-new:active {
+  transition:none;
+  color:white;
+  text-shadow:0 0 3px white,0 0 12px var(--signal-red);
+}

@@ -1,7 +1,17 @@
-/* Measure the letterboxed stage, including in small preview windows. */
+/* Use the 1280 × 720 title composition inside the stage's 1px border. */
+#title-root { container: title-stage / size; }
 .title-screen {
   container-type: size;
-  padding: min(5vh, 2.8vw, 36px) min(5vw, 8vh, 64px);
+  padding: 35.84px 57.6px;
+}
+@container title-stage (width < 1278px) {
+  .title-screen {
+    width: 1278px;
+    height: 718px;
+    transform-origin: top left;
+    /* Unitless stage/design ratios, including on engines without CSS length division. */
+    scale: tan(atan2(100cqw, 1278px)) tan(atan2(100cqh, 718px));
+  }
 }
 .title-h1 { font-size: min(9.5cqh, 62px); }
 .title-menu-list { gap: min(1.4cqh, 10px); }
@@ -12,15 +22,24 @@
 }
 .title-mid-row { gap: 3cqw; }
 .title-controls-drawer { max-width: min(42cqw, 376px); }
-@container (height < 490px) {
-  .title-footer-bar { display: none; }
-  .title-menu-list { gap: 1cqh; }
-  .title-nav-item { font-size: 4cqh; letter-spacing: 1px; }
-  .title-header-block { display: flex; align-items: center; gap: 3cqw; }
-  .title-kicker, .drawer-kicker { display: none; }
-  .title-sub-cn { font-size: 3.4cqh; }
-  .title-controls-drawer { padding: 1cqh 2cqw; max-height: 64cqh; overflow: auto; }
-  .title-feature-list { font-size: clamp(9px, 3cqh, 12px); gap: 1cqh; }
+#btn-continue-save:enabled #prototype-save-name {
+  max-width: 52cqw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Give small legends more ink at half size without moving the main title or menu. */
+@container title-stage (width < 900px) {
+  .title-kicker { font-size: 14px; line-height: 13px; letter-spacing: 1.6px; }
+  .title-sub-cn { font-size: 17px; line-height: 19px; letter-spacing: 3px; }
+  .title-controls-drawer { padding: 8px 12px; }
+  .drawer-kicker { font-size: 14px; letter-spacing: 1.5px; }
+  .title-feature-list { font-size: 15px; line-height: 1.32; gap: 4px; color: #fff; }
+  .profile-row { font-size: 15px; }
+  .rss-ticker { font-size: 14px; letter-spacing: .5px; line-height: 13px; }
+  .title-prompts-right { font-size: 14px; line-height: 13px; gap: 12px; }
+  .title-nav-item { position: relative; }
+  .title-nav-item::before { content: ''; position: absolute; inset: -4px 0; }
 }
 .settings {
   width: min(800px, 96vw);

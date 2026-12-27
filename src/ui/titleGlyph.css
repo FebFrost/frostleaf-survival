@@ -1,0 +1,17 @@
+/* Pointer takes priority over keyboard focus, then the title's default item. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-glyph-study] > .title-nav-item:enabled:hover .title-glyph-body,
+  [data-glyph-study]:not(:has(:enabled:hover)) > .title-nav-item:focus-visible .title-glyph-body,
+  [data-glyph-study]:not(:has(:enabled:is(:hover,:focus-visible))) > .primary-focus .title-glyph-body {
+    animation: title-glyph-cycle 3.6s steps(1,end) infinite;
+  }
+}
+
+@keyframes title-glyph-cycle {
+  0%, 30%, 74%, 100% { filter:none }
+  18%, 70% { filter:url("#title-glyph-0") }
+  21%, 67% { filter:url("#title-glyph-1") }
+  26% { filter:url("#title-glyph-2") }
+}
+
+

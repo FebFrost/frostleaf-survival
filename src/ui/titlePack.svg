@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="#17191c" stroke="#dedede" stroke-width="2.5" stroke-linejoin="round">
+  <!-- Padded straps, roll mat, and retaining webbing -->
+  <path d="M24 21Q16 17 14 27L9 54M56 21Q64 17 66 27L71 54" stroke-width="5"/>
+  <rect x="13" y="7" width="54" height="13" rx="6"/>
+  <path fill="#b7b9bc" d="M19 10h42v7H19z" stroke="none"/>
+  <path stroke="#121315" stroke-width="5" d="M27 7v13M53 7v13"/>
+  <!-- Main sack and the two bellows pockets -->
+  <path d="M18 26Q18 18 29 18H51Q62 18 62 26L64 64Q63 73 54 73H26Q17 73 16 64Z"/>
+  <path fill="#9c9da0" d="M16 39 7 42 5 62Q5 67 16 67ZM64 39 73 42 75 62Q75 67 64 67Z"/>
+  <path stroke="#17191c" stroke-width="4" d="M6 49 17 47M74 49 63 47"/>
+  <path fill="#eee" d="M17 26Q18 20 26 20H54Q62 20 63 26L59 36 40 40 21 36Z"/>
+  <path fill="#212225" stroke="none" d="M24 21h6v19h-6zm26 0h6v19h-6zm-16 9 6-6 6 6-6 6z"/>
+  <path stroke-width="2" d="M23 34h8v8h-8zm26 0h8v8h-8z"/>
+  <!-- Gusseted front pouch and zip -->
+  <path fill="#bdbec0" d="M23 50Q23 46 28 46H52Q57 46 57 50V65Q40 69 23 65Z"/>
+  <path stroke="#18191b" stroke-width="3" d="M25 53h30M32 53v6"/>
+</svg>

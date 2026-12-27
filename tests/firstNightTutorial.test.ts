@@ -36,9 +36,22 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
     return { x: (x - w.cameraX) * zoom, y: (508 - w.cameraY) * zoom };
   }
   function shoot(x: number, focused: boolean) {
-    if (focused) wait(0.8, { aimScreen: aim(x), rightHeld: true });
-    frame({ aimScreen: aim(x), rightHeld: focused, leftClickJustPressed: true });
+    const click = { rightClickJustPressed: true, rightHeld: false };
+    if (focused) {
+      frame({ ...click, aimScreen: aim(x) });
+      const initial = w.player.crosshairSpread;
+      wait(0.8, { aimScreen: aim(x), rightHeld: false });
+      expect(w.player.aiming).toBe(true);
+      expect(w.player.crosshairSpread).toBeLessThan(initial);
+      expect(w.player.crosshairSpread).toBeLessThan(0.02);
+    }
+    frame({ aimScreen: aim(x), leftClickJustPressed: true });
     wait(0.4);
+    if (focused) {
+      expect(w.player.aiming).toBe(true);
+      frame(click);
+      expect(w.player.aiming).toBe(false);
+    }
   }
   return { w, frame, wait, go, use, leave, shoot };
 }

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第一夜 · 低剧透行动图 | 霜叶北境求生</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090f17;color:#edf5fa;font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;--ice:#9adcf7;--gold:#ffcb85;--muted:#b6c8d8;--edge:#2b4052}
+nav,main{width:min(1200px,94%);margin:auto}
+nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:17px 0;font-size:14px}
+nav strong{margin-right:auto;letter-spacing:2px;border-left:5px solid #ef515a;padding-left:12px}
+a{color:var(--ice);text-decoration:none}
+a:hover{color:white;text-decoration:underline}
+button{color:inherit;background:none;font:inherit;cursor:pointer;text-align:left;border:none}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:2px}
+p,h1,h2,h3{margin:0}
+#chart{background:linear-gradient(110deg,#101a28,#111f2c);border:1px solid var(--edge)}
+header{isolation:isolate;position:relative;overflow:hidden;padding:34px 4% 42px;background:#101c2d}
+header>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 47%;z-index:-3}
+header:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a1727 4%,#0c1929f2 32%,#0d233541 80%),linear-gradient(transparent 60%,#12233899);z-index:-2}
+header svg{position:absolute;bottom:0;right:0;width:49%;z-index:-1}
+small,.label{font:bold 13px/1.6 Consolas,"Microsoft YaHei",monospace;color:var(--ice);letter-spacing:1px}
+h1{font-size:clamp(42px,5vw,68px);letter-spacing:5px;line-height:1.3;margin:6px 0}
+header p{font-size:18px;max-width:55%;text-shadow:0 1px 4px #111}
+.route{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid #456176;background:#162637}
+.route article{position:relative;padding:20px 9% 22px 11%}
+.route article+article{border-left:1px solid #425669}
+.route article+article:before{content:"";position:absolute;left:-7px;top:43%;width:12px;height:12px;border:solid var(--ice);border-width:2px 2px 0 0;transform:rotate(45deg);background:#162637}
+h2{font-size:23px;margin:4px 0}
+.route article:last-child small,.warm{color:var(--gold)}
+p{color:var(--muted)}
+header p{color:#edf5fa}
+.flow{padding:22px 3%}
+.track{display:grid;grid-template-columns:repeat(5,1fr);gap:17px;margin:14px 0 18px}
+.track button{padding:0;background:#1a2a3b;position:relative;border-bottom:3px solid #3c5064}
+.track button:not(:last-child):after{position:absolute;content:"›";right:-13px;top:29%;color:var(--ice);font-size:21px}
+.track button[aria-pressed=true]{border-color:var(--gold);background:#37404a}
+.track img{width:100%;height:74px;display:block;object-fit:cover}
+.track b{display:block;padding:8px 10px;font-size:16px}
+.track button:hover{background:#324b5d}
+.track span{font:bold 13px Consolas;color:var(--ice);margin-right:9px}
+.note{padding:16px 20px;background:#0a1420;border-left:3px solid var(--gold)}
+.note b{color:var(--gold);margin-right:10px}
+.note p{margin-top:4px}
+.tips{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px;align-items:start}
+details{background:#111d2b;padding:16px 18px;border:1px solid var(--edge)}
+summary{font-weight:bold;cursor:pointer;color:var(--ice)}
+details p{margin-top:10px;font-size:15px}
+footer{margin:20px 0;padding:18px 0;border-top:1px solid var(--edge);font-size:14px;color:var(--muted)}
+.play{padding:7px 16px;color:#081423;background:var(--gold);font-weight:700}
+.play:hover{color:#152536;background:white}
+@media(max-width:850px){
+.track{gap:10px}.track b{font-size:14px;padding:7px}.track span{display:none}.track button:not(:last-child):after{content:none}
+.route article{padding:14px 16px}.route p{font-size:14px}h2{font-size:20px}.tips{grid-template-columns:1fr;gap:8px}
+}
+@media(max-width:650px){
+nav{gap:10px;font-size:13px}nav strong{width:100%}
+header{padding:22px 6% 90px}header p{font-size:16px;max-width:100%}header svg{width:85%;bottom:-16px}
+.route{grid-template-columns:1fr}.route article{padding:11px 16px 12px 42px}
+.route article+article{border-left:none;border-top:1px solid var(--edge)}
+.route article+article:before{left:16px;top:-6px;width:9px;height:9px;transform:rotate(135deg)}
+.route h2{display:inline;margin-left:10px;font-size:18px}.route small{font-size:12px}
+.flow{padding:15px}.track{grid-template-columns:1fr 1fr;gap:7px}.track button{display:flex;align-items:center}.track button:last-child{grid-column:1/-1}.track img{width:32%;height:51px}.track b{padding:5px;font-size:13px}
+.note{padding:12px;font-size:15px}.row small{font-size:11px}
+}
+</style>
+</head>
+<body>
+<nav><strong>FROSTLEAF / 行动指南</strong><a href="./index.html">开发志</a><a href="./img/first-night.png" download>下载路线图 ↓</a><a href="./main-story.html">原型主线图</a><a id="play" class="play" hidden>进入第一夜 ↗</a></nav>
+<main>
+<div id="chart">
+<header>
+<img data-bg="forest" alt="">
+<svg viewBox="0 0 510 196" aria-hidden="true" shape-rendering="crispEdges">
+<defs>
+<radialGradient id="glow"><stop stop-color="#ffbb58" stop-opacity=".55"/><stop offset="1" stop-color="#ffbb58" stop-opacity="0"/></radialGradient>
+<pattern id="snow" width="83" height="61" patternUnits="userSpaceOnUse"><path fill="#effaff" d="M11 5h2v2h-2zM42 35h2v2h-2zM76 12h1v2h-1zM29 52h2v1h-2z"/></pattern>
+<pattern id="wood" width="6" height="10" patternUnits="userSpaceOnUse"><path fill="#382f31" d="M0 0h6v10H0z"/><path stroke="#715241" d="M0 2h6"/></pattern>
+</defs>
+<path fill="#8199ab" d="M0 196l142-46 111 9 168-37 89 8v66"/>
+<path fill="url(#wood)" d="M200 92l68-52 70 52h83v70H200z"/>
+<path fill="#192536" d="M335 89h86v71h-86zM369 28h18v34h-18z"/>
+<path fill="#3f5362" d="M268 41h114l55 57h-99z"/>
+<path fill="#c3dce7" d="M178 101l86-69h119l63 61h-15l-52-49H275l67 53h-16l-61-49-71 53zM365 24h26v7h-26z"/>
+<path fill="#171e29" d="M248 95h41v68h-41z"/>
+<ellipse fill="url(#glow)" cx="267" cy="128" rx="94" ry="80"/>
+<path fill="#ffc474" d="M211 108h13v20h-13zM226 108h11v20h-11zM254 101h28v58h-28zM299 108h10v20h-10zM311 108h12v20h-12zM362 110h18v20h-18zM383 110h16v20h-16z"/>
+<path fill="#fed085" opacity=".6" d="M254 159h28l30 37H164z"/>
+<path fill="#142534" d="M91 196l60-20 56 5-48 15zM331 196l92-40 87 16v24z"/>
+<path fill="url(#snow)" d="M0 0h510v196H0z"/>
+</svg>
+<small>北境求生　/　新篇 · 低剧透路线</small>
+<h1>第一夜</h1>
+<p>空手醒来。找到能挡风的地方，给自己留一条回家的路。</p>
+</header>
+<section class="route" aria-label="第一夜的三个目标">
+<article><small>01　出发</small><h2>收齐物资</h2><p>带上口粮、衣物和急救包。取过就算，受伤时可放心用药。</p></article>
+<article><small>02　落脚</small><h2>设第一个家</h2><p>进可安家的木屋，在屋标旁按 E 设家。地图出现「家」后开始守夜。</p></article>
+<article><small>03　守夜</small><h2>活到次日清晨</h2><p>守住 180 秒。回家再按 E 可加速休息，移动起身。天亮后仍能探索。</p></article>
+</section>
+<section class="flow">
+<div class="row"><h2>从候车室到雪原</h2><small>选择一站 · 查看行动提示</small></div>
+<div class="track">
+<button aria-pressed="true"><img data-bg="bunker" alt=""><b><span>01</span>地下候车室</b></button>
+<button aria-pressed="false"><img data-bg="base_2f" alt=""><b><span>02</span>警备靶场</b></button>
+<button aria-pressed="false"><img data-bg="hospital" alt=""><b><span>03</span>风闸控制室</b></button>
+<button aria-pressed="false"><img data-bg="highway" alt=""><b><span>04</span>背风道口</b></button>
+<button aria-pressed="false"><img data-bg="house" alt=""><b><span>05</span>守夜屋</b></button>
+</div>
+<div class="note" aria-live="polite"><b id="cue"></b><p id="why"></p></div>
+</section>
+</div>
+<div class="tips">
+<details><summary>近靶和远靶怎么打？</summary><p>近靶先把鼠标放在红心，左键直射。远靶要求保持距离和收束精度。站到黄线附近，松开冲刺，点一次右键。松开后准星会继续收紧，对准靶心点左键开火。再点右键退出瞄准。</p></details>
+<details><summary>主副手和数字键怎样配合？</summary><p id="hands">按 I 打开背包，给主手和副手分配武器。默认数字键按种类选武器，1 手斧、2 手枪、3 步枪、4 撬棍。选到尚未取得的武器时改用拳头。滚轮只循环已持有的武器和徒手。</p></details>
+<details><summary>在雪原怎么认路？</summary><p id="snowmap">雪原自动生成，在 5 × 5 格内连起 10 至 16 处室外地点，有 2 至 3 间屋子可设家。按 M 或点小地图查看当前位置、出口和家。沿白桦村道向东可到霜叶村废墟，进村不影响安家。</p></details>
+</div>
+<div class="tips">
+<details><summary>怎么判断要回暖了？</summary><p>低于 36°C 时地面移动开始变慢。降到 33°C 或更低会持续冻伤。防寒衣减慢失温，进屋或靠近炉火才能回暖。口粮补饱食，急救包治疗伤势。</p></details>
+<details><summary>设家和存档有什么区别？</summary><p>家决定倒下后去哪里醒来，未完成的守夜时间会重计。设家与切区触发自动保存。靠近存档器按 E 可另留一份手动档，请留意保存提示。</p></details>
+<details><summary>还能回原来的前哨吗？</summary><p>标题页点「开始新旅程」直接进入第一夜教程，环境参数自动设置。要接着玩黑匣子和白线，请选「原型旅程」，旧档保留。新雪原的村庄沿用原村布局，不会把旧任务或装备带进来。</p></details>
+</div>
+<footer><span id="status">已接入 · 独立存档，默认按键可改。场景缩略图为示意。</span><span>后期预留 · 购买权限不属于本章目标</span></footer>
+</main>
+<script>
+const local=location.pathname.startsWith('/docs/'),file=location.protocol==='file:';
+const game=local?'../first-night.html':'./play/first-night.html';
+const play=document.getElementById('play');
+if(!file){
+ fetch(game,{method:'HEAD'}).then(r=>{
+  if(r.ok){play.href=game;play.hidden=false}
+ }).catch(()=>{});
+}
+const root=file?'../public/assets/':local?'../assets/':'./assets/';
+document.querySelectorAll('[data-bg]').forEach(img=>img.src=root+'backgrounds/bg_'+img.dataset.bg+'.png');
+const tips=[
+ ['先靠近木障，再出拳。','拾取口粮后贴近木障。断桥坠落致命，按住 Shift 向右冲刺，到边缘按空格跳。过坑别漏掉急救包。'],
+ ['近靶直射，远靶等准星收紧。','蓝线附近直接左键打近靶。到黄线点一次右键，松开等准星缩小，左键打远靶。再点右键退出。弹药用尽会补发练习弹，按 R 装填。'],
+ ['拿走步枪弹与手雷，再找开关。','靠近后墙的风闸电源，启动开关再去右门。此时拿到的是步枪弹，仍然可以用手枪。'],
+ ['看体温往哪边走。','在风雪里观察降温趋势。向亮灯的窗户走，临近出口拾取防寒衣。穿衣会减慢降温，靠近炉火才会快速回暖。'],
+ ['走近炉火回暖，再到存档器按 E。','观察体温从下降转为回升。补给和存档就绪后再出发，进入雪原寻找第一个家。']
+];
+const steps=document.querySelectorAll('.track button');
+function select(i){
+ steps.forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
+ document.getElementById('cue').textContent=tips[i][0];
+ document.getElementById('why').textContent=tips[i][1];
+}
+steps.forEach((b,i)=>b.onclick=()=>select(i));
+select(0);
+</script>
+</body>
+</html>

@@ -673,19 +673,8 @@ export class GameWorld {
     }
 
     // Aim toggle & firing logic
-    if (weapon.type === 'ranged' && nightCombat(this)) {
-      const focus = !!input.rightHeld && !input.sprintHeld;
-      if (focus && !p.aiming) this.emit('sfx', { name: 'aim_enter', volume: 0.45 });
-      p.aiming = focus;
-      this.updateAim(input, true);
-      const max = weapon.spreadMax!;
-      p.crosshairSpread = focus
-        ? Math.max(weapon.spreadMin!, p.crosshairSpread - weapon.shrinkRate! * dt)
-        : Math.min(max, (p.crosshairSpread || max) + dt * 1.2);
-      if (!p.reloading && p.attackCooldown <= 0 && (input.leftClickJustPressed || (weapon.auto && input.leftHeld))) {
-        this.fireRangedWeapon();
-      }
-    } else if (weapon.type === 'ranged') {
+    if (weapon.type === 'ranged') {
+      const hipFire = nightCombat(this);
       if (input.rightClickJustPressed) {
         if (p.aiming) {
           p.aiming = false;
@@ -694,18 +683,20 @@ export class GameWorld {
         }
       }
 
-      if (p.aiming) {
+      // Both campaigns latch aim on the press edge, even for a tap between frames.
+      if (p.aiming || hipFire) {
         this.updateAim(input, true);
-
-        const spreadMin = weapon.spreadMin ?? 0.03;
-        const shrinkRate = weapon.shrinkRate ?? 0.36;
-        p.crosshairSpread = Math.max(spreadMin, p.crosshairSpread - shrinkRate * dt);
-
-        if (!p.reloading && p.attackCooldown <= 0) {
-          if ((weapon.auto && input.leftHeld) || (!weapon.auto && input.leftClickJustPressed)) {
-            this.fireRangedWeapon();
-          }
+        if (p.aiming) {
+          const spreadMin = weapon.spreadMin ?? 0.03;
+          const shrinkRate = weapon.shrinkRate ?? 0.36;
+          p.crosshairSpread = Math.max(spreadMin, p.crosshairSpread - shrinkRate * dt);
+        } else {
+          const max = weapon.spreadMax ?? 0.22;
+          p.crosshairSpread = Math.min(max, (p.crosshairSpread || max) + dt * 1.2);
         }
+        const shoot = weapon.auto ? input.leftHeld || (hipFire && input.leftClickJustPressed)
+          : input.leftClickJustPressed;
+        if (shoot && !p.reloading && p.attackCooldown <= 0) this.fireRangedWeapon();
       } else if (input.leftClickJustPressed) {
         this.enterAim();
       }

@@ -1,4 +1,5 @@
 import { hasNightSave, openNight, testSeed } from '../firstNight/menuLink';
+import './titlePack.css';
 import type { FirstNightWorld } from '../firstNight/world';
 import { dialogueHints, keyHints, keyLabel, movementKeys, weaponKeys } from '../engine/settings';
 import { openSettings } from './settingsDialog';
@@ -69,6 +70,7 @@ export class HudController {
   private sound: SoundEngine;
 
   titleOpen = true;
+  private titleStudy = new URLSearchParams(location.search).get('titleStudy');
   activeModal: ModalKind = null;
   private invTab: 'bag' | 'quests' | 'saves' = 'bag';
   private selectedBagIndex = 0;
@@ -120,11 +122,17 @@ export class HudController {
 
   private renderTitleScreen(): void {
     if (!this.titleOpen) {
+      if (this.titleStudy !== 'base') this.titleStudy = null;
       this.titleRoot.innerHTML = '';
       return;
     }
     const latestSave = this.firstNight ? null : this.world.saveManager.latestSlot();
     const canResumeNight = hasNightSave();
+    const study = this.titleStudy;
+    const pack = new URLSearchParams(location.search).get('pack');
+    const previewPack = study !== 'base' &&
+      (study === 'ink' || study === 'signal' || pack === 'paint' || pack === 'line');
+    const painted = pack === 'paint' || (pack !== 'line' && study === 'signal');
 
     this.titleRoot.innerHTML = `
       <div class="title-screen">
@@ -138,7 +146,7 @@ export class HudController {
           <div class="title-sub-cn">霜叶 · 北境末日求生</div>
         </div>
 
-        <div class="title-mid-row">
+        <div class="title-mid-row${previewPack && study !== 'ink' && study !== 'signal' ? ' pack-preview' : ''}">
           <div class="title-menu-list">
             <button class="title-nav-item primary-focus" id="btn-start-new">
               <span class="nav-arrow">▸</span><span>开始新旅程 <small style="font-size:11px;color:#ffca7c">第一夜</small></span>
@@ -168,7 +176,9 @@ export class HudController {
             </button>
           </div>
 
-          <div class="title-controls-drawer" id="title-controls-drawer">
+          ${previewPack ? `<div class="title-pack${painted ? ' painted' : ''}" id="title-controls-drawer" role="img" aria-label="Tab 打开背包">
+            <kbd>Tab</kbd>
+          </div>` : `<div class="title-controls-drawer" id="title-controls-drawer">
             <div class="drawer-kicker">// FIELD MANUAL · CONTROLS</div>
             <ul class="title-feature-list">
               <li>${movementKeys()} 或方向键移动 · ${keyLabel('ShiftLeft')} 疾跑 · ${keyLabel('Space')} 跳跃 · ${keyLabel('KeyC')} + ${keyLabel('Space')} 下落</li>
@@ -176,7 +186,7 @@ export class HudController {
               <li>${keyLabel('KeyE')} 交互（${this.firstNight ? '拾取、开门、存档、设家' : '门、搜刮、制作、交易'}）· ${keyLabel('KeyF')} 手电</li>
               <li>${keyLabel('KeyQ')} 手榴弹 · ${keyLabel('KeyH')} 急救 · ${keyLabel('KeyV')} 换装 · ${keyLabel('KeyI')} 背包存档 · ${keyLabel('KeyM')} 地图 · Esc 暂停</li>
             </ul>
-          </div>
+          </div>`}
         </div>
 
         <div class="title-footer-bar">
@@ -199,6 +209,12 @@ export class HudController {
     const prototypeLabel = this.titleRoot.querySelector('#prototype-save-name');
     if (prototypeLabel) prototypeLabel.textContent = latestSave
       ? `继续原型 #${latestSave.slot} · ${latestSave.zoneName}` : '继续原型（暂无）';
+    if (study === 'ink' || study === 'signal') {
+      const screen = this.titleRoot.firstElementChild;
+      void import('./titleGlyph').then(({ mountTitleGlyph }) => {
+        if (screen?.isConnected) mountTitleGlyph(this.titleRoot, study);
+      });
+    }
     this.titleRoot.querySelector('#btn-title-settings')?.addEventListener('click', () => {
       const hidden = this.titleRoot.querySelector('#title-controls-drawer')?.classList.contains('hidden-drawer');
       openSettings(this.sound, () => {

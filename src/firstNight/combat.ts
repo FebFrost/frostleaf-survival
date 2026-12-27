@@ -16,7 +16,7 @@ export function nightCombat(world: GameWorld): world is CombatWorld {
 export const AMMO_NAMES: Record<AmmoId, string> = { ammo_45: '手枪弹', ammo_9mm: '步枪弹' };
 export const NIGHT_WEAPONS: Record<WeaponId, WeaponDef> = {
   ...WEAPON_DEFS,
-  pistol: { ...WEAPON_DEFS.pistol, name: '手枪', description: '使用手枪弹，单发射击。按住右键收紧准星。',
+  pistol: { ...WEAPON_DEFS.pistol, name: '手枪', description: '使用手枪弹，单发射击。右键切换瞄准，等待准星收紧。',
     spreadMax: 0.21, spreadMin: 0.014, shrinkRate: 0.32 },
   mp5: { ...WEAPON_DEFS.mp5, name: '步枪', description: '使用步枪弹，按住左键连射。短点射更准。',
     spreadMax: 0.18, spreadMin: 0.009, shrinkRate: 0.31 },
@@ -44,7 +44,7 @@ function select(world: CombatWorld, id: WeaponId | null, slot = id ? NIGHT_WEAPO
   world.cancelReload();
   p.weaponSlot = slot;
   p.unarmed = !id;
-  p.aiming = false;
+  if (!id || NIGHT_WEAPONS[id].type !== 'ranged') p.aiming = false;
   p.meleeAnimTimer = 0;
   p.actionPose = p.recoilWeapon = undefined;
   p.crosshairSpread = id ? NIGHT_WEAPONS[id].spreadMax ?? 0 : 0;
@@ -120,7 +120,7 @@ export function traceDisk(world: CombatWorld, pr: ProjectileEntity, a: Point, b:
     const t = Math.max(0, (dot - Math.sqrt(disc)) / len2);
     if (t > 1 || (first && t >= first.t)) continue;
     const hint = o.kind !== 'target_far' ? '' : o.x - (pr.launchX ?? a.x) < 280
-      ? '退回射击线后' : !pr.focused ? '按住右键，准星收紧后开火' : '';
+      ? '退回射击线后' : !pr.focused ? '右键瞄准，准星收紧后开火' : '';
     first = { id: o.id, t, x: a.x + t * dx, y: a.z - a.alt + t * dy, hint };
   }
   return first;

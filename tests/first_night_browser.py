@@ -106,8 +106,13 @@ def play(page):
         page.wait_for_timeout(500)
         aim(tx)
         if flag=="fn_far":
+            assert not state()["player"]["aiming"]
+            initial=state()["player"]["crosshairSpread"]
             page.mouse.down(button="right")
+            page.mouse.up(button="right")
             wait("w.player.aiming && w.player.crosshairSpread < .02")
+            assert state()["player"]["crosshairSpread"] < initial
+            aim(tx)
             shot("05-aim")
         for _ in range(4):
             aim(tx)
@@ -117,7 +122,12 @@ def play(page):
             wait("w.player.attackCooldown<=0")
             if state()["night"]["flags"].get(flag): break
         wait("!!w.night.flags."+flag)
-        page.mouse.up(button="right")
+        if flag=="fn_far":
+            assert state()["player"]["aiming"]
+            page.mouse.down(button="right")
+            page.mouse.up(button="right")
+            wait("!w.player.aiming")
+            print("right-click aim, release, focus, hit and exit PASS",flush=True)
     leave()
     interact(430,"fn_ordnance")
     move(1240)

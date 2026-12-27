@@ -125,10 +125,10 @@ export function tutorialHint(w: FirstNightWorld): string {
         if (p.x < 511 || p.x > 596) return (p.x < 511 ? '→ ' : '← ') + '走到近靶前的蓝线';
         return '鼠标指向近靶红心 · 左键直接射击';
       }
-      if (p.x < 921) return '→ 向右走到黄色线，按住右键瞄准';
-      if (p.x > 1015) return '← 退回黄色线，按住右键瞄准';
-      if (!p.aiming) return '按住右键对准远靶 · 等准星缩小';
-      return p.crosshairSpread > 0.045 ? '保持右键 · 等准星收紧' : '瞄准远靶靶心 · 左键开火';
+      if (p.x < 921) return '→ 向右走到黄色线';
+      if (p.x > 1015) return '← 退回黄色线';
+      if (!p.aiming) return '点一次右键 · 松开后准星继续收紧';
+      return p.crosshairSpread > 0.045 ? '等准星收紧 · 再点右键退出' : '对准靶心点左键 · 再点右键退出';
     case 'fn_control':
       if (!f.fn_ordnance) return interact(430, '拿步枪弹和手雷');
       if (!f.fn_power) return interact(905, '拉下风闸开关', 510);
