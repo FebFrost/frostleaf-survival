@@ -1,7 +1,7 @@
-"""Run python tests/title_layout_browser.py against a running Vite server (TITLE_BASE_URL)."""
-import os
-from playwright.sync_api import sync_playwright
+"""Remote title layout suite."""
 
+if __name__ == "__main__":
+    raise SystemExit("Browser disabled. Queue and notify dispatcher: python scripts/browser_queue.py add title --agent <UUID> --head (or --draft <SHA256>)")
 
 def check_reserved_area(page, preview=False):
     assert not page.locator("#btn-title-controls, .title-feature-list, .drawer-kicker").count()
@@ -84,13 +84,9 @@ def check_layouts(page, count):
     return reference
 
 
-if __name__ == "__main__":
-    base = os.getenv("TITLE_BASE_URL", "http://127.0.0.1:5173").rstrip("/")
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True,
-                                     args=["--mute-audio", "--enable-unsafe-swiftshader"])
-        for path, empty_count, saved_count in [("/", 5, 6), ("/first-night.html", 4, 4)]:
-            page = browser.new_page(viewport={"width": 1280, "height": 720})
+def run(new_page, base):
+    for path, empty_count, saved_count in [("/", 5, 6), ("/first-night.html", 4, 4)]:
+        with new_page() as page:
             url = base + path
             page.goto(url)
             reference = check_layouts(page, empty_count)
@@ -114,6 +110,4 @@ if __name__ == "__main__":
             page.locator("#btn-continue-night" if path == "/" else "#btn-continue-save").click()
             page.wait_for_function("window.__FIRST_NIGHT_STATE__?.()?.time > 0")
             assert page.evaluate("window.__FIRST_NIGHT_STATE__().night.seed") == 1217
-            page.context.close()
             print("PASS", path, "6 sizes, empty/base/saved, opt-in previews, settings and continue")
-        browser.close()

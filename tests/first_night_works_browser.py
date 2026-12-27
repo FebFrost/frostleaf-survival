@@ -1,16 +1,14 @@
-"""Normal First Night branch, headless only. Run against Vite with FN_URL pointing
-at first-night.html, or set FN_WORKS_SAVE to an isolated seed-4 Playwright
-storage_state created by first_night_browser.play for a production build.
+"""Remote First Night branch with isolated seed-4 preparation.
 No trial mode, state setters, time manipulation or cuts across the level.
 """
-import json
+
+if __name__ == "__main__":
+    raise SystemExit("Browser disabled. Queue and notify dispatcher: python scripts/browser_queue.py add works --agent <UUID> --head (or --draft <SHA256>)")
+
 import math
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
-from unittest.mock import patch
-
-from playwright.sync_api import sync_playwright
 
 
 def play(page, url):
@@ -40,7 +38,7 @@ def play(page, url):
 
     def shot(name):
         if folder := os.environ.get("FN_SHOTS"):
-            page.screenshot(path=Path(folder)/(name+".png"))
+            page.screenshot(path=Path(folder)/("works-"+name+".png"))
         w = state()
         print(name, w["zoneId"], round(w["player"]["x"]), round(w["player"]["z"]),
               w["night"].get("worksSeconds"), flush=True)
@@ -223,27 +221,11 @@ def play(page, url):
     print("PASS", flush=True)
 
 
-def run(browser, url):
+def run(new_page, base):
+    from first_night_browser import play as prepare
+    url = base + "/first-night.html"
     target = urlsplit(url)
     assert not target.query and not target.fragment and target.path.endswith("/first-night.html")
-    if fixture := os.environ.get("FN_WORKS_SAVE"):
-        storage = json.loads(Path(fixture).read_text(encoding="utf-8"))
-        origin, = storage["origins"]
-        origin["origin"] = f"{target.scheme}://{target.netloc}"
-        page = browser.new_page(storage_state=storage, viewport={"width":1280,"height":720})
-    else:
-        from first_night_browser import play as prepare
-        page = browser.new_page(viewport={"width":1280,"height":720})
-        with patch.dict(os.environ, FN_URL=url+"?seed=4"):
-            prepare(page)
-    play(page, url)
-
-
-if __name__ == "__main__":
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome", headless=True,
-                                     args=["--mute-audio", "--enable-unsafe-swiftshader"])
-        try:
-            run(browser, os.environ.get("FN_URL", "http://127.0.0.1:5173/first-night.html"))
-        finally:
-            browser.close()
+    with new_page() as page:
+        prepare(page, url + "?seed=4")
+        play(page, url)

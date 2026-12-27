@@ -1,13 +1,15 @@
 """Real keyboard traversal from the isolated cabin and village door trials."""
+
+if __name__ == "__main__":
+    raise SystemExit("Browser disabled. Queue and notify dispatcher: python scripts/browser_queue.py add stairs --agent <UUID> --head (or --draft <SHA256>)")
+
 import os
 from pathlib import Path
-from playwright.sync_api import sync_playwright
 
 
-def climb(page, trial):
+def climb(page, trial, url):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    url = os.environ.get("FN_URL", "http://127.0.0.1:5173/first-night.html")
     page.goto(url + "?trial=" + trial)
     page.wait_for_function("window.__FIRST_NIGHT_STATE__?.()?.interaction?.kind==='exit'")
 
@@ -94,12 +96,8 @@ def climb(page, trial):
         raise
 
 
-if __name__=="__main__":
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome",headless=True,args=["--mute-audio","--enable-unsafe-swiftshader"])
-        for trial in ("cabin","stairs"):
-            page = browser.new_page(viewport={"width":1280,"height":720})
-            climb(page,trial)
-            page.close()
-        browser.close()
-        print("PASS")
+def run(new_page, base):
+    for trial in ("cabin", "stairs"):
+        with new_page() as page:
+            climb(page, trial, base + "/first-night.html")
+    print("PASS")

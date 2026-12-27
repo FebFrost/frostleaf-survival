@@ -1,16 +1,19 @@
-"""Headless browser route. Only reads __FIRST_NIGHT_STATE__ and uses browser controls."""
+"""Remote browser route. Only reads __FIRST_NIGHT_STATE__ and uses browser controls."""
+
+if __name__ == "__main__":
+    raise SystemExit("Browser disabled. Queue and notify dispatcher: python scripts/browser_queue.py add first-night --agent <UUID> --head (or --draft <SHA256>)")
+
 import os
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urljoin
 from PIL import Image
-from playwright.sync_api import sync_playwright
 
-def play(page):
+
+def play(page, url):
     errors=[]
     page.on("pageerror",lambda exc: errors.append(str(exc)))
     page.on("response",lambda res: errors.append(res.url) if res.status>=400 else None)
-    url=os.environ.get("FN_URL","http://127.0.0.1:5173/first-night.html?seed=1217")
     def shot(name):
         if folder:=os.environ.get("FN_SHOTS"):
             page.screenshot(path=Path(folder)/(name+".png"))
@@ -384,10 +387,7 @@ def play(page):
     assert not errors, errors[:5]
     print("PASS",flush=True)
 
-if __name__=="__main__":
-    with sync_playwright() as pw:
-        browser=pw.chromium.launch(channel="chrome",headless=True,args=["--mute-audio","--enable-unsafe-swiftshader"])
-        page=browser.new_page(viewport={"width":1280,"height":720})
-        page.route_web_socket("**/*",lambda socket: socket.close())
-        play(page)
-        browser.close()
+def run(new_page, base):
+    with new_page() as page:
+        page.route_web_socket("**/*", lambda socket: socket.close())
+        play(page, base + "/first-night.html?seed=1217")
