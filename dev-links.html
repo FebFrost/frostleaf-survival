@@ -26,6 +26,7 @@
   <h2>原型与测试工具</h2>
   <nav>
     <a href="/">进入原型主游戏</a>
+    <a id="works-trial" hidden>机修车间试玩 · 刷新重置</a>
     <a href="/prop-lab.html">场景素材实验室</a>
     <a href="/cover-lab.html">掩体实验室</a>
     <a id="edges">玩家边缘对照 · 待上线</a>
@@ -56,6 +57,11 @@
   </nav>
 </main>
 <script type="module">
+  if (import.meta.env.DEV && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
+    const trial = document.querySelector('#works-trial')
+    trial.href = '/first-night.html?trial=works'
+    trial.hidden = false
+  }
   // Check the file itself because Vite can serve the game for missing pages.
   const pages = import.meta.glob(['/*.html', '/docs/*.html', '/src/firstNight/bootstrap.ts'], { query: '?raw' })
   for (const link of document.querySelectorAll('a[data-page]')) {

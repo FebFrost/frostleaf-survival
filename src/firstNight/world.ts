@@ -11,6 +11,7 @@ import { createTutorial, tutorialHint, tutorialRefill } from './tutorial';
 import { createSnow, randomSnowSeed } from './snow';
 import { combatCover, equipWeapon, NIGHT_WEAPONS } from './combat';
 import { NightJournal } from './journal';
+import { advanceWorks, passWorks, restoreWorks, WORKS_SECONDS } from './works';
 
 const DURATION = 180;
 export const FALL_DEATH_DEPTH = 152;
@@ -117,6 +118,7 @@ export class FirstNightWorld extends GameWorld {
     const z = this.getZone();
     if (z.tutorial) return tutorialHint(this);
     if (this.night.survival.temperature <= 33) return '极寒 · 找火堆或进屋';
+    if (z.siteId === 'fn_siding') return '';
     if (this.night.completed) return '已度过第一夜 · 可继续探索';
     if (!this.night.home) return keyHints(z.objects.some(o => o.kind === 'home')
       ? '靠近床边金色屋标按 [E] 设家' : '进入木屋设家 · [M] 查看地图');
@@ -135,6 +137,8 @@ export class FirstNightWorld extends GameWorld {
     if (!this.canAct || this.transitionState !== 'none') return null;
     const zone = this.getZone();
     let best = super.getActiveInteractPrompt();
+    if (!this.night.flags.fn_works_passed &&
+        (best?.id === 'fn_works_east' || best?.id === 'fn_siding_works_east')) best = null;
     let d = best ? distance(best, this.player) : Infinity;
     for (const o of zone.objects) {
       if (!['loot','switch','home','save'].includes(o.kind)) continue;
@@ -171,8 +175,20 @@ export class FirstNightWorld extends GameWorld {
     }
     if (!o) return super.tryInteract();
     switch (o.kind) {
-      case 'loot': if (!this.pickup(o)) return false; break;
-      case 'switch': this.toast('电源接通 · 门锁打开'); break;
+      case 'loot':
+        if (!this.pickup(o)) return false;
+        if (zone.id === 'fn_works') this.saveDue = true;
+        break;
+      case 'switch':
+        if (o.id === 'fn_works_power') {
+          n.flags.fn_works_power = true;
+          n.worksSeconds = WORKS_SECONDS;
+          this.saveDue = true;
+          this.emit('sfx',{name:'works_start'});
+          return true;
+        }
+        this.toast('电源接通 · 门锁打开');
+        break;
       case 'home':
         if (n.stage === 'collect') return false;
         if (n.home?.zoneId === zone.id) {
@@ -332,6 +348,14 @@ export class FirstNightWorld extends GameWorld {
     dt = Math.min(dt,0.05);
     const p = this.player, n = this.night;
     const before = this.currentZoneId, hp = p.hp;
+    // The motor runs through room fades, independent of survival time acceleration.
+    // HUD pause/map screens suspend world.step entirely.
+    if (n.flags.fn_works_power && !n.flags.fn_works_gate && this.canAct && this.hitstopTimer <= 0) {
+      const previous = Math.ceil(n.worksSeconds ?? 0);
+      if (advanceWorks(n,dt)) this.emit('sfx',{name:'works_open'});
+      // Preserve progress even if the player stays at the switch until the gate opens.
+      if (Math.ceil(n.worksSeconds ?? 0) < previous) this.saveDue = true;
+    }
     const paused = p.dead || this.hitstopTimer > 0 || this.transitionState !== 'none';
     if (!paused && !this.fallPit && p.onGround && p.alt <= 0) {
       const pit = pitAt(this.getZone(),p);
@@ -346,6 +370,12 @@ export class FirstNightWorld extends GameWorld {
     const firstEvent = this.events.length;
     super.step(dt,input);
     if (before !== this.currentZoneId) {
+      // The shared fade-out ends by appending the destination name, already in the HUD.
+      const arrival = this.events[this.events.length - 1];
+      if (this.getZone().siteId === 'fn_siding' && this.events.length > firstEvent &&
+          arrival.type === 'toast' && arrival.payload?.text === '进入区域：' + this.getZone().name) {
+        this.events.pop();
+      }
       this.resting = false;
       this.saveDue = true;
       this.syncClock();
@@ -364,6 +394,7 @@ export class FirstNightWorld extends GameWorld {
     }
     if (paused) return;
 
+    if (passWorks(n,zone,p.x)) this.saveDue = true;
     if (zone.tutorial) tutorialRefill(this);
     const fire = this.nearFire;
     if (fire) for (const o of zone.objects) {
@@ -435,6 +466,7 @@ export class FirstNightWorld extends GameWorld {
     this.resetMap(map);
     this.time = data.time;
     this.night = data.night;
+    restoreWorks(this.night);
     // Older saves may use coordinates now occupied by a pit. Never respawn inside one.
     const safe = (id:string, point:NightPoint) => {
       const zone = this.zones[id];

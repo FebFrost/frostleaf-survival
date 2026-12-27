@@ -1,4 +1,5 @@
 import { timber } from './hallBarrier';
+import { breaker, shutter, worksDoor, workshopEntry } from './worksScenery';
 import { nightSprite } from './sceneArt';
 import { drawIce } from './ice';
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
@@ -285,7 +286,7 @@ export class NightScenery {
   private roots: Container[] = [];
   private ticks: Tick[] = [];
   handlesExit(ex: NightZone['exits'][number]) {
-    return ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
+    return worksDoor(ex) || ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
   }
   constructor(readonly zone: NightZone, l: Layers) {
 
@@ -337,6 +338,11 @@ export class NightScenery {
       if (ex.kind !== 'door') continue;
       const root = place(ex.x, z, ex.alt);
       root.zIndex = z - 1;
+      if (worksDoor(ex)) {
+        const lamp = light(ex.x, root.y - 130 * root.scale.y, 90, green, .65);
+        this.ticks.push(workshopEntry(root, ex, l.tex, lamp));
+        continue;
+      }
       const house = l.zoneById(ex.targetZone)?.nodeType === 'shelter';
       if (zone.zoneType === 'outdoor') {
         root.scale.set(l.scale(z) * 1.11);
@@ -363,7 +369,15 @@ export class NightScenery {
     for (const o of zone.objects) {
       const root = place(o.x, o.z, o.alt);
       const y = root.y;
+      if (o.kind === 'switch' && o.id === 'fn_works_power') {
+        this.ticks.push(breaker(root, l.tex, light(o.x, y - 129 * root.scale.y, 110, red, .8)));
+        continue;
+      }
       switch (o.kind) {
+        case 'shutter':
+          this.ticks.push(shutter(root, floor, zone, o, l.tex,
+            light(o.x - (o.width ?? 62) / 2 + 10, zone.zMax - (o.height ?? 250) + 30, 115, red, .8)));
+          break;
         case 'target_near': case 'target_far':
           root.scale.set(1);
           this.ticks.push(target(root, o, floor, zone));

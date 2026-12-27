@@ -57,7 +57,7 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
         }
       }
       for (const e of z.exits) {
-        const t=zones[e.targetZone], back=t.exits.find(b=>b.targetZone===id);
+        const t=zones[e.targetZone], back=t.exits.find(b=>b.targetZone===id && Math.abs(b.x-e.targetX)<=100);
         if (!back || Math.abs(back.x-e.targetX)>100 || Math.abs(back.z!-e.targetZ!)>60) throw Error(e.id);
         if (e.kind==='door') {
           if (e.z!==z.zMin || back.kind!=='door' || e.targetZ!<=t.zMin+30) throw Error(e.id);
@@ -71,6 +71,18 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
       }
     }
     expect(visited.size).toBe(all.length);
+    const {fn_siding:yard,fn_works:works,fn_works_control:control}=zones;
+    if (works.siteId!==yard.id || control.siteId!==yard.id || works.cell || control.cell) throw Error('Invalid site');
+    for (const room of [yard,works,control]) {
+      const doors=room.exits.filter(e=>e.kind==='door');
+      for (const e of doors) {
+        if (doors.some(b=>b!==e && Math.abs(e.x-b.x)<=(e.width+b.width)*0.68)) throw Error('Overlapping '+e.id);
+      }
+    }
+    // With east locked, every room must still be reachable from the west.
+    const open = new Set([spawn.zoneId]);
+    for (const id of open) for (const e of zones[id].exits) if (!e.requires?.length) open.add(e.targetZone);
+    expect(open.size).toBe(all.length);
   }
   expect(layouts.size).toBeGreaterThan(500);
 },15000);
@@ -105,6 +117,14 @@ it('uses real interaction prompts to traverse every sample exit, claim homes and
     expect(world.night.home).toBeNull();
     for (const z of Object.values(world.zones).filter(z=>!z.tutorial)) {
       for (const e of z.exits) {
+        if (e.id==='fn_siding_works_east' || e.id==='fn_works_east') {
+          expect(e.requires).toEqual(['fn_works_passed']);
+          world.enterZoneImmediate(z.id,e.x,e.z);
+          world.night.flags.fn_works_passed=false;
+          expect(world.tryInteract()).toBe(false);
+          expect(world.transitionState).toBe('none');
+          world.night.flags.fn_works_passed=true;
+        }
         if (e.kind==='door') {
           for (const depth of [z.floorY,z.zMin+31,z.zMin+30]) {
             world.enterZoneImmediate(z.id,e.x,depth);
@@ -135,13 +155,7 @@ it('uses real interaction prompts to traverse every sample exit, claim homes and
   }
 });
 
-it('walks from the snow entrance to the first home, saves and returns via the village and north junction', () => {
-  const w = new FirstNightWorld();
-  w.startNew(1217);
-  w.night.stage = 'home';
-  w.night.coat = true;
-  const spawn = createSnow(1217).spawn;
-  w.enterZoneImmediate(spawn.zoneId,spawn.x,spawn.z);
+function route(w: FirstNightWorld) {
   function walk(x:number,z:number) {
     for (let t=0;t<800;t++) {
       const dx=x-w.player.x, dz=z-w.player.z;
@@ -158,6 +172,17 @@ it('walks from the snow entrance to the first home, saves and returns via the vi
     expect(w.currentZoneId).toBe(destination);
     expect(w.night.deaths).toBe(0);
   }
+  return {walk,use};
+}
+
+it('walks from the snow entrance to the first home, saves and returns via the village and north junction', () => {
+  const w = new FirstNightWorld();
+  w.startNew(1217);
+  w.night.stage = 'home';
+  w.night.coat = true;
+  const spawn = createSnow(1217).spawn;
+  w.enterZoneImmediate(spawn.zoneId,spawn.x,spawn.z);
+  const {walk,use} = route(w);
   const home = 'fn_snow_start_room';
   walk(800,w.getZone().zMin); use(home);
   expect(w.night.home).toBeNull();
@@ -181,4 +206,85 @@ it('walks from the snow entrance to the first home, saves and returns via the vi
   walk(1050,625); walk(1050,540); walk(1450,540);
   expect(w.night.deaths).toBe(0);
   expect(w.getActiveInteractPrompt()?.kind).toBe('loot');
+});
+
+it('keeps the workshop lanes walkable and limits A-01 to the back wall', () => {
+  const w = new FirstNightWorld();
+  w.startNew(1217);
+  const control = w.zones.fn_works_control;
+  const power = control.objects.find(o=>o.id==='fn_works_power')!;
+  for (const z of [572,592]) {
+    for (const room of [w.zones.fn_works,control]) {
+      w.enterZoneImmediate(room.id,145,z);
+      for (let frame=0;frame<400 && w.player.x<power.x;frame++) {
+        w.step(1/60,{...idle,moveX:1});
+      }
+      expect(w.player.x).toBeGreaterThanOrEqual(power.x);
+      expect(w.player.z).toBe(z);
+    }
+  }
+  for (const z of [592,572,power.z+31,power.z+29]) {
+    w.enterZoneImmediate(control.id,power.x,z);
+    const near = z===power.z+29;
+    expect(w.getActiveInteractPrompt()?.id===power.id).toBe(near);
+    w.step(1/60,{...idle,interactJustPressed:true});
+    expect(!!w.night.flags.fn_works_power).toBe(near);
+    expect((w.night.worksSeconds ?? 0)>0).toBe(near);
+  }
+});
+
+it('walks the entire workshop detour and re-enters at the unlocked east door', () => {
+  for (const {seed} of SNOW_SAMPLES) {
+    const w = new FirstNightWorld();
+    w.startNew(seed);
+    w.night.stage='home';
+    w.night.coat=true;
+    const {walk,use} = route(w);
+    const yard=w.zones.fn_siding, works=w.zones.fn_works, control=w.zones.fn_works_control;
+    const gate=works.objects.find(o=>o.kind==='shutter')!;
+    const power=control.objects.find(o=>o.id==='fn_works_power')!;
+    const supply=works.objects.find(o=>o.id==='fn_works_supply')!;
+    function through(id:string) {
+      const exit=w.getZone().exits.find(e=>e.id===id)!;
+      walk(exit.x,exit.z!);
+      expect(w.getActiveInteractPrompt()?.id).toBe(id);
+      use(exit.targetZone);
+      expect(w.player.x).toBe(exit.targetX);
+      expect(w.player.z).toBe(exit.targetZ);
+    }
+    w.enterZoneImmediate(yard.id,165,yard.floorY);
+    walk(918,575);
+    through('fn_siding_works_west');
+    walk(gate.x-90,works.floorY);
+    for (let frame=0;frame<110;frame++) {
+      w.step(1/60,{...idle,moveX:1,sprintHeld:true,jumpJustPressed:frame===3});
+      expect(w.player.x).toBeLessThan(gate.x-gate.width!/2);
+    }
+    walk(works.exits.find(e=>e.targetZone===control.id)!.x,works.floorY);
+    through('fn_works_to_control');
+    walk(power.x,control.floorY);
+    walk(power.x,power.z);
+    expect(w.getActiveInteractPrompt()?.id).toBe(power.id);
+    use(control.id);
+    expect(w.night.worksSeconds).toBeGreaterThan(0);
+    walk(power.x,control.floorY);
+    walk(145,control.floorY);
+    through('fn_works_control_return');
+    expect(w.night.flags.fn_works_gate).toBeFalsy();
+    for (let frame=0;frame<360 && !w.night.flags.fn_works_gate;frame++) w.step(1/60,idle);
+    expect(w.night.worksSeconds).toBe(0);
+    expect(w.night.flags.fn_works_passed).toBeFalsy();
+    walk(supply.x,supply.z);
+    expect(w.night.flags.fn_works_passed).toBe(true);
+    const food=w.night.food;
+    use(works.id);
+    expect(w.night.food).toBeGreaterThan(food);
+    expect(w.tryInteract()).toBe(false);
+    walk(1680,works.floorY);
+    through('fn_works_east');
+    through('fn_siding_works_east');
+    expect(w.player.x).toBeGreaterThan(gate.x);
+    expect(w.night.flags.fn_works_gate).toBe(true);
+    expect(w.night.flags[supply.id]).toBe(true);
+  }
 });

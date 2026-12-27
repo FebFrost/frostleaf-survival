@@ -94,10 +94,21 @@ export function combatCover(world: CombatWorld, boxes: readonly CoverBox[]): rea
   const zone = world.getZone() as NightZone;
   const result: (CoverBox & { nightBarrier?: true })[] = [...boxes];
   for (const o of zone.objects) {
-    if (o.kind !== 'barrier' || world.night.flags[o.id] || result.some(b => b.id === o.id)) continue;
-    const half = (o.width ?? 32) / 2;
-    result.push({ nightBarrier: true, id: o.id, xMin: o.x - half, xMax: o.x + half, zMin: zone.zMin, zMax: zone.zMax,
-      bottom: o.alt ?? 0, top: (o.alt ?? 0) + (o.height ?? 100), solid: true, maxHp: o.hp ?? 1 });
+    if ((o.kind !== 'barrier' && o.kind !== 'shutter') || world.night.flags[o.id] || result.some(b => b.id === o.id)) continue;
+    const shutter = o.kind === 'shutter';
+    const half = (o.width ?? (shutter ? 62 : 32)) / 2;
+    const bottom = o.alt ?? 0;
+    // Sweeps precede grenade Z clamping. Close both ends through the same
+    // 40-unit fringe in which the engine still simulates projectiles.
+    const margin = shutter ? 40 : 0;
+    // The slab stays solid for the whole countdown. Only wood participates
+    // in damage resolution; the shutter has neither hit points nor a break event.
+    const box: CoverBox = {
+      id: o.id, xMin: o.x - half, xMax: o.x + half,
+      zMin: zone.zMin - margin, zMax: zone.zMax + margin,
+      bottom, top: bottom + (o.height ?? (shutter ? 250 : 100)), solid: true,
+    };
+    result.push(shutter ? box : { ...box, nightBarrier: true, maxHp: o.hp ?? 1 });
   }
   return result;
 }

@@ -280,6 +280,68 @@ function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean
   }
 }
 
+// Append interiors after all seeded draws so existing trips keep their layout and loot.
+function addWorkshop(zones: NightMap['zones']) {
+  const yard = zones.fn_siding;
+  const works = shell('fn_works','thaw_pump','机修车间','末班货台 · 机修车间',yard.mapPos);
+  const control = shell('fn_works_control','thaw_pump','配电间','末班货台 · 配电间',yard.mapPos);
+  for (const room of [works,control]) {
+    room.siteId = yard.id;
+    room.nodeType = 'interior';
+    zones[room.id] = room;
+  }
+
+  function link(a: NightZone, ax: number, aid: string, alabel: string,
+                b: NightZone, bx: number, bid: string, blabel: string, shortcut = false) {
+    function door(from: NightZone, x: number, id: string, label: string, to: NightZone, targetX: number) {
+      const z = from.zMin;
+      from.exits.push({id,kind:'door',x,z,width:94,label,targetZone:to.id,targetX,targetZ:to.zMin+60,
+        ...(shortcut ? {requires:['fn_works_passed']} : {})});
+      from.lights.push({x,z,y:z-75,radius:150,color:0x87cfe7,intensity:0.66});
+    }
+    door(a,ax,aid,alabel,b,bx);
+    door(b,bx,bid,blabel,a,ax);
+  }
+  link(yard,918,'fn_siding_works_west','机修车间 · 西门',
+    works,145,'fn_works_west','末班货台 · 西门');
+  link(works,660,'fn_works_to_control','配电间',
+    control,145,'fn_works_control_return','返回机修车间');
+  link(yard,1980,'fn_siding_works_east','机修车间 · 东门',
+    works,1680,'fn_works_east','末班货台 · 东门',true);
+
+  works.objects.push(
+    {id:'fn_works_gate',kind:'shutter',label:'A-01',x:1040,z:works.floorY,width:62,height:250},
+    {id:'fn_works_supply',kind:'loot',label:'检修补给箱',x:1400,z:works.floorY,
+      items:[{id:'ammo_9mm',count:24},{id:'medicine',count:1},{id:'food',count:2}]},
+  );
+  // Leave a continuous walking lane between the rear equipment and foreground stores.
+  works.props.push(
+    {type:'workbench',x:355,z:536,width:146,height:102},
+    {type:'barrel',x:460,z:627,width:54,height:66},
+    {type:'pump_valve',x:835,z:528,width:91,height:105},
+    {type:'scavenge_crate',x:1240,z:624,width:106,height:60},
+    {type:'barrel',x:1510,z:534,width:55,height:69},
+  );
+  works.lights.push(
+    {x:370,y:395,radius:260,color:0xffb55a,intensity:0.7},
+    {x:1390,y:421,radius:250,color:0xffcc84,intensity:0.78},
+  );
+
+  control.width = 1280;
+  control.ambientDarkness = 0.5;
+  control.objects.push({id:'fn_works_power',kind:'switch',label:'A-01 电闸',x:940,z:control.zMin,radius:38});
+  control.props.push(
+    {type:'signal_radio',x:411,z:530,width:89,height:107},
+    {type:'table',x:570,z:624,width:116,height:48},
+    {type:'ticket_desk',x:706,z:528,width:76,height:83},
+    {type:'barrel',x:1145,z:619,width:52,height:64},
+  );
+  control.lights.push(
+    {x:465,y:392,radius:290,color:0x68cbed,intensity:0.79},
+    {x:940,y:437,radius:200,color:0xffcb70,intensity:0.76},
+  );
+}
+
 export function createSnow(seed: number): NightMap {
   const cells = footprint(dice(seed));
   const roll = dice(seed ^ 0x49ac92);
@@ -309,5 +371,6 @@ export function createSnow(seed: number): NightMap {
   for (const a of outside) for (const b of outside) {
     if (adjacent(a.cell!,b.cell!)) connect(a,b);
   }
+  addWorkshop(zones);
   return {zones, spawn:{zoneId:SNOW_ID,x:545,z:zones[SNOW_ID].floorY}};
 }

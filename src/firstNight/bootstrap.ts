@@ -14,7 +14,11 @@ async function bootstrap() {
   if (action === '#new' || action === '#continue') {
     history.replaceState(history.state, '', location.pathname + location.search);
   }
-  const world = new FirstNightWorld();
+  const trial = (import.meta as ImportMeta & { env: { DEV: boolean } }).env.DEV &&
+    ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) &&
+    new URLSearchParams(location.search).get('trial') === 'works'
+    ? await import('./worksTrial.dev') : null;
+  const world = new FirstNightWorld(trial?.storage);
   world.setCameraZoom(new URLSearchParams(location.search).get('wide') === '1' ? 1 : CONFIG.CAMERA_ZOOM);
   const sound = new SoundEngine();
   const input = new InputManager();
@@ -36,7 +40,11 @@ async function bootstrap() {
   input.onToggleMap = () => { if (!locked()) hud.toggleMap(); };
   input.onToggleDebug = () => { if (!locked()) hud.toggleDebug(); };
   input.onTogglePause = () => hud.togglePauseOrClose();
-  if (action === '#new') hud.startNight();
+  if (trial) {
+    trial.prepare(world);
+    hud.loadNightSave('manual');
+    world.drainEvents();
+  } else if (action === '#new') hud.startNight();
   else if (action === '#continue') hud.loadNightSave();
   // A full navigation can require the next input to unlock Web Audio.
   for (const event of ['keydown','pointerdown']) window.addEventListener(event, () => sound.unlock(), {once:true});

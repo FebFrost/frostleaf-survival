@@ -1,6 +1,7 @@
 import type { NightZone } from './contracts';
 import { SNOW_ID } from './contracts';
 import type { FirstNightWorld } from './world';
+import { gateBadge, worksRoute } from './worksGuide';
 import './uiMap.css';
 
 // A room occupies its entrance cell. Never draw an extra edge to an unrelated world.
@@ -9,7 +10,7 @@ export function nightAtlas(w: FirstNightWorld) {
   const all = Object.values(w.zones);
   const tutorial = !!current.tutorial;
   const outdoor = (z: NightZone) => z.cell || z.tutorial ? z :
-    z.exits.map(e => w.zones[e.targetZone]).find(t => t?.cell) ?? z;
+    (z.siteId && w.zones[z.siteId]) || z.exits.map(e => w.zones[e.targetZone]).find(t => t?.cell) || z;
   const here = outdoor(current);
   const home = w.night.home && w.zones[w.night.home.zoneId];
   const origin = w.zones[SNOW_ID];
@@ -22,15 +23,17 @@ export function nightAtlas(w: FirstNightWorld) {
   const cols = Math.max(...xs) - left + 1, rows = Math.max(...ys) - top + 1;
   const cells = new Map(nodes.map((z,i) => [z.id, {
     x:points[i].x - left, y:points[i].y - top,
-    rooms:z.exits.map(e => w.zones[e.targetZone]).filter(t => t && !t.tutorial && !t.cell),
+    rooms:all.filter(t => !t.tutorial && !t.cell && outdoor(t) === z),
   }]));
   return { current, nodes, cells, cols, rows, tutorial, here, home, base:home && outdoor(home) };
 }
 
 export function nightMapBody(w: FirstNightWorld): string {
   const {current, nodes, cells, cols, tutorial, here, home, base} = nightAtlas(w);
+  const route = worksRoute(w,current);
   const visited = (id: string) => !!w.zoneRuntimes[id]?.visited;
   const destinations = current.exits.map(e => {
+    if (route && (current.siteId || e.targetZone === 'fn_works')) return '';
     const dst = w.zones[e.targetZone];
     const locked = e.requires?.some(id => !w.night.flags[id]);
     const dir = current.tutorial ? '→' : !current.cell ? '出屋' : !dst.cell ? '进屋' :
@@ -41,6 +44,8 @@ export function nightMapBody(w: FirstNightWorld): string {
   const cards = nodes.map(z => {
     const cell = cells.get(z.id)!;
     const isHere = z === here;
+    const discovered = isHere || visited(z.id) || cell.rooms.some(r => visited(r.id)) || w.night.flags.fn_works_power;
+    const gate = z.id === 'fn_siding' && discovered ? gateBadge(w.night, !!current.siteId && !!route) : '';
     const shelter = cell.rooms.some(r => r.objects.some(o => o.kind === 'home'));
     const badge = z === base ? '家' : shelter && !tutorial ? '可安家' : '';
     const links = z.exits.map(e => {
@@ -52,7 +57,7 @@ export function nightMapBody(w: FirstNightWorld): string {
     }).join('');
     return `<div class="map-node-card ${isHere ? 'current' : ''} ${visited(z.id) ? 'visited' : ''}"
       data-zone="${z.id}" style="grid-area:${cell.y+1}/${cell.x+1}">
-      ${links}<strong>${z.name}</strong>
+      ${links}<strong>${z.name}${gate}</strong>
       <div>${isHere ? (current === here ? '当前' : '当前 · 屋内') : visited(z.id) ? '已探索' : '未探索'}
       ${badge ? `<b class="threat-badge threat-0">${badge}</b>` : ''}</div>
     </div>`;
@@ -62,12 +67,13 @@ export function nightMapBody(w: FirstNightWorld): string {
     `${r.name} · ${r === current ? '当前' : visited(r.id) ? '已探索' : '未探索'}`).join('　');
   const facilities = indoor ? current.objects.filter(o => ['home','fire','save'].includes(o.kind))
     .sort((a,b) => a.x-b.x).map(o => o.kind === 'home' ? (home === current ? '家' : '可安家') : o.label).join('　') : '';
-  return `<section class="fn-atlas">
+  return `<section class="fn-atlas${route ? ' works-atlas' : ''}">
     <div class="map-node-card current fn-location">
       <strong>${current.name} (当前)</strong>
       <span class="threat-badge threat-${current.threatLevel}">${current.isSafe ? 'SAFE' : 'L'+current.threatLevel}</span>
       ${home ? `<span>家 · ${home.name}</span>` : ''}
-      <div class="fn-directions">${destinations}</div>
+      ${destinations ? `<div class="fn-directions">${destinations}</div>` : ''}
+      ${route}
     </div>
     <div class="world-map-grid" style="--cols:${cols}">${cards}</div>
     ${roomNotes ? `<div class="fn-room">${roomNotes}${facilities ? '　 /　'+facilities : ''}</div>` : ''}

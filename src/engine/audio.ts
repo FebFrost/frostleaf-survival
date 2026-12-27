@@ -1,5 +1,6 @@
 import { settings } from './settings';
 import { SceneScore } from './sceneScore';
+import { renderWorksCue, WORKS_SAMPLE_RATE, type WorksCue } from './worksFoley';
 import type { BiomeId, ZoneType } from '../core/types';
 
 const SFX_NAMES = [
@@ -42,7 +43,7 @@ const SFX_NAMES = [
   'ui_click',
 ] as const;
 
-export type SfxName = (typeof SFX_NAMES)[number];
+export type SfxName = (typeof SFX_NAMES)[number] | WorksCue;
 // Number of takes for each replacement. Unlisted events retain the original WAV.
 const FOLEY_V1: Partial<Record<SfxName, number>> = {
   step_snow: 3, step_concrete: 3, land_snow: 1, land_concrete: 1, jump: 1,
@@ -407,6 +408,17 @@ export class SoundEngine {
       const last = this.lastPlayedAt.get(name) ?? -Infinity;
       if (now - last < minInterval) return;
       this.lastPlayedAt.set(name, now);
+    }
+    if ((name === 'works_start' || name === 'works_open') && !this.buffers.has(name)) {
+      try {
+        const pcm = renderWorksCue(name);
+        const buffer = this.ctx.createBuffer(1, pcm.length, WORKS_SAMPLE_RATE);
+        buffer.getChannelData(0).set(pcm);
+        this.buffers.set(name, [buffer]);
+      } catch {
+        // Audio may be unavailable. Do not interrupt the world event loop.
+        return;
+      }
     }
     const takes = this.buffers.get(name);
     if (!takes) return;

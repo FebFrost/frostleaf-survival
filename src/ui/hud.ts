@@ -7,6 +7,7 @@ import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DE
 import { QUEST_DEFS } from '../data/quests';
 import { ZONE_DEFS, ZONE_LIST } from '../data/zones';
 import { nightAtlas, nightMapBody } from '../firstNight/uiMap';
+import { miniGate, WorksGuide } from '../firstNight/worksGuide';
 import type { GameEvent, MonsterKind } from '../core/types';
 import type { GameWorld } from '../core/world';
 import type { SoundEngine } from '../engine/audio';
@@ -94,6 +95,7 @@ export class HudController {
   private hudTickAcc = 0;
   private lastHudHash = '';
   private lastNightLock: 'falling' | 'dead' | null = null;
+  private readonly worksGuide = new WorksGuide();
 
   private get nightLock() {
     if (this.firstNight?.falling) return 'falling';
@@ -133,7 +135,9 @@ export class HudController {
       return;
     }
     const latestSave = this.firstNight ? null : this.world.saveManager.latestSlot();
-    const canResumeNight = hasNightSave();
+    const canResumeNight = this.firstNight
+      ? !!(this.firstNight.saveInfo('manual') || this.firstNight.saveInfo('auto'))
+      : hasNightSave();
     const study = this.titleStudy;
     const pack = new URLSearchParams(location.search).get('pack');
     const previewPack = study !== 'base' &&
@@ -439,6 +443,7 @@ export class HudController {
       this.hudTickAcc = 0;
       this.refreshHudIfChanged();
     }
+    if (this.firstNight) this.worksGuide.update(this.hudRoot, this.firstNight, this.isBlocked());
   }
 
   forceHudRefresh(): void {
@@ -677,6 +682,7 @@ export class HudController {
       </div>
     `;
 
+    if (fn) this.worksGuide.bind(this.hudRoot);
     // Reattach the loaded nodes instead of requesting the icons on every HUD rebuild.
     const [left, right] = this.hudRoot.querySelectorAll('.weapon-ghost');
     const activeIcon = this.hudRoot.querySelector('.active-weapon-icon-wrap')!;
@@ -770,9 +776,10 @@ export class HudController {
     const atlas = this.firstNight ? nightAtlas(this.firstNight) : null;
     const areas = atlas?.nodes ?? ZONE_LIST;
     const byId = this.firstNight?.zones ?? ZONE_DEFS;
-    const dx = atlas ? 32 : 27;
+    const siding = atlas?.here.id === 'fn_siding' ? atlas.cells.get('fn_siding') : undefined;
+    const dx = atlas && !siding ? 32 : 27;
     const dy = atlas ? 16 : 17;
-    const cx = atlas ? 98 - (atlas.cols - 1) * dx / 2 : 71;
+    const cx = atlas ? (siding ? 76 : 98) - (atlas.cols - 1) * dx / 2 : 71;
     const cy = atlas ? 41 - (atlas.rows - 1) * dy / 2 : 64;
     const position = (z: typeof ZONE_LIST[number]) => atlas?.cells.get(z.id) ?? z.mapPos;
     const lines: string[] = [];
@@ -806,7 +813,8 @@ export class HudController {
         `<text x="${nx}" y="${ny + 3}" text-anchor="middle" font-size="9" font-weight="bold" fill="${isCur ? '#14181d' : home ? '#58e39a' : '#fff'}">${mark}</text>` : ''}</g>`;
     }).join('');
 
-    return `<svg width="196" height="82" viewBox="0 0 196 82">${lines.join('')}${nodes}</svg>`;
+    const gate = siding && this.firstNight ? miniGate(this.firstNight.night, cx+siding.x*dx,cy+siding.y*dy) : '';
+    return `<svg width="196" height="82" viewBox="0 0 196 82">${lines.join('')}${nodes}${gate}</svg>`;
   }
 
   private renderModal(): void {

@@ -51,3 +51,58 @@
   .fn-atlas .world-map-grid strong { font-size: 12px; }
   .fn-atlas .fn-room { margin-top: 4px; }
 }
+
+/* A-01 uses the same lock symbol on the atlas, the local route and the mini-map. */
+.works-badge, .works-mini { color:#eee; font:700 12px var(--font-mono); }
+.fn-atlas .works-badge {
+  display:inline-flex; align-items:center; gap:3px; vertical-align:middle;
+  background:#0b0c0f; color:#fff; padding:1px 4px; border:1px solid #fff3;
+}
+.works-badge svg { width:14px; height:14px; }
+.works-mini[data-gate=locked],.works-badge[data-gate=locked] svg,.works-point.locked { color:#ff7079; }
+.works-mini[data-gate=open],.works-badge[data-gate=open] svg { color:var(--signal-green); }
+.works-mini text { font-family:var(--font-mono); }
+.fn-atlas strong .works-badge { margin-left:5px; }
+.works-badge[data-gate=moving] svg { width:16px; height:16px; }
+.fn-atlas .works-route {
+  width:100%; padding:0 5%; height:49px;
+  background:linear-gradient(90deg,#0002,#0007,#0002);
+}
+.works-route > div { position:relative; height:100%; }
+.works-route > div::before {
+  content:''; position:absolute; left:0; right:0; height:2px; top:16px;
+  background:linear-gradient(90deg,#ffffff24,#ffffff80 20% 80%,#ffffff24);
+}
+.works-point {
+  position:absolute; top:7px; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:2px;
+  color:#eee; white-space:nowrap; line-height:16px;
+}
+.works-point > svg { width:20px; height:20px; padding:2px; background:#121316; }
+.works-player {
+  position:absolute; top:1px; transform:translateX(-50%);
+  width:0; height:0; border:6px solid transparent; border-top:8px solid white;
+  filter:drop-shadow(0 1px 2px black);
+}
+.works-cue {
+  position:absolute; pointer-events:none; color:white; transform:translate(-50%,-50%);
+  font:900 clamp(14px,1.55cqw,21px)/1 var(--font-mono);
+  filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 3px #000b);
+}
+.works-cue svg { display:block; width:1.4em; height:1.4em; transform:rotate(var(--turn)); }
+.works-cue b { position:absolute; bottom:100%; width:100%; text-align:center; }
+@media (max-height: 600px), (max-width: 900px) {
+  .fn-atlas .works-badge { font-size:10px; padding:0 2px; gap:1px; }
+  .works-badge svg { width:12px; height:12px; }
+  .fn-atlas strong .works-badge { margin-left:2px; }
+  .fn-atlas.works-atlas { --route-gap:5px; }
+  .works-atlas .world-map-grid { row-gap:3px; }
+  .works-atlas .south { height:6px; }
+  .fn-atlas.works-atlas .world-map-grid .map-node-card { min-height:32px; padding:1px 0; line-height:14px; }
+  .works-atlas .fn-location { margin-bottom:5px; }
+  .fn-atlas .works-route { height:40px; }
+  .works-route > div::before { top:14px; }
+  .works-point { gap:0; }
+  .works-point > svg { width:16px; height:16px; padding:1px; }
+  .works-player { border-width:4px; border-top-width:7px; }
+}

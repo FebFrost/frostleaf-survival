@@ -1,7 +1,7 @@
 import type { ZoneDef, ExitDef, WeaponId } from '../core/types';
 
 export type NightItem = WeaponId | 'food' | 'coat' | 'medicine' | 'grenade' | 'ammo_45' | 'ammo_9mm' | 'material';
-export type NightKind = 'loot' | 'switch' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'home' | 'sign';
+export type NightKind = 'loot' | 'switch' | 'shutter' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'home' | 'sign';
 export interface NightPoint { x:number; z:number; alt?:number }
 export interface NightObject extends NightPoint {
   id:string; kind:NightKind; label:string; hint?:string;
@@ -12,7 +12,7 @@ export interface NightPit { x:number; width:number; zMin:number; zMax:number }
 export interface NightZone extends ZoneDef {
   objects:NightObject[]; pits?:NightPit[];
   exits:(ExitDef & {requires?:string[]; hint?:string})[];
-  cell?:{x:number;y:number}; nodeType?:string;
+  cell?:{x:number;y:number}; nodeType?:string; siteId?:string;
   tutorial?:boolean;
 }
 export interface NightSpawn extends NightPoint { zoneId:string }
@@ -25,6 +25,7 @@ export interface NightState {
   seed:number; flags:Record<string,boolean>; damage:Record<string,number>;
   weapons:WeaponId[]; hasCoat:boolean; coat:boolean; food:number; survival:SurvivalState;
   home:NightSpawn|null; elapsed:number; deaths:number; completed:boolean;
+  worksSeconds?:number;
   stage:'collect'|'home'|'survive'|'complete'; intensity:number;
 }
 export type NightSlot = 'manual'|'auto';
