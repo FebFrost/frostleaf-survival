@@ -4,13 +4,30 @@ import type { FirstNightWorld } from './world';
 import { gateBadge, worksRoute } from './worksGuide';
 import './uiMap.css';
 
-// A room occupies its entrance cell. Never draw an extra edge to an unrelated world.
+// Follow the shortest way outside when a room has no explicit site.
+function roomSite(zones: Record<string, NightZone>, start: NightZone) {
+  const site = start.siteId ? zones[start.siteId] : undefined;
+  if (site?.cell) return site;
+  const queue = [start];
+  const seen = new Set([start.id]);
+  for (const zone of queue) {
+    if (zone.cell || zone.tutorial) return zone;
+    for (const exit of zone.exits) {
+      const next = zones[exit.targetZone];
+      if (!next || next.tutorial || seen.has(next.id)) continue;
+      seen.add(next.id);
+      queue.push(next);
+    }
+  }
+  return start;
+}
+
 export function nightAtlas(w: FirstNightWorld) {
   const current = w.getZone();
   const all = Object.values(w.zones);
   const tutorial = !!current.tutorial;
-  const outdoor = (z: NightZone) => z.cell || z.tutorial ? z :
-    (z.siteId && w.zones[z.siteId]) || z.exits.map(e => w.zones[e.targetZone]).find(t => t?.cell) || z;
+  const sites = new Map(all.map(z => [z, roomSite(w.zones, z)]));
+  const outdoor = (z: NightZone) => sites.get(z)!;
   const here = outdoor(current);
   const home = w.night.home && w.zones[w.night.home.zoneId];
   const origin = w.zones[SNOW_ID];
@@ -35,8 +52,11 @@ export function nightMapBody(w: FirstNightWorld): string {
   const destinations = current.exits.map(e => {
     if (route && (current.siteId || e.targetZone === 'fn_works')) return '';
     const dst = w.zones[e.targetZone];
+    if (!dst) return '';
     const locked = e.requires?.some(id => !w.night.flags[id]);
-    const dir = current.tutorial ? '→' : !current.cell ? '出屋' : !dst.cell ? '进屋' :
+    const dir = current.tutorial ? '→' :
+      e.kind === 'stairs_up' ? '上楼' : e.kind === 'stairs_down' ? '下楼' :
+      !current.cell ? '出屋' : !dst.cell ? '进屋' :
       dst.cell.x !== current.cell.x ? (dst.cell.x > current.cell.x ? '→' : '←') :
       dst.cell.y > current.cell.y ? '↓' : '↑';
     return `<span>${dir} ${dst.name}${locked ? ' · 未解锁' : ''}</span>`;
@@ -63,9 +83,9 @@ export function nightMapBody(w: FirstNightWorld): string {
     </div>`;
   }).join('');
   const indoor = current !== here;
-  const roomNotes = cells.get(here.id)!.rooms.map(r =>
+  const roomNotes = (cells.get(here.id)?.rooms ?? []).map(r =>
     `${r.name} · ${r === current ? '当前' : visited(r.id) ? '已探索' : '未探索'}`).join('　');
-  const facilities = indoor ? current.objects.filter(o => ['home','fire','save'].includes(o.kind))
+  const facilities = indoor ? current.objects.filter(o => o.kind === 'home' || o.kind === 'fire')
     .sort((a,b) => a.x-b.x).map(o => o.kind === 'home' ? (home === current ? '家' : '可安家') : o.label).join('　') : '';
   return `<section class="fn-atlas${route ? ' works-atlas' : ''}">
     <div class="map-node-card current fn-location">
@@ -81,7 +101,7 @@ export function nightMapBody(w: FirstNightWorld): string {
 }
 
 export function nightMap(zones: Record<string, NightZone>, current: NightZone, home: string | undefined, runtime: Record<string, {visited:boolean}>) {
-  const at = (z?: NightZone) => z?.cell ? z : z?.exits.map(e => zones[e.targetZone]).find(t => t?.cell);
+  const at = (z?: NightZone) => z && roomSite(zones, z);
   const here = current.tutorial ? undefined : at(current);
   const base = home ? at(zones[home]) : undefined;
   const list = Object.values(zones);
@@ -107,7 +127,7 @@ export function localRoute(zone: NightZone, x: number, z: number) {
     `<i class="${cls}" style="left:${100 * pos / zone.width}%;top:${Math.max(12, Math.min(88, 100 * (depth - zone.zMin) / (zone.zMax - zone.zMin)))}%">${label}</i>`;
   return '<div class="night-route">' +
     zone.exits.map(e => marker(e.x, e.z ?? zone.floorY, '◇')).join('') +
-    zone.objects.map(o => o.kind === 'save' ? marker(o.x,o.z,'存') : o.kind === 'fire' ? marker(o.x,o.z,'火') :
+    zone.objects.map(o => o.kind === 'fire' ? marker(o.x,o.z,'火') :
       o.kind === 'home' ? marker(o.x,o.z,'⌂') : '').join('') +
     marker(x,z,'●','me') + '</div>';
 }

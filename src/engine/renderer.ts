@@ -2,6 +2,8 @@ import { nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
 import { RELAY_TOWER } from '../data/relayTower';
 import { NightScenery } from '../firstNight/scenery';
 import { sceneArt } from '../firstNight/sceneArt';
+import { backgroundTravel, roomKey } from '../firstNight/roomView';
+import { RoomPainting } from '../firstNight/roomPainting';
 import type { FirstNightWorld } from '../firstNight/world';
 import { pitProjection } from './pitProjection';
 import { relayHardware } from './relayHardware';
@@ -674,6 +676,16 @@ export class HD2DRenderer {
       const trim = new Graphics();
       trim.rect(plat.x, deckBackY, plat.width, deckDepth).stroke({ color: 0x1a110b, width: 1.5 });
       trim.rect(plat.x, deckFrontY, plat.width, faceH).stroke({ color: 0x160e09, width: 1.5 });
+      if (roomKey(zone)) {
+        // Stain the same timber and ironwork as the indoor stair rails.
+        container.tint = 0xffb68f;
+        faceTile.tint = 0xd99b78;
+        trim.rect(plat.x + 1, deckFrontY, plat.width - 2, 1.3).fill(0xc98453);
+        trim.rect(plat.x + 1, deckFrontY + faceH - 3, plat.width - 2, 2).fill(0x291710);
+        for (const px of postXs) {
+          trim.rect(px + 1, legTopFront + 3, 1.5, legHFront - 4).fill({ color: 0xbe804f, alpha: 0.55 });
+        }
+      }
       if (zone.zoneType === 'outdoor') {
         trim.rect(plat.x + 2, deckBackY + 1, plat.width - 4, 4).fill({ color: 0xdcf0ff, alpha: 0.88 });
         trim.rect(plat.x + 14, deckBackY + 4, Math.max(0, plat.width * 0.28), 3).fill({ color: 0xcbe4f8, alpha: 0.72 });
@@ -810,14 +822,16 @@ export class HD2DRenderer {
       if (this.nightScenery?.zone === zone) this.builtZoneId = '';
     });
     const whiteLine = first && zone.biome in WHITE_LINE_ZONES;
-    const bgTex = custom?.background ?? this.tex(whiteLine ? 'bg_' + zone.biome : this.bgKeyForZone(zone));
+    const bgTex = custom?.background ?? custom?.fallback ?? this.tex(whiteLine ? 'bg_' + zone.biome : this.bgKeyForZone(zone));
     this.paintedWall?.destroy({ children: true, texture: true, textureSource: false });
-    this.paintedWall = custom?.background ? undefined : roomWall(zone, bgTex);
+    const room = first && roomKey(zone);
+    this.paintedWall = room && custom?.background ? new RoomPainting(zone, room, bgTex)
+      : custom?.background || custom?.fallback ? undefined : roomWall(zone, bgTex);
     this.bgTiling.visible = !this.paintedWall;
     if (this.paintedWall) this.groundContainer.addChild(this.paintedWall);
     this.bgTiling.texture = bgTex;
     // Cover the entire parallax travel with one painting, preserving aspect.
-    const travel = Math.max(0, zone.width - VIEWPORT.WIDTH) * (zone.zoneType === 'outdoor' ? 0.35 : 0.82);
+    const travel = Math.max(0, zone.width - VIEWPORT.WIDTH) * backgroundTravel(zone, !!first);
     const bgScale = Math.max(VIEWPORT.HEIGHT / bgTex.height, (VIEWPORT.WIDTH + travel) / bgTex.width);
     this.bgTiling.tileScale.set(bgScale);
     this.bgTiling.tilePosition.y = zone.zMin - 565 * bgScale;
@@ -825,6 +839,11 @@ export class HD2DRenderer {
     // 2. Render bespoke 2.5D Perspective Ground Plane spanning [zone.zMin .. zone.zMax + 14]
     const gTex = custom?.ground ?? this.tex(whiteLine ? 'ground_' + zone.biome : this.groundKeyForZone(zone));
     const groundSpanH = Math.max(108, zone.zMax - zone.zMin + 22);
+    if (!(this.paintedWall instanceof RoomPainting)) this.drawGround(world, zone, gTex, groundSpanH, !!custom?.ground);
+    this.populateZone(world, zone, first);
+  }
+
+  private drawGround(world: GameWorld, zone: ZoneDef, gTex: Texture, groundSpanH: number, customGround: boolean) {
     const groundSprite = new TilingSprite({
       texture: gTex,
       width: zone.width,
@@ -837,7 +856,7 @@ export class HD2DRenderer {
     // 3. Wall-to-floor AO seam + crisp foreground apron below zMax (protects bottom weapon HUD clarity!)
     const trim = new Graphics();
     // The lake continues through the horizon, with no wall casting a shadow.
-    if (!custom?.ground || zone.zoneType !== 'outdoor') {
+    if (!customGround || zone.zoneType !== 'outdoor') {
       trim.rect(0, zone.zMin - 10, zone.width, 10).fill({ color: 0x090d16, alpha: 0.48 });
       trim.rect(0, zone.zMin, zone.width, 8).fill({ color: 0x090d16, alpha: 0.28 });
       trim.rect(0, zone.zMin + 8, zone.width, 10).fill({ color: 0x090d16, alpha: 0.12 });
@@ -865,7 +884,9 @@ export class HD2DRenderer {
       this.relayLayer = this.groundContainer.addChild(relayHardware(zone));
     }
     this.groundContainer.addChild(trim);
+  }
 
+  private populateZone(world: GameWorld, zone: ZoneDef, first?: FirstNightWorld) {
     // 4. 2.5D Elevated Platforms (ground shadows in groundContainer, prisms in depthContainer)
     for (const plat of zone.platforms) {
       const { shadow, body } = this.drawPlatformPrism(zone, plat);
@@ -945,7 +966,17 @@ export class HD2DRenderer {
       wrap.zIndex = this.computeEntityZIndex(zone, pr.x, pz, pAlt, 0);
 
       const sh = new Graphics();
-      if (pr.type !== 'stairs') sh.ellipse(0, -pAlt + 1, Math.max(14, pr.width * 0.34 * dScale), Math.max(4, pr.width * 0.09 * dScale)).fill({
+      const furniture = roomKey(zone) && (pr.type === 'table' || pr.type === 'bed' || pr.type === 'hospital_bed');
+      if (furniture) {
+        // Front legs measured from the opaque feet in each source texture.
+        const feet = pr.type === 'table' ? [-.42, .42] : pr.type === 'bed' ? [-.45, .45] : [-.37, .34];
+        const width = pr.width * dScale;
+        sh.ellipse(0, -pAlt - 1, width * .49, width * .047).fill({ color: 0x120a09, alpha: .28 });
+        for (const x of feet) {
+          sh.ellipse(x * width, -pAlt, width * .083, 3.2).fill({ color: 0x080607, alpha: .32 });
+          sh.ellipse(x * width, -pAlt, width * .049, 1.5).fill({ color: 0x080607, alpha: .58 });
+        }
+      } else if (pr.type !== 'stairs') sh.ellipse(0, -pAlt + 1, Math.max(14, pr.width * 0.34 * dScale), Math.max(4, pr.width * 0.09 * dScale)).fill({
         color: 0x05080f,
         alpha: 0.38,
       });
@@ -977,7 +1008,9 @@ export class HD2DRenderer {
       if (box?.maxHp) this.coverFeedback.bind(box.id, wrap, sp, box.maxHp);
       if (pr.type === 'campfire') this.stillLifeEffects.attach('campfire', sp);
       this.depthContainer.addChild(wrap);
-      this.cover.push({ node: wrap, left: pr.x - sp.width / 2, right: pr.x + sp.width / 2,
+      // The solid furniture is against the back wall. There is no rear lane,
+      // and the broad cutout otherwise erases the nearest leg from the side.
+      if (!furniture) this.cover.push({ node: wrap, left: pr.x - sp.width / 2, right: pr.x + sp.width / 2,
         top: pz - pAlt - sp.height * (pr.type === 'stairs' ? stairAnchor : 1), bottom: pz - pAlt });
     }
 
@@ -1226,6 +1259,7 @@ export class HD2DRenderer {
       this.rebuildZoneVisuals(world);
     }
     this.nightScenery?.update((world as FirstNightWorld).night, this.animClock, dt);
+    if (this.paintedWall instanceof RoomPainting) this.paintedWall.drift(this.animClock);
 
     // Camera shake
     let shakeX = 0;
@@ -1240,7 +1274,8 @@ export class HD2DRenderer {
     const zoom = world.cameraZoom;
     // Keep the pointer and the firing ray fixed during recoil. Clamp shake
     // at the level edges so every world layer covers the same viewport.
-    const shakeScale = world.player.aiming ? 0 : 1 / zoom;
+    const fixedRoom = this.nightScenery && roomKey(zone);
+    const shakeScale = world.player.aiming || fixedRoom ? 0 : 1 / zoom;
     const camX = Math.max(0, Math.min(zone.width - world.viewWidth, world.cameraX - shakeX * shakeScale));
     const camY = Math.max(world.cameraTop, Math.min(VIEWPORT.HEIGHT - world.viewHeight, world.cameraY - shakeY * shakeScale));
     this.worldContainer.scale.set(zoom);
@@ -1251,8 +1286,8 @@ export class HD2DRenderer {
     this.glowContainer.scale.set(zoom);
     this.glowContainer.position.set(0, -camY * zoom);
 
-    // Multi-layer Parallax Background (outdoor 0.35x scroll, indoor 0.82x scroll!)
-    const parallaxRatio = zone.zoneType === 'outdoor' ? 0.35 : 0.82;
+    // First Night interiors share world coordinates with their doors and props.
+    const parallaxRatio = backgroundTravel(zone, !!this.nightScenery);
     if (tower) {
       // Pan a single painting from the valley to the aurora. Leave a pixel
       // of bleed at each edge so linear sampling never wraps the panorama.
@@ -1867,7 +1902,7 @@ export class HD2DRenderer {
   private renderWeather(zone: ZoneDef, dt: number): void {
     const wg = this.weatherGraphics;
     wg.clear();
-    if (zone.weather === 'none') return;
+    if (zone.weather === 'none' || (this.nightScenery && roomKey(zone))) return;
 
     const isSnow = zone.weather === 'snow' || zone.weather === 'blizzard';
     const mult = zone.weather === 'blizzard' ? 2.1 : 1.0;
@@ -2056,7 +2091,13 @@ export class HD2DRenderer {
       const anchorY = Math.abs(sx - (p.x - camX) * zoom) < bw / 2 + 30 * zoom
         ? Math.min(prompt.y, p.y) : prompt.y;
       const sy = Math.max(60, (anchorY - 118 - camY) * zoom + Math.sin(this.animClock * 4.5) * 3);
-      this.promptContainer.position.set(sx, sy);
+      const highStair = first && prompt.kind === 'exit' && prompt.alt > 0 && roomKey(first.getZone()) &&
+        first.getZone().exits.some(ex => ex.id === prompt.id && ex.kind === 'stairs_up');
+      if (highStair) {
+        // Empty wall between the lantern and the loft, just above the window.
+        const right = Math.min((p.x - camX) * zoom - 94, VIEWPORT.WIDTH * 0.73);
+        this.promptContainer.position.set(Math.round(right - bw / 2), Math.round(VIEWPORT.HEIGHT * .28));
+      } else this.promptContainer.position.set(sx, sy);
 
       this.promptBg.clear();
       this.promptBg

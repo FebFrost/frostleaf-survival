@@ -2,9 +2,10 @@ import { ITEM_DEFS } from '../data/items';
 import { keyLabel } from '../engine/settings';
 import { mountBag, type BagItem, type BagModel } from '../ui/bag';
 import { AMMO_NAMES, assignHand, equippedId, equipWeapon, handWeapon, NIGHT_WEAPONS } from './combat';
-import type { NightSlot } from './contracts';
+import { NIGHT_MANUAL_SLOTS, NIGHT_SLOTS, type NightManualSlot, type NightSlot } from './contracts';
 import { FOOD_HEAL } from './survival';
 import type { FirstNightWorld } from './world';
+import { acknowledgeItem } from './unreadItems';
 
 const names = { axe: '手斧', pistol: '手枪', mp5: '步枪', crowbar: '撬棍' };
 const image = (src: string) => `<img src="${src}" alt="">`;
@@ -52,6 +53,9 @@ function nightBag(w: FirstNightWorld): BagModel {
       : [AMMO_NAMES[id], `持${id === 'ammo_45' ? '手枪' : '步枪'}时按 ${keyLabel('KeyR')} 装填。`];
     items.push({ id, name, count, group: id === 'material' ? 'material' : 'ammo', image: image(ITEM_DEFS[id].icon), description });
   }
+  for (const item of items) {
+    if (n.unreadItems?.some(id => id === item.id)) item.onRead = () => acknowledgeItem(n,item.id);
+  }
   return {
     items,
     stats: [
@@ -81,33 +85,70 @@ function quests(w: FirstNightWorld) {
   </div>`;
 }
 
-function saves(w: FirstNightWorld) {
-  return `<div class="night-record-note">靠近已解锁的存档器按 <kbd>${keyLabel('KeyE')}</kbd> 保存。切换区域时自动保存。</div>
-    <div class="save-grid night-records">
-    ${(['manual','auto'] as const).map(slot => {
-      const data = w.saveInfo(slot);
-      return `<div class="save-card">
-        <strong>${slot === 'manual' ? '手动存档' : '自动存档'}　${data ? '#' + data.seed : '空'}</strong>
-        <div class="night-record-note">${data ? escape(data.zoneName) + '<br>' + escape(data.savedAt) : '— 尚无记录 —'}</div>
-        ${data ? `<button class="mini-btn" data-load-night="${slot}">读取</button>` : ''}
+function savePage(w:FirstNightWorld, load:(slot:NightSlot)=>boolean) {
+  let pending:NightManualSlot | undefined;
+  let focus:NightSlot = 'manual';
+  let message = '', failed = false;
+  function reset() {
+    pending = undefined;
+    message = '';
+    failed = false;
+  }
+  function onClick(button:HTMLButtonElement) {
+    const d = button.dataset;
+    const confirm = pending;
+    reset();
+    const read = NIGHT_SLOTS.find(id => id === d.loadNight);
+    if (read) {
+      focus = read;
+      if (!load(read)) {
+        failed = true;
+        message = '读取失败，请检查存档';
+      }
+      return;
+    }
+    const slot = NIGHT_MANUAL_SLOTS.find(id => id === d.saveNight || id === d.confirmNight);
+    if (!slot || (d.confirmNight && confirm !== slot)) return;
+    focus = slot;
+    if (!d.confirmNight && w.saveInfo(slot)) {
+      pending = slot;
+      return;
+    }
+    failed = !w.saveManual(slot);
+    message = failed ? '保存失败，请稍后重试' : '已保存';
+  }
+  function saves() {
+    return `<div class="night-records night-slots">${NIGHT_SLOTS.map((slot,i) => {
+      const data = w.saveInfo(slot), auto = slot === 'auto', asking = slot === pending;
+      const title = auto ? '自动存档' : '手动存档 0'+(i+1);
+      const action = (id:string,label:string,primary=false) =>
+        `<button class="mini-btn" data-${id}-night="${slot}" aria-label="${title} · ${label}"
+          ${primary && focus === slot ? 'data-save-focus' : ''}>${label}</button>`;
+      return `<div class="save-card" data-night-slot="${slot}">
+        <strong>${title}</strong>
+        <div class="night-slot-info">${data ? escape(data.zoneName) +
+          `<small>${escape(data.savedAt)}　#${data.seed}</small>` : '— 空 —'}</div>
+        <span role="status" class="${failed || asking ? 'warning' : ''}">${asking ? '覆盖原存档？' : focus === slot ? message : ''}</span>
+        <div class="night-slot-actions">${asking
+          ? action('cancel','取消',true) + action('confirm','确认覆盖')
+          : (auto ? '' : action('save','保存',true)) + (data ? action('load','读取',auto) : '')}</div>
       </div>`;
     }).join('')}</div>`;
+  }
+  return { saves, onClick, onTab:reset };
 }
 
 export function mountNightBag(
-  root: HTMLElement, w: FirstNightWorld, close: () => void, load: (slot: NightSlot) => void,
+  root: HTMLElement, w: FirstNightWorld, close: () => void, load: (slot: NightSlot) => boolean,
   defaultTab: 'bag' | 'quests' | 'saves' = 'bag',
 ) {
+  const records = savePage(w,load);
   mountBag(root, () => ({
     ...nightBag(w),
     defaultTab,
     pages: {
       quests: () => quests(w),
-      saves: () => saves(w),
-      onClick(button: HTMLButtonElement) {
-        const slot = button.dataset.loadNight;
-        if (slot === 'manual' || slot === 'auto') load(slot);
-      },
+      ...records,
     },
   }), close);
 }

@@ -38,6 +38,11 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
   function leave(next: string) {
     const exit = w.getZone().exits[0];
     expect(exit.z).toBe(w.getZone().zMin);
+    if (w.currentZoneId === 'fn_watch') {
+      expect(exit).toMatchObject({ x:440, z:500, width:90, kind:'door', requires:['fn_warmed'] });
+    } else {
+      expect(exit.x).toBe(w.getZone().width - 108);
+    }
     go(exit.x);
     if (w.player.z > w.getZone().zMin + 30) {
       expect(w.getActiveInteractPrompt()).toBeNull();
@@ -101,7 +106,7 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.currentZoneId).toBe('fn_range');
   });
 
-  it('walks from empty hands through a fatal fall, retry, live fire, cold, manual save and snow exit', () => {
+  it('walks from empty hands through a fatal fall, live fire, cold and snow exit without a manual save', () => {
     const { w, frame, wait, go, wall, until, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45, 0.5);
     expect(w.night.weapons).toEqual([]);
     expect(w.inventory.slots.every(s => !s)).toBe(true);
@@ -177,15 +182,38 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.night.survival.temperature).toBeLessThan(36);
     expect(w.night.survival.trend).toBeLessThan(0);
     leave('fn_watch');
-    go(450);
+    expect(w.getZone()).toMatchObject({ width:880, floorY:550, zMin:500, zMax:600,
+      background:'./assets/firstNight/cabin_room_v2.png', platforms:[] });
+    expect(w.getZone().exits).toHaveLength(1);
+    expect(w.getZone().objects).toMatchObject([{ id:'fn_warmed', x:220, z:525 }]);
+    expect([w.player.x,w.player.z]).toEqual([440,560]);
+    expect(w.getActiveInteractPrompt()).toBeNull();
+    expect(w.hint).toContain('← 靠近炉火');
+    go(220);
     expect(w.nearFire).toBe(true);
     expect(w.night.survival.trend).toBeGreaterThan(0);
-    go(900);
-    use('fn_save');
-    expect(w.continueGame('manual')).toBe(true);
-    expect(w.night.flags.fn_save).toBe(true);
+    expect(w.getZone().objects.some(o => o.kind === 'save')).toBe(false);
+    expect(w.getZone().exits[0].requires).toEqual(['fn_warmed']);
+    expect(w.hint).toContain('→ 回到中央木门');
     leave(SNOW_ID);
     expect(w.night.stage).toBe('home');
+  });
+
+  it('restores a free-position second slot before warming and still requires the fire', () => {
+    const { w, go } = session(hz);
+    w.enterZoneImmediate('fn_watch', 440, 560);
+    const { x,z } = w.player;
+    expect(w.getActiveInteractPrompt()).toBeNull();
+    expect(w.saveManual('manual2')).toBe(true);
+    expect(w.saveInfo('manual')).toBeNull();
+    go(220);
+    expect(w.night.flags.fn_warmed).toBe(true);
+    expect(w.continueGame('manual2')).toBe(true);
+    expect([w.player.x,w.player.z]).toEqual([x,z]);
+    expect(w.night.flags.fn_warmed).toBeFalsy();
+    expect(w.hint).toContain('炉火');
+    go(220);
+    expect(w.night.flags.fn_warmed).toBe(true);
   });
 
   it('keeps the first left-click aim while walking and fires at the far target without toggling', () => {

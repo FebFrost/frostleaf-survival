@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { MemoryStorage } from '../src/core/save';
 import { coverForZone } from '../src/data/cover';
 import { ZONE_DEFS } from '../src/data/zones';
 import { CONFIG } from '../src/data/config';
@@ -30,11 +31,12 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
     expect(new Set(cells).size).toBe(cells.length);
     layouts.add(cells.sort((a,b)=>a-b).join());
     expect(zones.fn_village.cell).toEqual({x:4,y:2});
+    if (all.some(z=>z.objects.some(o=>String(o.kind)==='save'))) throw Error('Physical save point');
     const homes = all.filter(z=>z.objects.some(o=>o.kind==='home'));
     expect([2,3]).toContain(homes.length);
     expect(homes.some(z=>z.exits[0].targetZone===spawn.zoneId)).toBe(true);
     for (const z of homes) {
-      expect(z.objects.map(o=>o.kind)).toEqual(expect.arrayContaining(['fire','save','loot']));
+      expect(z.objects.map(o=>o.kind)).toEqual(expect.arrayContaining(['fire','loot']));
     }
     clear(zones[spawn.zoneId],spawn);
     const visited = new Set([spawn.zoneId]);
@@ -66,7 +68,7 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
             throw Error('Occupied landing '+e.id);
           for (let dz=0;dz<=60;dz+=5) clear(z,{x:e.x,z:z.zMin+dz});
         }
-        clear(t,{x:e.targetX,z:e.targetZ!});
+        clear(t,{x:e.targetX,z:e.targetZ!,alt:e.targetAlt});
         visited.add(t.id);
       }
     }
@@ -91,8 +93,9 @@ it('isolates generated village geometry, loot and campaign state', () => {
   const original = structuredClone(ZONE_DEFS);
   for (const {seed} of SNOW_SAMPLES) {
     const a=createSnow(seed), b=createSnow(seed);
-    for (const [id,key] of [['fn_village','ruined_village'],['fn_village_house','village_house']]) {
-      expect(a.zones[id].platforms).toEqual(original[key].platforms);
+    expect(a.zones.fn_village.platforms).toEqual(original.ruined_village.platforms);
+    expect(a.zones.fn_village_house.platforms.map(p=>[p.style,p.height])).toEqual([['wood',74],['wood',148]]);
+    for (const id of ['fn_village','fn_village_house']) {
       expect(a.zones[id].lootNodes).toEqual([]);
       a.zones[id].platforms[0].x=0;
       a.zones[id].objects.length=0;
@@ -131,7 +134,7 @@ it('uses real interaction prompts to traverse every sample exit, claim homes and
             expect(world.getActiveInteractPrompt()?.id===e.id,e.id).toBe(depth===z.zMin+30);
           }
         }
-        world.enterZoneImmediate(z.id,e.x,e.z);
+        world.enterZoneImmediate(z.id,e.x,e.z,e.alt);
         expect(world.getActiveInteractPrompt()?.id).toBe(e.id);
         expect(world.tryInteract()).toBe(true);
         for(let i=0;i<32;i++) world.step(1/60,idle);
@@ -143,7 +146,7 @@ it('uses real interaction prompts to traverse every sample exit, claim homes and
           expect(world.tryInteract()).toBe(false);
         }
       }
-      for (const o of z.objects.filter(o=>['home','loot','save'].includes(o.kind))) {
+      for (const o of z.objects.filter(o=>['home','loot'].includes(o.kind))) {
         world.enterZoneImmediate(z.id,o.x,o.z,o.alt);
         expect(world.getActiveInteractPrompt()?.id).toBe(o.id);
         expect(world.tryInteract(),o.id).toBe(true);
@@ -186,18 +189,18 @@ it('walks from the snow entrance to the first home, saves and returns via the vi
   const home = 'fn_snow_start_room';
   walk(800,w.getZone().zMin); use(home);
   expect(w.night.home).toBeNull();
-  walk(355,585); use(home);
+  walk(306,527); use(home);
   expect(w.night.home?.zoneId).toBe(home);
-  walk(660,585); use(home);
+  expect(w.saveManual('manual')).toBe(true);
   w.startNew(8430);
   expect(w.continueGame('manual')).toBe(true);
   expect(w.night.seed).toBe(1217);
   expect(w.night.home?.zoneId).toBe(home);
-  walk(145,w.getZone().zMin); use(SNOW_ID);
+  walk(440,w.getZone().zMin); use(SNOW_ID);
   walk(800,610); walk(2165,610); use('fn_road');
   walk(700,610); walk(2325,590); use('fn_village');
   walk(850,585); walk(1140,w.getZone().zMin); use('fn_village_house');
-  walk(145,w.getZone().zMin); use('fn_village');
+  walk(440,w.getZone().zMin); use('fn_village');
   walk(1140,585); walk(75,585); use('fn_road');
   walk(2210,590); walk(75,590); use(SNOW_ID);
   walk(1950,590); walk(560,590); walk(435,492); use('fn_convoy');
@@ -287,4 +290,164 @@ it('walks the entire workshop detour and re-enters at the unlocked east door', (
     expect(w.night.flags.fn_works_gate).toBe(true);
     expect(w.night.flags[supply.id]).toBe(true);
   }
+});
+
+it('keeps small rooms on the parent site and the middle walkway clear of furniture', () => {
+  const {zones}=createSnow(8429);
+  for (const z of Object.values(zones).filter(z=>z.background.endsWith('_room_v2.png'))) {
+    expect([z.width,z.zMin,z.zMax,z.floorY]).toEqual([880,500,600,550]);
+    expect(z.mapPos).toEqual(zones[z.siteId!].cell);
+    expect(z.cell).toBeUndefined();
+    if (z.nodeType!=='loft') expect(z.exits[0]).toMatchObject({kind:'door',targetZone:z.siteId,z:500});
+    for (const prop of z.props.filter(p=>['bed','hospital_bed','table'].includes(p.type))) {
+      expect(prop.z).toBeLessThan(z.floorY);
+    }
+    for (let depth=554;depth<=568;depth+=2) {
+      for (let x=40;x<=840;x+=5) clear(z,{x,z:depth});
+    }
+  }
+  expect(zones.fn_clinic_room.props.some(p=>p.type==='hospital_bed')).toBe(true);
+  expect(zones.fn_clinic_room.platforms).toEqual([]);
+});
+
+it('enters and leaves every snowfield cabin variant and reaches its supplies without jumping', () => {
+  const w=new FirstNightWorld();
+  const seen=new Set<string>();
+  for (const {seed} of SNOW_SAMPLES) {
+    w.startNew(seed);
+    const {walk,use}=route(w);
+    for (const room of Object.values(w.zones).filter(z=>!z.tutorial && z.background.endsWith('/cabin_room_v2.png'))) {
+      seen.add(room.id+'/'+room.nodeType);
+      const leave=room.exits[0];
+      expect(leave,room.id).toMatchObject({kind:'door',targetZone:room.siteId});
+      const site=w.zones[leave.targetZone];
+      expect(site?.cell,room.id).toBeDefined();
+      const entries=site.exits.filter(e=>e.kind==='door' && e.targetZone===room.id);
+      expect(entries,room.id).toHaveLength(1);
+      const [entry]=entries;
+      w.enterZoneImmediate(site.id,entry.x,entry.z);
+      expect(w.getActiveInteractPrompt()?.id,room.id).toBe(entry.id);
+      use(room.id);
+      for (const o of room.objects.filter(o=>o.kind==='loot')) {
+        walk(o.x,560);
+        expect(w.getActiveInteractPrompt()?.id,room.id).toBe(o.id);
+        use(room.id);
+        expect(w.night.flags[o.id]).toBe(true);
+      }
+      walk(leave.x,560);
+      walk(leave.x,room.zMin);
+      use(leave.targetZone);
+    }
+  }
+  expect([...seen]).toEqual(expect.arrayContaining(['fn_snow_start_room/shelter','fn_village_house/interior',
+    'fn_camp_room/shelter','fn_camp_room/interior',
+    'fn_siding_room/shelter','fn_relay_room/interior','fn_farm_room/interior']));
+});
+
+it.each(['fn_snow_start_room','fn_village_house'])('keeps the straight loft aisle clear in %s', id => {
+  const w=new FirstNightWorld();
+  w.startNew(8429);
+  const up=w.zones[id].exits.find(e=>e.kind==='stairs_up')!;
+  w.enterZoneImmediate(up.targetZone,up.targetX,up.targetZ);
+  const {walk,use}=route(w);
+  walk(401,560);
+  expect(w.player.alt).toBe(0);
+  walk(299,560);
+  expect(w.getActiveInteractPrompt()?.kind).toBe('loot');
+  use(up.targetZone);
+  walk(725,560);
+  use(id);
+});
+
+it('uses the complete staircase both ways and preserves the original emergency cache key', () => {
+  const w=new FirstNightWorld();
+  w.startNew(1217);
+  const {walk,use}=route(w);
+  const id='fn_snow_start_room', loft=id+'_loft';
+  w.enterZoneImmediate(id,440,560);
+  walk(725,524); use(loft);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  walk(299,539); use(loft);
+  expect(w.night.flags[id+'_cache_1290']).toBe(true);
+  walk(725,524); use(id);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  walk(440,500); use(SNOW_ID);
+});
+
+it.each([30,60,120])('climbs both missing stair sections with two running jumps at %i Hz', fps => {
+  const w=new FirstNightWorld();
+  w.startNew(1217);
+  const {walk,use}=route(w);
+  const id='fn_village_house', loft=id+'_loft';
+  w.enterZoneImmediate('fn_village',1140,480);
+  use(id);
+  walk(482,522);
+  function jumpTo(x:number,alt:number) {
+    for (let i=0;i<fps;i++) {
+      w.step(1/fps,{...idle,moveX:w.player.x<x-15?1:0,sprintHeld:true,jumpJustPressed:i===0});
+      if (w.player.onGround) break;
+    }
+    expect(w.player.onGround).toBe(true);
+    expect(w.player.alt,'landing x='+w.player.x).toBe(alt);
+  }
+  jumpTo(612,74);
+  expect(w.tryInteract()).toBe(false);
+  // Keep the same lane for the second jump, without steering into the foreground.
+  jumpTo(780,148);
+  walk(780,522); use(loft);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  walk(299,539); use(loft);
+  expect(w.night.flags[id+'_cache_1230']).toBe(true);
+  walk(725,524); use(id);
+  expect(w.player.alt).toBe(148);
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  walk(718,565);
+  walk(440,565);
+  walk(440,500); use('fn_village');
+});
+
+it('prevents using the loft from the floor or the apex of a single jump', () => {
+  for (const sprintHeld of [false,true]) {
+    const w=new FirstNightWorld();
+    w.startNew(1217);
+    w.enterZoneImmediate('fn_village_house',780,559);
+    expect(w.tryInteract()).toBe(false);
+    for(let i=0;i<65;i++) {
+      w.step(1/60,{...idle,sprintHeld,moveX:sprintHeld&&i<3?1:0,jumpJustPressed:i===0});
+      expect(w.getActiveInteractPrompt()?.id).not.toBe('fn_village_house_up');
+    }
+    expect(w.player.alt).toBe(0);
+  }
+});
+
+it('keeps collected loft rewards spent when revisiting a pre-loft manual slot', () => {
+  const storage=new MemoryStorage();
+  const w=new FirstNightWorld(storage);
+  const home='fn_snow_start_room', house='fn_village_house';
+  const key='frostleaf.first-night.v1.manual';
+  w.startNew(1217);
+  w.enterZoneImmediate(home,440,560);
+  w.enterZoneImmediate(house,440,560);
+  expect(w.saveManual('manual')).toBe(true);
+  const old=JSON.parse(storage.getItem(key)!);
+  for (const id of [home,house]) delete old.runtime[id+'_loft'];
+  Object.assign(old.player,{x:1230,z:556,alt:152});
+  old.night.home={zoneId:home,x:355,z:585};
+  old.anchor={zoneId:home,x:660,z:585};
+  old.night.stage='survive';
+  old.night.flags.fn_snow_start_room_cache_1290=true;
+  old.night.flags.fn_village_house_cache_1230=true;
+  storage.setItem(key,JSON.stringify(old));
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.player).toMatchObject({x:440,z:560,alt:0});
+  expect(w.getActiveInteractPrompt()).toBeNull();
+  const bed=w.zones[home].objects.find(o=>o.kind==='home')!;
+  expect(w.night.home).toMatchObject({zoneId:home,x:bed.x,z:bed.z});
+  for (const id of [home,house]) {
+    const loft=w.zones[id+'_loft'];
+    const reward=loft.objects.find(o=>o.kind==='loot')!;
+    w.enterZoneImmediate(loft.id,reward.x,reward.z);
+    expect(w.tryInteract()).toBe(false);
+  }
+  expect(storage.getItem(key)).toBe(JSON.stringify(old));
 });

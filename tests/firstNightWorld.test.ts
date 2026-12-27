@@ -77,7 +77,7 @@ it('saves home, hand assignments, clothing and survival progress separately from
   w.toggleOutfit();
   use(room,room+'_home');
   advance(31);
-  use(room,room+'_save');
+  expect(w.saveManual()).toBe(true);
   const saved = structuredClone(w.night);
   w.startNew(8429,2);
   expect(w.night.seed).toBe(8429);
@@ -120,7 +120,7 @@ it('resets pending transitions, thrown projectiles, death countdown and timer on
 it('starts time only after an explicit home claim, cancels rest on movement, and saves dawn once', () => {
   const {world:w, gear, use, advance} = session();
   gear();
-  w.enterZoneImmediate(room,355,585);
+  w.enterZoneImmediate(room,w.zones[room].width/2,w.zones[room].floorY);
   advance(185);
   expect(w.remaining).toBe(180);
   use(room,room+'_home');

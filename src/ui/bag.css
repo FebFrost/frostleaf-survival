@@ -82,6 +82,14 @@
 }
 .bag-cell em { position:absolute; top:0; right:0; color:white; background:linear-gradient(105deg,#8b1220e6,#c62837); font:700 max(9px,.93cqw)/1.32 var(--font-ui); padding:0 .3em }
 .bag-shell .bag-cell:hover { border-color:#fff9 }
+.bag-cell.unread { --dot:clamp(6px,.85cqw,10px); --inset:max(4px,.52cqw) }
+.bag-cell.unread em { right:calc(var(--dot) + 2 * var(--inset)) }
+.bag-cell.unread::after {
+  content:""; position:absolute; pointer-events:none; top:var(--inset); right:var(--inset);
+  width:var(--dot); height:var(--dot); border-radius:50%;
+  background:radial-gradient(circle at 34% 26%,#ffd4c9 0%,#ff6161 22%,#ff243a 48%,#ae0019 100%);
+  box-shadow:0 0 0 1px #230006,0 1px 3px #000b,0 0 .52cqw #f4213c99;
+}
 .bag-cell[aria-pressed=true] {
   outline:max(1px,.19cqw) solid white; outline-offset:.05cqw; z-index:1;
 }
@@ -167,7 +175,20 @@
 .bag-shell .night-record-note { margin-top:4px }
 .bag-shell .night-progress { white-space:nowrap; font-weight:600 }
 .bag-shell .recipe-row:first-child .night-progress { color:white }
-.bag-shell .save-grid.night-records { grid-template-columns:repeat(2,1fr); margin-top:1em }
+.bag-shell .modal-body:has(.night-slots) { padding:1.65cqw 2.2cqw }
+.night-slots { display:grid; gap:1cqw; height:100%; grid-template-rows:repeat(4,1fr) }
+.bag-shell .night-slots .save-card {
+  display:grid; align-items:center; gap:1cqw;
+  grid-template-columns:14% 34% 1fr auto;
+  padding:.7cqw 1.5cqw; border-left:3px solid #ffffff50;
+}
+.bag-shell .night-slots .save-card:focus-within { border-left-color:var(--signal-red) }
+.night-slot-info small { display:block; color:#bbb; font:500 max(10px,1.08cqw)/1.5 var(--font-mono) }
+.night-slots [role=status] { text-align:right; font-size:max(11px,1.14cqw) }
+.night-slots .warning { color:#ff8690 }
+/* Keep each action under the same pointer when a slot fills or asks for confirmation. */
+.night-slot-actions { display:grid; grid-template-columns:5em 5em; gap:.8cqw }
+.night-slot-actions [data-load-night] { grid-column:2 }
 .bag-shell .night-records .mini-btn {
   align-self:flex-start; background:#252525; color:#fff; font:inherit;
   padding:.36em 1.4em; margin-top:.45em;
@@ -175,3 +196,5 @@
 .bag-shell .night-records .mini-btn:is(:hover,:focus-visible) {
   outline:1px solid var(--signal-red-bright); background:#373737;
 }
+.bag-shell .night-slot-actions .mini-btn { padding:.48em .2em; margin:0; white-space:nowrap }
+.bag-shell .night-slot-actions [data-confirm-night] { background:#941c2a }

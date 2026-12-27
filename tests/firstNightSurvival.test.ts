@@ -12,14 +12,37 @@ const field: SurvivalContext = {
 const room = { ...field, outdoor: false };
 
 describe('First Night survival', () => {
+  it.each([
+    { blizzard: false, coat: false, rate: 0.0924 },
+    { blizzard: false, coat: true, rate: 0.0231 },
+    { blizzard: true, coat: false, rate: 0.2464 },
+    { blizzard: true, coat: true, rate: 0.154 },
+  ])('preserves outdoor scaling for blizzard=$blizzard coat=$coat', ({ blizzard, coat, rate }) => {
+    for (const night of [0, 1]) for (const intensity of [0.5, 1, 2]) {
+      const s = createSurvival();
+      const ctx = { ...field, blizzard, coat, night, intensity };
+      const secondsPerDegree = 1 / (rate * intensity * (1 + night * 0.5));
+      stepSurvival(s, ctx, secondsPerDegree);
+      expect(s.temperature).toBeCloseTo(36, 8);
+      expect(temperatureBand(s)).toBe('normal');
+      stepSurvival(s, ctx, 3 * secondsPerDegree);
+      expect(s.temperature).toBeCloseTo(33, 8);
+      expect(stepSurvival(s, ctx, 2.99)).toBe(0);
+      expect(stepSurvival(s, ctx, 0.01)).toBe(4);
+    }
+  });
+
   it('shows cold on the short crossing and warms up by the fire', () => {
     const s = createSurvival();
-    const storm = { ...field, blizzard: true, coat: true, sprint: true };
+    const storm = { ...field, blizzard: true, sprint: true };
     expect(stepSurvival(s, storm, 6)).toBe(0);
+    expect(stepSurvival(s, { ...storm, coat: true }, 2)).toBe(0);
+    expect(s.temperature).toBeCloseTo(35.2136);
     expect(temperatureBand(s)).toBe('cold');
     expect(temperatureTrend(s)).toBe(-2);
-    expect(coldSpeed(s)).toBeGreaterThan(0.98);
+    expect(coldSpeed(s)).toBeGreaterThan(0.96);
     stepSurvival(s, { ...storm, fire: true }, 2);
+    expect(s.temperature).toBeCloseTo(36.5136);
     expect(temperatureTrend(s)).toBe(2);
     expect(temperatureBand(s)).toBe('normal');
     stepSurvival(s, { ...storm, fire: true }, 4);
@@ -27,6 +50,7 @@ describe('First Night survival', () => {
     expect(temperatureTrend(s)).toBe(0);
     expect(coldSpeed(s)).toBe(1);
     stepSurvival(s, room, 1);
+    expect(s.temperature).toBeCloseTo(38.41);
     expect(temperatureTrend(s)).toBe(-1);
     s.temperature = 31;
     stepSurvival(s, room, 1);
@@ -37,12 +61,12 @@ describe('First Night survival', () => {
   it('gives a coat four times the exploration time in clear weather', () => {
     const s = createSurvival();
     const clothed = createSurvival();
-    stepSurvival(s, field, 10);
-    stepSurvival(clothed, { ...field, coat: true }, 40);
+    stepSurvival(s, field, 12);
+    stepSurvival(clothed, { ...field, coat: true }, 48);
     expect(clothed.temperature).toBeCloseTo(s.temperature);
     expect(temperatureBand(s)).toBe('cold');
     expect(coldSpeed(s)).toBeLessThan(1);
-    expect(stepSurvival(s, field, 26)).toBe(0);
+    expect(stepSurvival(s, field, 34)).toBe(0);
     expect(stepSurvival(s, field, 1)).toBe(4);
   });
 
@@ -50,8 +74,9 @@ describe('First Night survival', () => {
     const s = createSurvival();
     let damage = 0;
     for (let i = 0; i < fps * 60; i++) damage += stepSurvival(s, field, 1 / fps);
-    expect(damage).toBe(32);
-    expect(s.frostSeconds).toBeCloseTo(8 / 3);
+    expect(damage).toBe(20);
+    const remainder = 60 - 4 / 0.0924 - 5 * 3;
+    expect(s.frostSeconds).toBeCloseTo(remainder);
     expect(s.hunger).toBeCloseTo(77.8);
     const saved = JSON.stringify(s);
     for (const dt of [0, -1, NaN, Infinity]) {
@@ -60,7 +85,8 @@ describe('First Night survival', () => {
     }
     expect(JSON.stringify(s)).toBe(saved);
     const loaded = JSON.parse(saved);
-    expect(stepSurvival(loaded, field, 1 / 3)).toBe(4);
+    expect(stepSurvival(loaded, field, 3 - remainder)).toBe(4);
+    stepSurvival(loaded, field, 1);
     expect(stepSurvival(loaded, { ...field, fire: true }, 10)).toBe(4);
     expect(loaded.frostSeconds).toBe(0);
   });
@@ -69,7 +95,7 @@ describe('First Night survival', () => {
     const s = { ...createSurvival(), temperature: 32.94, frostSeconds: 2.8 };
     expect(stepSurvival(s, { ...room, fire: true }, 1)).toBe(0);
     expect(s.frostSeconds).toBe(0);
-    expect(stepSurvival(s, field, 7.9)).toBe(0);
+    expect(stepSurvival(s, field, 9.3)).toBe(0);
     expect(stepSurvival(s, field, 0.1)).toBe(4);
   });
 

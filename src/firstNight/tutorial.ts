@@ -7,6 +7,8 @@ const chasm = { x: 1010, width: 70, zMin: 490, zMax: 640 };
 const wall = chasm.zMin;
 const meds = { x: 1270, z: lane };
 const food = { x: 1418, z: 540 };
+const watchEntry = { zoneId: 'fn_watch', x: 440, z: 560 };
+const watchFire = { x: 220, z: 525 };
 const spawn = (zoneId: string): NightSpawn => ({ zoneId, x: 145, z: lane });
 const lamp = (x: number, color = 0xffb770) =>
   ({ x, y: 432, z: 499, radius: 226, color, intensity: 0.88 });
@@ -59,16 +61,24 @@ export function createTutorial(snowSpawn: NightSpawn): NightMap {
 
   const crossing = room('fn_crossing', '背风道口', '风里有一扇亮着的窗', 2260, 'highway', 3, [
     { id: 'fn_coat', kind: 'loot', label: '巡路人的防寒衣', x: 1700, z: lane, items: [{ id: 'coat', count: 1 }] },
-  ], spawn('fn_watch'), '进入守夜屋', ['fn_coat'], '先拿门边的防寒衣');
+  ], watchEntry, '进入守夜屋', ['fn_coat'], '先拿门边的防寒衣');
   crossing.props = [510, 1120, 1680].map(x => ({ type: 'street_lamp', x, z: 497, width: 106, height: 264 }));
   crossing.props.push({ type: 'rock', x: 825, z: 610, width: 108, height: 57 });
   crossing.lights = crossing.props.slice(0, 3).map(p => ({ ...lamp(p.x), z: p.z, y: 302 }));
 
-  const watch = room('fn_watch', '守夜屋', '烤暖双手，记下归路', 1300, 'house', 4, [
-    { id: 'fn_warmed', kind: 'fire', label: '炉火', x: 450, z: lane, radius: 151 },
-    { id: 'fn_save', kind: 'save', label: '守夜存档器', x: 900, z: lane, requires: ['fn_warmed'], hint: '先靠近左边的炉火' },
-  ], snowSpawn, '前往雪原', ['fn_warmed', 'fn_save'], '先靠近炉火，再用存档器记录进度');
-  watch.lights = [{ ...lamp(450, 0xff8d37), y: 528, radius: 284, flicker: true }, lamp(900, 0x78f6ec)];
+  const watch = room(watchEntry.zoneId, '守夜屋', '烤暖双手再出发', 880, 'house', 4, [
+    { id: 'fn_warmed', kind: 'fire', label: '炉火', ...watchFire, radius: 151 },
+  ], snowSpawn, '前往雪原', ['fn_warmed'], '先靠近左边的炉火');
+  watch.background = './assets/firstNight/cabin_room_v2.png';
+  watch.zMin = 500;
+  watch.zMax = 600;
+  watch.floorY = 550;
+  Object.assign(watch.exits[0], { x: watchEntry.x, z: watch.zMin, width: 90 });
+  watch.props = [{ type: 'table', x: 711, z: 516, width: 157, height: 68 }];
+  watch.lights = [
+    { ...watchFire, y: watchFire.z - 48, color: 0xff933a, radius: 235, intensity: .92, flicker: true },
+    { x: watchEntry.x, y: 352, radius: 330, color: 0xffd29c, intensity: .55 },
+  ];
   const zones = Object.fromEntries([hall, range, control, crossing, watch].map(z => [z.id, z]));
   return { zones, spawn: spawn(TUTORIAL_ID) };
 }
@@ -141,9 +151,8 @@ export function tutorialHint(w: FirstNightWorld): string {
       if (p.x < 1950) return '防寒衣减慢失温 · 进右侧小屋烤火';
       break;
     case 'fn_watch':
-      if (!f.fn_warmed) return arrow(450) + '靠近炉火回暖，留意体温';
-      if (w.nearFire && !f.fn_save) return '靠近炉火能回暖 · 右侧有存档器';
-      if (!f.fn_save) return interact(900, '使用存档器');
+      if (!f.fn_warmed) return arrow(watchFire.x) + '靠近炉火回暖，留意体温';
+      if (w.nearFire) return arrow(exit.x) + '回到中央木门 · 前往雪原';
       break;
     default: return '';
   }

@@ -1,5 +1,7 @@
+import { markNewItem } from '../firstNight/unreadItems';
 import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, switchNightWeapon, traceDisk } from '../firstNight/combat';
 import { CONFIG, VIEWPORT } from '../data/config';
+import { roomKey, roomView } from '../firstNight/roomView';
 import { coverForZone, type CoverBox } from '../data/cover';
 import { bounceCover, firstCover, traceShot } from './coverRay';
 import { clearGroundSpawn, moveWithCover } from './coverMotion';
@@ -115,12 +117,13 @@ export class GameWorld {
   cameraX = 0;
   cameraY = 0;
   cameraZoom = 1;
+  private requestedZoom = 1;
 
   get viewWidth(): number { return VIEWPORT.WIDTH / this.cameraZoom; }
   get viewHeight(): number { return VIEWPORT.HEIGHT / this.cameraZoom; }
 
   setCameraZoom(zoom: number): void {
-    this.cameraZoom = Math.max(1, Math.min(1.55, zoom));
+    this.requestedZoom = Math.max(1, Math.min(1.55, zoom));
     this.followPlayer(0, true);
   }
 
@@ -128,6 +131,14 @@ export class GameWorld {
 
   private followPlayer(dt: number, snap = false): void {
     const zone = this.getZone();
+    if (nightCombat(this) && roomKey(zone)) {
+      const room = roomView(zone);
+      this.cameraZoom = room.zoom;
+      this.cameraX = 0;
+      this.cameraY = room.top;
+      return;
+    }
+    this.cameraZoom = this.requestedZoom;
     const p = this.player;
     const lead = p.aiming && !nightCombat(this)
       ? Math.max(-130, Math.min(130, p.aimOffsetX * 0.32))
@@ -892,9 +903,19 @@ export class GameWorld {
 
     // Surface-aware footsteps!
     if (p.onGround && moveMag > 25) {
-      p.stepTimer -= dt * (p.locomotion === 'RUN' ? 1.72 : 1.0);
-      if (p.stepTimer <= 0) {
+      const nightRun = p.locomotion === 'RUN' && nightCombat(this);
+      if (nightRun && wasInAir) {
+        // The landing sound above already covers this contact.
         p.stepTimer = 0.37;
+      } else if (nightRun) {
+        // Keep the shared walk timer's phase, with a fixed 280 ms running beat.
+        p.stepTimer -= dt * (0.37 / 0.28);
+      } else {
+        p.stepTimer -= dt * (p.locomotion === 'RUN' ? 1.72 : 1.0);
+      }
+      if (p.stepTimer <= 0) {
+        // Carry overshoot across running steps to prevent frame-rate drift.
+        p.stepTimer = nightRun ? p.stepTimer + 0.37 : 0.37;
         this.emit('sfx', {
           name: isSnowSurface ? 'step_snow' : 'step_concrete',
           volume: p.locomotion === 'RUN' ? 0.38 : 0.24,
@@ -2110,6 +2131,7 @@ export class GameWorld {
       if (dist25 <= CONFIG.PICKUP_RADIUS && Math.abs(p.alt - d.alt) <= 56) {
         const added = this.inventory.addItem(d.itemId, d.count);
         if (added > 0) {
+          if (nightCombat(this)) markNewItem(this.night,d.itemId);
           this.emit('sfx', { name: 'pickup' });
           this.emit('pickup', { x: d.x, y: d.y - 12, text: `+${added} ${(nightCombat(this) && (d.itemId === 'ammo_45' || d.itemId === 'ammo_9mm')) ? AMMO_NAMES[d.itemId] : ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
           if (added >= d.count) {

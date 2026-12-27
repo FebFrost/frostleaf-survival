@@ -15,6 +15,14 @@
 .night-fist svg { width:100%; }
 #btn-quick-food { color:#eee; font: bold 11px var(--font-ui); }
 #hud-root.night-hud { container-type:inline-size; }
+/* Leave the raised stair landing clear without shrinking the controls. */
+.night-hud .hud-top-right.stair-hud {
+  display:grid;
+  grid-template-columns:auto auto;
+  gap:4px 8px;
+  justify-items:end;
+}
+.night-hud .stair-hud .minimap-box { grid-area:1 / 1 / 3 / 2; }
 .night-hud .hud-bottom-compact { width:max-content; white-space:nowrap; }
 .night-hud .micro-consumables:empty { display:none; }
 .night-hud .night-hand {
@@ -30,6 +38,11 @@
 }
 @container (width < 790px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.69; }
+  .night-hud .stair-hud .zone-card { min-width:170px; }
+  .night-hud .stair-hud .hud-quick-btns { gap:3px; }
+  .night-hud .stair-hud .icon-key-btn { padding-inline:4px; }
+  .night-hud .stair-hud .minimap-box { width:164px; }
+  .night-hud .stair-hud .minimap-box svg { width:100%; }
   .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.91); transform-origin:center bottom; }
   .night-hud .micro-pill { padding:0 5px; }
   .night-hud .micro-pill .k,.night-hud .active-slot-num { font-size:12px; }

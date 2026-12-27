@@ -12,6 +12,7 @@ export interface BagAction { label:string; run:()=>void; disabled?:boolean }
 export interface BagItem {
   id:string; name:string; group:Exclude<keyof typeof groups,'all'>; count:number;
   image?:string; description:string; badge?:string; actions?:BagAction[];
+  onRead?:()=>void;
 }
 export interface BagModel {
   items:(BagItem|null)[];
@@ -64,7 +65,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
             ${category===i?'<span>'+groups[id]+'</span>':''}${glyph(id)}</button>`).join('')}</nav>
         <div class="bag-grid">${Array.from({length:size()},(_,i)=>{
           const x = list[i];
-          return `<button class="bag-cell ${x?'filled':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}">
+          return `<button class="bag-cell ${x?'filled':''}${x?.onRead?' unread':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}${x?.onRead?'，新获得':''}">
             ${x ? (x.image || supplyArt(x.id)) + (x.badge?'<em>'+text(x.badge)+'</em>':'')+'<b>×'+x.count+'</b>' : ''}
             <i></i></button>`;
         }).join('')}</div>
@@ -117,7 +118,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
       pane.onscroll = updateScroll;
       updateScroll();
     }
-    shell.focus({preventScroll:true});
+    (shell.querySelector<HTMLElement>('[data-save-focus]') ?? shell).focus({preventScroll:true});
   }
 
   function page(next:Tab) {
@@ -136,9 +137,20 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     slot = Math.min(slot,size()-1);
     draw();
   }
-  function act(i:number) {
-    const a = visible()[slot]?.actions?.[i];
-    if (!a || a.disabled) return;
+  function confirmSlot() {
+    const item = visible()[slot];
+    if (!item?.onRead) return;
+    item.onRead();
+    refresh();
+  }
+  function act(i:number, confirm=false) {
+    const item = visible()[slot];
+    const a = item?.actions?.[i];
+    if (!a || a.disabled) {
+      if (confirm) confirmSlot();
+      return;
+    }
+    item?.onRead?.();
     a.run();
     refresh();
   }
@@ -160,6 +172,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
       const index = Number(d.slot);
       if (slot===index && event.detail===2) return act(0);
       slot = index;
+      if (visible()[slot]?.onRead) return confirmSlot();
       draw();
     }
   };
@@ -167,6 +180,13 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   function keyboard(e:KeyboardEvent) {
     if (!root.contains(shell) || e.ctrlKey || e.metaKey || e.altKey) return;
     const code = settings.resolve(e.code);
+    const records = tab === 'saves' && shell.querySelector('.night-slots');
+    if (records && code === 'Escape' && records.querySelector('[data-cancel-night]')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) records.querySelector<HTMLButtonElement>('[data-cancel-night]')!.click();
+      return;
+    }
     if (['Escape','Tab','KeyI','KeyM','F1'].includes(code)) {
       if (e.repeat) e.preventDefault();
       return; // InputManager owns global navigation, including rebound keys.
@@ -175,6 +195,27 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     const movement = delta[code];
     const pageIndex = ['F2','F3','F4'].indexOf(code);
     if (pageIndex<0 && tab!=='bag') {
+      if (records && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat && document.activeElement instanceof HTMLButtonElement && records.contains(document.activeElement))
+          document.activeElement.click();
+        return;
+      }
+      if (records && movement) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const rows = [...records.querySelectorAll('.save-card')].map(row =>
+          [...row.querySelectorAll<HTMLButtonElement>('button:enabled')]).filter(row => row.length);
+        const current = document.activeElement as HTMLButtonElement;
+        const i = Math.max(0, rows.findIndex(row => row.includes(current)));
+        const j = Math.max(0, rows[i].indexOf(current));
+        const vertical = Math.abs(movement) === columns;
+        const next = vertical ? rows[i+Math.sign(movement)] : rows[i];
+        const column = vertical ? Math.min(j,(next?.length ?? 1)-1) : j+movement;
+        next?.[column]?.focus();
+        return;
+      }
       if (tab==='saves' && movement) {
         const choices = [...shell.querySelectorAll<HTMLButtonElement>('.save-card button:enabled')];
         const index = choices.findIndex(b=>b===document.activeElement);
@@ -192,7 +233,8 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     if (movement) {
       slot = Math.min(size()-1,Math.max(0,slot+movement));
       draw();
-    } else if (code==='Enter'||code==='NumpadEnter') act(0);
+    } else if (code==='Enter'||code==='NumpadEnter') act(0,true);
+    else if (code==='Space') confirmSlot();
     else if (code.startsWith('Digit')) act(Number(code.slice(5))-1);
   }
   window.addEventListener('keydown',keyboard,true);

@@ -1,6 +1,7 @@
 import { hasNightSave, openNight, testSeed } from '../firstNight/menuLink';
 import './titlePack.css';
 import type { FirstNightWorld } from '../firstNight/world';
+import { NIGHT_SLOTS, type NightSlot } from '../firstNight/contracts';
 import { dialogueHints, keyHints, keyLabel, weaponKeys } from '../engine/settings';
 import { openSettings } from './settingsDialog';
 import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
@@ -136,7 +137,7 @@ export class HudController {
     }
     const latestSave = this.firstNight ? null : this.world.saveManager.latestSlot();
     const canResumeNight = this.firstNight
-      ? !!(this.firstNight.saveInfo('manual') || this.firstNight.saveInfo('auto'))
+      ? NIGHT_SLOTS.some(slot => this.firstNight!.saveInfo(slot))
       : hasNightSave();
     const study = this.titleStudy;
     const pack = new URLSearchParams(location.search).get('pack');
@@ -271,7 +272,7 @@ export class HudController {
     this.enterNight();
   }
 
-  loadNightSave(slot?: 'manual' | 'auto'): boolean {
+  loadNightSave(slot?: NightSlot): boolean {
     if (!this.firstNight?.continueGame(slot)) {
       this.pushToast('无法读取第一夜存档');
       return false;
@@ -405,6 +406,9 @@ export class HudController {
 
   togglePauseOrClose(): void {
     if (this.titleOpen) return;
+    if (this.activeModal === 'inventory' && this.modalRoot.querySelector('[data-pause-saves]')) {
+      return this.openModal('pause');
+    }
     if (this.activeModal !== null) this.closeModal();
     else this.openModal('pause');
   }
@@ -627,7 +631,7 @@ export class HudController {
         ${guide}
       </div>
 
-      <div class="hud-top-right">
+      <div class="hud-top-right${fn?.getZone().exits.some(e => e.kind === 'stairs_up' && (e.alt ?? 0) > 0) ? ' stair-hud' : ''}">
         <div class="zone-card">
           <div class="zone-title chroma-hud">${zone.name}</div>
           <div class="zone-meta">
@@ -1332,7 +1336,7 @@ export class HudController {
           <div class="modal-body"><strong>${w.objective}</strong>
             <p>${w.getZone().name} · 第 ${w.dayCount} 天 · ${w.getClockString()}</p>
             <p>家 · ${w.night.home ? w.zones[w.night.home.zoneId].name : '尚未设立'}</p>
-            <p>靠近存档器按 [${keyLabel('KeyE')}] 保存进度</p>
+            <p>[Tab] 或 [${keyLabel('KeyI')}] → 存档　·　[Esc] → 存档管理</p>
           </div>
         </div></div>`;
       this.bindModalClose();
@@ -1412,12 +1416,7 @@ export class HudController {
           <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
             <button class="tac-btn primary" id="btn-pause-resume"><span>继续探索</span><span>→</span></button>
             <button class="tac-btn" id="btn-pause-settings"><span>游戏设置</span><span>SETTINGS</span></button>
-            ${night ? (['manual','auto'] as const).map(slot => {
-              const save = night.saveInfo(slot);
-              return `<button class="tac-btn" id="btn-pause-${slot}" ${save ? '' : 'disabled'}>
-                <span>读取${slot === 'manual' ? '手动' : '自动'}存档</span><small>${save?.savedAt ?? '暂无'}</small>
-              </button>`;
-            }).join('') : '<button class="tac-btn" id="btn-pause-save"><span>快速存档（槽位 #1）</span><span>SAVE</span></button>'}
+            <button class="tac-btn" id="btn-pause-save"><span>${night ? '存档管理' : '快速存档（槽位 #1）'}</span><span>SAVE</span></button>
             <button class="tac-btn" id="btn-pause-title"><span>返回标题界面</span><span>MENU</span></button>
           </div>
         </div>
@@ -1425,13 +1424,32 @@ export class HudController {
     `;
     this.bindModalClose();
     this.modalRoot.querySelector('#btn-pause-resume')?.addEventListener('click', () => this.closeModal());
-    if (night) for (const slot of ['manual','auto'] as const) {
-      this.modalRoot.querySelector('#btn-pause-' + slot)?.addEventListener('click', () => this.loadNightSave(slot));
+    if (night) {
+      const buttons = [...this.modalRoot.querySelectorAll<HTMLButtonElement>('.modal-body button')];
+      buttons[0].focus({ preventScroll: true });
+      buttons.forEach((button, i) => button.addEventListener('keydown', event => {
+        if (event.code !== 'ArrowDown' && event.code !== 'ArrowUp') return;
+        event.preventDefault();
+        const dir = event.code === 'ArrowDown' ? 1 : -1;
+        buttons[(i + dir + buttons.length) % buttons.length].focus();
+      }));
     }
     this.modalRoot.querySelector('#btn-pause-settings')?.addEventListener('click', () => {
       openSettings(this.sound, () => { this.lastHudHash = ''; });
     });
     this.modalRoot.querySelector('#btn-pause-save')?.addEventListener('click', () => {
+      if (night) {
+        // The pause menu still allows loading during the fall/respawn lock.
+        if (this.nightLock) {
+          this.activeModal = 'inventory';
+          this.invTab = 'saves';
+          this.renderInventoryModal();
+        } else {
+          this.toggleInventory('saves');
+        }
+        this.modalRoot.firstElementChild?.setAttribute('data-pause-saves', '');
+        return;
+      }
       this.world.saveToSlot(1);
       this.closeModal();
     });

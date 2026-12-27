@@ -1,4 +1,5 @@
 import { timber } from './hallBarrier';
+import { roomStair, woodenStair } from './woodenStair';
 import { breaker, shutter, worksDoor, workshopEntry } from './worksScenery';
 import { nightSprite } from './sceneArt';
 import { drawIce } from './ice';
@@ -286,7 +287,7 @@ export class NightScenery {
   private roots: Container[] = [];
   private ticks: Tick[] = [];
   handlesExit(ex: NightZone['exits'][number]) {
-    return worksDoor(ex) || ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
+    return roomStair(this.zone, ex) || worksDoor(ex) || ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
   }
   constructor(readonly zone: NightZone, l: Layers) {
 
@@ -313,6 +314,10 @@ export class NightScenery {
       }
     }
     for (const ex of zone.exits) {
+      if (roomStair(zone, ex)) {
+        this.roots.push(l.depth.addChild(woodenStair(zone, ex, l.tex)));
+        continue;
+      }
       const front = ex.kind === 'door' && (ex.z ?? zone.zMin) > (zone.zMin + zone.zMax) / 2;
       const z = ex.kind === 'door' ? (front ? zone.zMax : zone.zMin) : ex.z ?? zone.zMin + 12;
       if (ex.kind === 'hatch' || ex.kind === 'edge') {
@@ -335,7 +340,9 @@ export class NightScenery {
           line(a, [-12, y, 0, y + 7, 12, y], gold, 4);
         }
       }
-      if (ex.kind !== 'door') continue;
+      // The watch cabin has its own painted wooden door. Its warmth requirement
+      // gates the interaction only, without adding a steel door over the artwork.
+      if (ex.kind !== 'door' || zone.id === 'fn_watch') continue;
       const root = place(ex.x, z, ex.alt);
       root.zIndex = z - 1;
       if (worksDoor(ex)) {

@@ -100,11 +100,11 @@ it('carries descent into the pit and blocks actions, autosave and stale state af
   expect(w.night.deaths).toBe(0);
 });
 
-it('can load a manual save mid-fall and respawns at that device before establishing a home', () => {
+it('can load mid-fall and respawns in the snow before establishing a home, independently of the saved position', () => {
   const { w,tick,storage } = setup();
   w.night.flags.fn_warmed = true;
-  w.enterZoneImmediate('fn_watch',900,560);
-  expect(w.tryInteract()).toBe(true);
+  w.enterZoneImmediate('fn_watch',440,560);
+  expect(w.saveManual()).toBe(true);
   const manual = 'frostleaf.first-night.v1.manual';
   const snapshot = storage.getItem(manual);
   expect(snapshot).toBeTruthy();
@@ -112,17 +112,21 @@ it('can load a manual save mid-fall and respawns at that device before establish
   w.enterZoneImmediate('fn_ice',pit.x+10,pit.zMin+10);
   tick(5);
   expect(w.falling).toBe(true);
+  expect(w.saveManual()).toBe(false);
   expect(w.continueGame('manual')).toBe(true);
   expect(w.fallPit).toBeNull();
   expect(w.currentZoneId).toBe('fn_watch');
   w.enterZoneImmediate('fn_ice',pit.x+10,pit.zMin+10);
-  tick(45);
-  expect(w.currentZoneId).toBe('fn_watch');
+  tick(12);
+  expect(w.player.dead).toBe(true);
+  expect(w.saveManual()).toBe(false);
+  tick(33);
+  expect(w.currentZoneId).toBe(SNOW_ID);
   expect(w.night.deaths).toBe(1);
   expect(storage.getItem(manual)).toBe(snapshot);
   const after = JSON.parse(storage.getItem(auto)!);
-  expect(after.zoneId).toBe('fn_watch');
-  expect(after.player).toMatchObject({dead:false,alt:0,x:900});
+  expect(after.zoneId).toBe(SNOW_ID);
+  expect(after.player).toMatchObject({dead:false,alt:0,x:545});
 });
 
 it('repairs unsafe old coordinates without writing back or losing loot', () => {

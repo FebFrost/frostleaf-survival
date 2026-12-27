@@ -14,12 +14,13 @@ async function bootstrap() {
   if (action === '#new' || action === '#continue') {
     history.replaceState(history.state, '', location.pathname + location.search);
   }
+  const params = new URLSearchParams(location.search);
   const trial = (import.meta as ImportMeta & { env: { DEV: boolean } }).env.DEV &&
     ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) &&
-    new URLSearchParams(location.search).get('trial') === 'works'
-    ? await import('./worksTrial.dev') : null;
+    params.has('trial')
+    ? (await import('./worksTrial.dev')).getTrial(params.get('trial')) : null;
   const world = new FirstNightWorld(trial?.storage);
-  world.setCameraZoom(new URLSearchParams(location.search).get('wide') === '1' ? 1 : CONFIG.CAMERA_ZOOM);
+  world.setCameraZoom(params.get('wide') === '1' ? 1 : CONFIG.CAMERA_ZOOM);
   const sound = new SoundEngine();
   const input = new InputManager();
   const renderer = new HD2DRenderer();

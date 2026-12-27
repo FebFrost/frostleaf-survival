@@ -9,7 +9,8 @@ import { SNOW_SAMPLES, randomSnowSeed } from './snow';
 import { equippedId, equipWeapon, handWeapon, assignHand } from './combat';
 import { temperatureBand, temperatureTrend, hungerBand, FROST_THRESHOLD } from './survival';
 import type { FirstNightWorld } from './world';
-import type { NightSlot } from './contracts';
+import { NIGHT_SLOTS, type NightSlot } from './contracts';
+import { mountNightBag } from './nightBag';
 import { nightMap, localRoute } from './uiMap';
 
 type Panel = 'pause' | 'map' | 'inventory' | 'load' | null;
@@ -61,7 +62,7 @@ export class FirstNightUI {
   toggleDebug() { if (!this.titleOpen) this.show('pause'); }
 
   private renderTitle() {
-    const has = this.world.saveInfo('manual') || this.world.saveInfo('auto');
+    const has = NIGHT_SLOTS.some(slot => this.world.saveInfo(slot));
     this.title.onkeydown = e => { if (e.code === 'Tab') e.stopPropagation(); };
     this.title.innerHTML = `<div class="night-title">
       <div class="night-brand"><small>01　 /　 NORTHBOUND</small>
@@ -86,6 +87,16 @@ export class FirstNightUI {
     input.required = true;
   }
 
+  private enterGame() {
+    this.titleOpen = false;
+    this.title.replaceChildren();
+    this.toast.replaceChildren();
+    this.prevHp = this.world.player.hp;
+    this.frostTime = 0;
+    this.mountHud();
+    this.show(null);
+  }
+
   private click(action:string) {
     const w = this.world;
     if (!this.titleOpen && w.player.dead && /^(inventory|map|medicine|eat|coat|equip|main|off|grenade)(:|$)/.test(action)) return;
@@ -108,13 +119,7 @@ export class FirstNightUI {
           if (!this.title.querySelector('input')!.reportValidity()) return;
           w.startNew(this.seed,this.intensity);
         } else if (!w.continueGame(arg as NightSlot | undefined)) return this.notify('无法读取该存档');
-        this.titleOpen = false;
-        this.title.replaceChildren();
-        this.toast.replaceChildren();
-        this.prevHp = w.player.hp;
-        this.frostTime = 0;
-        this.mountHud();
-        return this.show(null);
+        return this.enterGame();
       case 'title':
         this.titleOpen = true;
         this.hud.replaceChildren();
@@ -129,7 +134,6 @@ export class FirstNightUI {
       case 'main': case 'off': assignHand(w,cmd,arg ? arg as WeaponId : null); break;
       case 'equip': equipWeapon(w, arg ? arg as WeaponId : null); break;
       case 'grenade': if (!this.isBlocked()) w.throwGrenade(); break;
-      case 'save': this.show(null); return this.notify('靠近存档设备，按 [' + key('KeyE') + '] 保存');
     }
     if (this.activeModal === 'inventory') this.show('inventory');
     this.tick = 0;
@@ -147,15 +151,21 @@ export class FirstNightUI {
     const w = this.world, z = w.getZone(), n = w.night;
     let body = '';
     if (panel === 'load') {
-      body = (['manual','auto'] as const).map(slot => {
+      if (!this.titleOpen) {
+        return mountNightBag(this.modal, w, () => this.show('pause'), slot => {
+          if (!w.continueGame(slot)) return false;
+          this.enterGame();
+          return true;
+        }, 'saves');
+      }
+      body = NIGHT_SLOTS.map((slot, index) => {
         const s = w.saveInfo(slot);
-        return btn('continue:'+slot,(slot==='auto'?'自动':'手动')+'存档　'+(s ?
+        return btn('continue:'+slot,(slot==='auto'?'自动':'手动 '+(index+1))+'存档　'+(s ?
           `${escapeText(s.zoneName)}<small>${s.savedAt}　 #${s.seed}</small>` : '空'), !s);
       }).join('');
     } else if (panel === 'pause') {
       body = `<p>${z.name}　 ·　 #${n.seed}</p>${btn('back','继续探索',false,'gold')}
-        ${btn('settings','游戏设置')}${btn('load','读取存档')}
-        ${btn('save','现场存档　 ·　 靠近设备按 ['+key('KeyE')+']')}
+        ${btn('settings','游戏设置')}${btn('load','存档管理')}
         ${btn('title','返回第一夜标题')}<small>切区时自动保存，返回标题会放弃未保存的进度。</small>`;
     } else if (panel === 'inventory') body = this.bag();
     else body = `<div class="night-map">${nightMap(w.zones,z,n.home?.zoneId,w.zoneRuntimes)}

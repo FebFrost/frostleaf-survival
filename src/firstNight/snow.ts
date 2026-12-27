@@ -1,3 +1,4 @@
+import { addLoft, furnishRoom } from './roomLayout';
 import { ZONE_DEFS } from '../data/zones';
 import { SNOW_ID } from './contracts';
 import type { NightItem, NightMap, NightObject, NightZone } from './contracts';
@@ -108,46 +109,8 @@ function connect(a: NightZone, b: NightZone) {
 function room(out: NightZone, name: string, x: number, source: string, home: boolean, roll: Roll): NightZone {
   const old = out.nodeType === 'village';
   const id = old ? 'fn_village_house' : out.id + '_room';
-  const inside = shell(id,source,name,home ? '可安家 · 炉火与记录仪':'可搜寻物资',out.mapPos);
-  if (out.nodeType === 'start' || out.nodeType === 'camp') {
-    inside.background = './assets/firstNight/cabin_wall.png';
-  }
-  inside.nodeType = home ? 'shelter' : 'interior';
-  // Both doors sit on the back wall. Land in the lane beyond the return prompt.
-  const z = out.zMin;
-  const landingDepth = 60;
-  out.exits.push({id:out.id+'_enter', kind:'door',x,z,width:105,targetZone:id,
-    targetX:185,targetZ:inside.zMin+landingDepth,label:'进入'+name+(home ? ' · 可安家':'')});
-  out.lights.push({x,y:z-75,z,radius:180,color:home ? 0xffc56a : 0x87c4d4,intensity:0.78});
-  inside.exits.push({id:id+'_leave',kind:'door',x:145,z:inside.zMin,width:105,
-    targetZone:out.id,targetX:x,targetZ:z+landingDepth,label:'返回'+out.name});
-  if (old) {
-    const original = ZONE_DEFS[house];
-    inside.platforms = structuredClone(original.platforms);
-    inside.props = structuredClone(original.props);
-    inside.lights = structuredClone(original.lights);
-    loot(inside,1230,556,'阁楼行李', 'ammo_9mm', 18+roll(9),152);
-    loot(inside,960,615,'旧药袋','medicine');
-    return inside;
-  }
-  inside.ambientDarkness = 0.32;
-  const depth = inside.floorY;
-  if (home) {
-    fixture(inside,'home',355,depth,'床边终端','免费安家 · 可更换');
-    fixture(inside,'fire',490,depth+25,'炉火');
-    fixture(inside,'save',660,depth,'记录仪');
-    loot(inside,840,depth,'储粮箱','food',1+roll(2));
-    inside.props.push({type:'bed',x:355,z:depth+52,width:192,height:60});
-    inside.platforms.push({x:1190,zMin:depth-48,zMax:depth+4,width:205,height:72,style:source===house?'wood':'steel'});
-    loot(inside,1290,depth-23,'应急箱',roll(2)?'medicine':'material',2,72);
-  } else {
-    inside.props = structuredClone(ZONE_DEFS[source].props.filter(p => p.type !== 'stairs'));
-    inside.platforms = structuredClone(ZONE_DEFS[source].platforms);
-    const med = source === 'abandoned_hospital';
-    loot(inside,350,depth-30,med?'急救药箱':'工具袋',med?'medicine':'crowbar',med?2:1);
-    loot(inside,med?860:1060,depth+17,'背包',roll(2)?'food':'material',2);
-  }
-  inside.lights.push({x:820,y:345,radius:420,color:0xffd29c,intensity:0.58});
+  const inside = shell(id,source,name,home ? '可安家 · 炉火与床铺':'可搜寻物资',out.mapPos);
+  furnishRoom(out,inside,x,home,roll);
   return inside;
 }
 
@@ -371,6 +334,8 @@ export function createSnow(seed: number): NightMap {
   for (const a of outside) for (const b of outside) {
     if (adjacent(a.cell!,b.cell!)) connect(a,b);
   }
+  addLoft(zones,zones.fn_snow_start_room);
+  addLoft(zones,zones.fn_village_house);
   addWorkshop(zones);
   return {zones, spawn:{zoneId:SNOW_ID,x:545,z:zones[SNOW_ID].floorY}};
 }

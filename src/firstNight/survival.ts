@@ -37,9 +37,10 @@ function climate(ctx: SurvivalContext): { target: number; speed: number } {
   if (ctx.fire) return { target: 38.5, speed: 0.65 };
   if (!ctx.outdoor) return { target: 37, speed: 0.09 };
 
-  // The short exposed crossing should still feel cold in a coat.
+  // Keep the crossing cold even at half intensity with a brief stop for the coat.
+  const outdoorScale = 0.77;
   const exposure = ctx.blizzard ? (ctx.coat ? 0.2 : 0.32) : (ctx.coat ? 0.03 : 0.12);
-  return { target: 30, speed: exposure * ctx.intensity * (1 + ctx.night * 0.5) };
+  return { target: 30, speed: exposure * outdoorScale * ctx.intensity * (1 + ctx.night * 0.5) };
 }
 
 /** dt is active simulation time in seconds, never wall time since the last save. */

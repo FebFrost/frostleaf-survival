@@ -5,12 +5,14 @@ import type { WeaponId } from '../core/types';
 import { CONFIG } from '../data/config';
 import { ITEM_DEFS } from '../data/items';
 import { keyHints } from '../engine/settings';
-import { TUTORIAL_ID, type NightObject, type NightPit, type NightPoint, type NightSlot, type NightSpawn, type NightState, type NightZone } from './contracts';
+import { NIGHT_MANUAL_SLOTS, TUTORIAL_ID, type NightManualSlot, type NightObject, type NightPit, type NightPoint, type NightSlot, type NightSpawn, type NightState, type NightZone } from './contracts';
 import { coldSpeed, createSurvival, eatFood, FOOD_HEAL, stepRecovery, stepSurvival } from './survival';
 import { createTutorial, tutorialHint, tutorialRefill } from './tutorial';
 import { createSnow, randomSnowSeed } from './snow';
 import { combatCover, equipWeapon, NIGHT_WEAPONS } from './combat';
-import { NightJournal } from './journal';
+import { NightJournal, type NightSnapshot } from './journal';
+import { canUseRoomStairs, migrateRooms, roomHint } from './roomTransition';
+import { markNewItem } from './unreadItems';
 import { advanceWorks, passWorks, restoreWorks, WORKS_SECONDS } from './works';
 
 const DURATION = 180;
@@ -27,13 +29,14 @@ const distance = (a: NightPoint, b: NightPoint) =>
 function maps(seed: number) {
   const snow = createSnow(seed);
   const intro = createTutorial(snow.spawn);
-  return { zones: { ...intro.zones, ...snow.zones }, spawn: intro.spawn };
+  return { zones: { ...intro.zones, ...snow.zones }, spawn: intro.spawn, snowSpawn:snow.spawn };
 }
 
 export class FirstNightWorld extends GameWorld {
   night!: NightState;
   zones!: Record<string, NightZone>;
   private anchor!: NightSpawn;
+  private snowSpawn!: NightSpawn;
   private journal: NightJournal;
   private saveDue = false;
   fallPit: NightPit | null = null;
@@ -81,6 +84,13 @@ export class FirstNightWorld extends GameWorld {
     this.hitstopTimer = 0;
     this.saveDue = false;
     this.anchor = map.spawn;
+    this.snowSpawn = map.snowSpawn;
+  }
+
+  override enterZoneImmediate(id:string, x:number, z?:number, alt=0) {
+    super.enterZoneImmediate(id,x,z,alt);
+    // The snow checkpoint belongs to the journey, not to the selected save slot.
+    if (!this.getZone().tutorial) this.anchor = this.snowSpawn;
   }
 
   startNew(seed = randomSnowSeed(), intensity = 1) {
@@ -118,7 +128,9 @@ export class FirstNightWorld extends GameWorld {
     const z = this.getZone();
     if (z.tutorial) return tutorialHint(this);
     if (this.night.survival.temperature <= 33) return '极寒 · 找火堆或进屋';
-    if (z.siteId === 'fn_siding') return '';
+    if (z.id === 'fn_works' || z.id === 'fn_works_control') return '';
+    const local = roomHint(z,this.zones,this.night,this.player);
+    if (local) return keyHints(local);
     if (this.night.completed) return '已度过第一夜 · 可继续探索';
     if (!this.night.home) return keyHints(z.objects.some(o => o.kind === 'home')
       ? '靠近床边金色屋标按 [E] 设家' : '进入木屋设家 · [M] 查看地图');
@@ -137,11 +149,12 @@ export class FirstNightWorld extends GameWorld {
     if (!this.canAct || this.transitionState !== 'none') return null;
     const zone = this.getZone();
     let best = super.getActiveInteractPrompt();
+    if (best?.kind === 'exit' && !canUseRoomStairs(zone,best.id,this.player)) best = null;
     if (!this.night.flags.fn_works_passed &&
         (best?.id === 'fn_works_east' || best?.id === 'fn_siding_works_east')) best = null;
     let d = best ? distance(best, this.player) : Infinity;
     for (const o of zone.objects) {
-      if (!['loot','switch','home','save'].includes(o.kind)) continue;
+      if (!['loot','switch','home'].includes(o.kind)) continue;
       const atHome = o.kind === 'home' && this.night.home?.zoneId === zone.id;
       if (atHome && this.night.completed) continue;
       if ((o.kind === 'switch' || o.kind === 'loot') && this.night.flags[o.id]) continue;
@@ -150,7 +163,7 @@ export class FirstNightWorld extends GameWorld {
       d = dist;
       best = { kind:o.kind === 'loot' ? 'loot' : 'station', id:o.id, x:o.x, z:o.z,
         alt:o.alt ?? 0, y:o.z-(o.alt ?? 0), label:o.label, sublabel:'[E] ' +
-          ({loot:'拾取',switch:'启动',home:atHome ? (this.resting ? '起身' : '休息至清晨') : '设为家',save:'保存进度'}[o.kind as 'loot'|'switch'|'home'|'save']) };
+          ({loot:'拾取',switch:'启动',home:atHome ? (this.resting ? '起身' : '休息至清晨') : '设为家'}[o.kind as 'loot'|'switch'|'home']) };
     }
     return best;
   }
@@ -201,11 +214,6 @@ export class FirstNightWorld extends GameWorld {
         this.saveDue = true;
         this.toast('家已设在' + zone.name + ' · 倒下后在此醒来');
         break;
-      case 'save':
-        n.flags[o.id] = true;
-        this.anchor = {zoneId:zone.id, x:o.x, z:o.z, alt:o.alt};
-        this.toast(this.persist('manual') ? '已手动存档' : '无法写入存档 · 本次仍可通行');
-        break;
       default: return false;
     }
     n.flags[o.id] = true;
@@ -222,15 +230,19 @@ export class FirstNightWorld extends GameWorld {
     for (const {id,count} of items) {
       n.flags['got_'+id] = true;
       if (id === 'food') n.food += count;
-      else if (id === 'coat') n.hasCoat = n.coat = true;
+      else if (id === 'coat') {
+        const owned = n.hasCoat;
+        n.hasCoat = n.coat = true;
+        if (owned) continue;
+      }
       else if (id in NIGHT_WEAPONS) {
         const weapon = id as WeaponId;
-        if (!n.weapons.includes(weapon)) {
-          n.weapons.push(weapon);
-          this.player.mags[weapon] = NIGHT_WEAPONS[weapon].magSize ?? 0;
-          equipWeapon(this,weapon);
-        }
-      } else this.inventory.addItem(id,count);
+        if (n.weapons.includes(weapon)) continue;
+        n.weapons.push(weapon);
+        this.player.mags[weapon] = NIGHT_WEAPONS[weapon].magSize ?? 0;
+        equipWeapon(this,weapon);
+      } else if (!this.inventory.addItem(id,count)) continue;
+      if (count > 0) markNewItem(n,id);
     }
     if (n.stage === 'collect' && supplies.every(id => n.flags['got_'+id])) n.stage = 'home';
     this.player.actionPose = { kind:'loot', remaining:0.48, duration:0.48 };
@@ -372,7 +384,7 @@ export class FirstNightWorld extends GameWorld {
     if (before !== this.currentZoneId) {
       // The shared fade-out ends by appending the destination name, already in the HUD.
       const arrival = this.events[this.events.length - 1];
-      if (this.getZone().siteId === 'fn_siding' && this.events.length > firstEvent &&
+      if ((this.currentZoneId === 'fn_works' || this.currentZoneId === 'fn_works_control') && this.events.length > firstEvent &&
           arrival.type === 'toast' && arrival.payload?.text === '进入区域：' + this.getZone().name) {
         this.events.pop();
       }
@@ -439,12 +451,17 @@ export class FirstNightWorld extends GameWorld {
   }
 
   private persist(slot:NightSlot) {
-    if (!this.canAct || this.player.alt < 0 || pitAt(this.getZone(),this.player)) return false;
+    if (!this.canAct || this.transitionState !== 'none' || this.player.hp <= 0 ||
+        this.player.alt < 0 || pitAt(this.getZone(),this.player)) return false;
     return this.journal.write(slot,{
       night:this.night, player:this.player, inventory:this.inventory.serialize(),
       zoneId:this.currentZoneId, zoneName:this.getZone().name, anchor:this.anchor,
       runtime:this.zoneRuntimes, time:this.time,
     });
+  }
+
+  saveManual(slot:NightManualSlot = 'manual') {
+    return NIGHT_MANUAL_SLOTS.includes(slot) && this.persist(slot);
   }
 
   saveInfo(slot:NightSlot) {
@@ -454,15 +471,20 @@ export class FirstNightWorld extends GameWorld {
   }
 
   continueGame(slot?:NightSlot) {
-    const data = this.journal.read(slot);
-    if (!data) return false;
-    const map = maps(data.night.seed);
-    if (!map.zones[data.zoneId] || !map.zones[data.anchor.zoneId] ||
-        (data.night.home && !map.zones[data.night.home.zoneId])) return false;
-    for (const id of Object.keys(map.zones)) {
-      const rt = data.runtime[id];
-      if (rt && (!Array.isArray(rt.monsters) || !Array.isArray(rt.drops) || !rt.coverHp || !rt.lootedNodes)) return false;
+    const candidates = slot ? [this.journal.read(slot)] : this.journal.latest();
+    for (const data of candidates) {
+      if (!data) continue;
+      const map = maps(data.night.seed);
+      if (!map.zones[data.zoneId] || !map.zones[data.anchor.zoneId] ||
+          (data.night.home && !map.zones[data.night.home.zoneId])) continue;
+      this.restoreNight(data,map);
+      return true;
     }
+    return false;
+  }
+
+  private restoreNight(data:NightSnapshot, map:ReturnType<typeof maps>) {
+    migrateRooms(data,map.zones);
     this.resetMap(map);
     this.time = data.time;
     this.night = data.night;
@@ -470,10 +492,11 @@ export class FirstNightWorld extends GameWorld {
     // Older saves may use coordinates now occupied by a pit. Never respawn inside one.
     const safe = (id:string, point:NightPoint) => {
       const zone = this.zones[id];
-      return point.x >= 40 && point.x <= zone.width-40 && point.z >= zone.zMin && point.z <= zone.zMax &&
+      return point.x >= 28 && point.x <= zone.width-28 && point.z >= zone.zMin && point.z <= zone.zMax &&
         Number.isFinite(point.alt ?? 0) && (point.alt ?? 0) >= 0 && !pitAt(zone,point);
     };
-    if (safe(data.anchor.zoneId,data.anchor)) this.anchor = data.anchor;
+    if (!map.zones[data.zoneId].tutorial) this.anchor = this.snowSpawn;
+    else if (safe(data.anchor.zoneId,data.anchor)) this.anchor = data.anchor;
     const n = this.night;
     if (n.home && !safe(n.home.zoneId,n.home)) {
       n.home = null;
@@ -488,7 +511,18 @@ export class FirstNightWorld extends GameWorld {
     }
     const p = data.player;
     this.player = p;
-    if (safe(data.zoneId,p)) this.enterZoneImmediate(data.zoneId,p.x,p.z,p.alt);
+    if (safe(data.zoneId,p)) {
+      // A normal jump saved from a menu must not become a grounded midair step.
+      const {x,onGround,vx,vz,vAlt,vy} = p;
+      this.enterZoneImmediate(data.zoneId,x,p.z,p.alt);
+      p.x = x; // walking allows 28px at the edges, while door spawns reserve 40px
+      if (!onGround) {
+        // In pit rooms there is no held input after loading. Avoid coasting off
+        // the bank before the player has control; continue the vertical arc.
+        const pitRoom = !!this.getZone().pits?.length;
+        Object.assign(p,{onGround,vx:pitRoom ? 0 : vx,vz:pitRoom ? 0 : vz,vAlt,vy});
+      }
+    }
     else {
       const retry = n.home ?? (data.zoneId === TUTORIAL_ID && n.flags.fn_boards ? BRIDGE_RETRY : this.anchor);
       p.locomotion = 'IDLE';
@@ -497,6 +531,5 @@ export class FirstNightWorld extends GameWorld {
     }
     this.syncClock();
     this.toast('已读取 · ' + this.getZone().name);
-    return true;
   }
 }

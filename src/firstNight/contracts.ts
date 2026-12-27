@@ -22,12 +22,16 @@ export interface SurvivalContext {
   outdoor:boolean; blizzard:boolean; coat:boolean; fire:boolean; night:number; sprint:boolean; intensity:number;
 }
 export interface NightState {
+  unreadItems?:NightItem[];
   seed:number; flags:Record<string,boolean>; damage:Record<string,number>;
   weapons:WeaponId[]; hasCoat:boolean; coat:boolean; food:number; survival:SurvivalState;
   home:NightSpawn|null; elapsed:number; deaths:number; completed:boolean;
   worksSeconds?:number;
   stage:'collect'|'home'|'survive'|'complete'; intensity:number;
 }
-export type NightSlot = 'manual'|'auto';
+export const NIGHT_MANUAL_SLOTS = ['manual','manual2','manual3'] as const;
+export const NIGHT_SLOTS = [...NIGHT_MANUAL_SLOTS,'auto'] as const;
+export type NightManualSlot = typeof NIGHT_MANUAL_SLOTS[number];
+export type NightSlot = typeof NIGHT_SLOTS[number];
 export const TUTORIAL_ID = 'fn_tutorial';
 export const SNOW_ID = 'fn_snow_start';

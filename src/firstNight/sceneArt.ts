@@ -1,7 +1,8 @@
 import { Assets, Container, Sprite, Texture } from 'pixi.js';
 import type { NightZone } from './contracts';
+import { roomArt } from './roomView';
 
-const backdrops = new Set<string>(['cabin_wall', 'frozen_lake', 'ice_ground']);
+const backdrops = new Set<string>(['cabin_wall', 'frozen_lake', 'ice_ground', ...roomArt]);
 const props = ['cabin', 'terminal', 'ration', 'broken_plank'];
 const gear = ['pistol', 'mp5', 'axe', 'crowbar'];
 const loaded = new Map<string, Texture>();
@@ -34,7 +35,7 @@ function textureFor(asset: string) {
 }
 
 const prepared = new WeakSet<Record<string, NightZone>>();
-export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refresh: () => void): { background?: Texture; ground?: Texture } {
+export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refresh: () => void) {
   if (!prepared.has(zones)) {
     prepared.add(zones);
     for (const asset of [...props, ...gear]) void textureFor(asset);
@@ -45,14 +46,20 @@ export function sceneArt(zones: Record<string, NightZone>, zone: NightZone, refr
     }
   }
   const bg = sceneName(zone.background), ground = sceneName(zone.groundPlane);
-  const waiting = [bg, ground].filter((id): id is string => !!id && !loaded.has(id));
-  if (waiting.length) {
-    // Rebuild only if a new texture arrived. Missing art keeps the old biome.
-    void Promise.all(waiting.map(textureFor)).then(textures => {
-      if (textures.some(t => t !== Texture.EMPTY)) refresh();
+  const fallback = (bg === 'cabin_room_v2' || bg === 'loft_room_v2') && !loaded.has(bg)
+    ? 'cabin_wall' : undefined;
+  for (const key of [bg, ground, fallback]) {
+    if (!key || loaded.has(key)) continue;
+    // Do not wait for fallback art before showing a finished room.
+    void textureFor(key).then(texture => {
+      if (texture !== Texture.EMPTY && !(key === fallback && bg && loaded.has(bg))) refresh();
     });
   }
-  return { background: bg ? loaded.get(bg) : undefined, ground: ground ? loaded.get(ground) : undefined };
+  return {
+    background: bg ? loaded.get(bg) : undefined,
+    ground: ground ? loaded.get(ground) : undefined,
+    fallback: fallback ? loaded.get(fallback) : undefined,
+  };
 }
 
 export function nightSprite(root: Container, asset: string, width: number, height: number) {

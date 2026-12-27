@@ -23,10 +23,18 @@
     <a id="play" data-page="/first-night.html" data-entry="/src/firstNight/bootstrap.ts">进入第一夜</a>
     <a data-page="/docs/first-night.html">第一夜 · 关卡与生存说明</a>
   </nav>
+  <section id="trials" hidden>
+    <h2>第一夜试玩 · 按 E 进门，刷新重置</h2>
+    <nav aria-label="第一夜试玩">
+      <a data-trial="cabin">守林人木屋</a>
+      <a data-trial="clinic">急救室</a>
+      <a data-trial="stairs">霜叶村屋 · 断梯</a>
+      <a data-trial="works" id="works-trial">机修车间</a>
+    </nav>
+  </section>
   <h2>原型与测试工具</h2>
   <nav>
     <a href="/">进入原型主游戏</a>
-    <a id="works-trial" hidden>机修车间试玩 · 刷新重置</a>
     <a href="/prop-lab.html">场景素材实验室</a>
     <a href="/cover-lab.html">掩体实验室</a>
     <a id="edges">玩家边缘对照 · 待上线</a>
@@ -58,9 +66,9 @@
 </main>
 <script type="module">
   if (import.meta.env.DEV && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
-    const trial = document.querySelector('#works-trial')
-    trial.href = '/first-night.html?trial=works'
-    trial.hidden = false
+    for (const link of document.querySelectorAll('[data-trial]'))
+      link.href = '/first-night.html?trial=' + link.dataset.trial
+    document.querySelector('#trials').hidden = false
   }
   // Check the file itself because Vite can serve the game for missing pages.
   const pages = import.meta.glob(['/*.html', '/docs/*.html', '/src/firstNight/bootstrap.ts'], { query: '?raw' })
