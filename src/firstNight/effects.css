@@ -28,10 +28,33 @@
     linear-gradient(to left,black,transparent var(--depth)),
     linear-gradient(to right,black,transparent var(--depth));
 }
-.journey-cue, .journey-dawn {
+.journey-guide-layer { position:absolute; inset:0; pointer-events:none; }
+.journey-guidance {
+  position:absolute; inset-inline:0; bottom:max(64px,11%);
+  display:flex; flex-direction:column; align-items:center; gap:clamp(2px,.4cqw,6px);
+}
+.journey-items:not(:empty):not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:.15em .85em; padding:.16em 1.7em; max-width:94%;
+  color:#fff; font:800 clamp(14px,1.8cqw,26px)/1.2 var(--font-display);
+  background:linear-gradient(95deg,transparent,#06090cde 10%,#06090cec 50%,#06090cde 90%,transparent);
+  text-shadow:0 2px 2px #000,0 0 5px #000;
+}
+.journey-items:empty,.journey-items[hidden] { display:none }
+.journey-items small { color:#ddd; font-size:.81em; border-right:1px solid #fff6; padding-right:.8em }
+.journey-items span { display:flex; align-items:center; gap:.32em; white-space:nowrap }
+.journey-items img { width:1.55em; height:1.55em; object-fit:contain; filter:drop-shadow(0 1px 2px #000) }
+.journey-items b { font:900 italic 1.18em/1 var(--font-display); font-variant-numeric:tabular-nums }
+.journey-items .gain { color:#baffd0 }
+.journey-items .loss { color:#ffb5b8 }
+.journey-items .gain b { color:#62ff9e }
+.journey-items .loss b { color:#ff686e }
+.journey-dawn {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+.journey-cue, .journey-dawn {
   text-align: center;
   font-family: var(--font-display);
   color: var(--text-pure);
@@ -40,13 +63,29 @@
   padding: .48em 2em;
 }
 .journey-cue {
-  bottom: max(64px, 11%);
   width: max-content;
   max-width: 46%;
   font-size: clamp(10px,1.3cqw,17px);
   text-shadow: 0 2px 4px #000;
 }
 .journey-cue:empty { display:none; }
+@container (width < 790px) {
+  .journey-guidance { gap:2px }
+  .journey-items:not(:empty):not([hidden]) { padding-block:.08em }
+  .journey-cue { padding-block:.26em; line-height:1.3 }
+}
+/* Keep two changes on one line in the short 16:9 stage of a portrait window. */
+@container (width <= 600px) {
+  .journey-guidance { gap:1px }
+  .journey-cue { max-width:88%; padding:0 1.1em; line-height:1.2 }
+  .journey-items:not(:empty):not([hidden]) {
+    font-size:clamp(12px,3cqw,14px); line-height:1.1;
+    padding:0 1em; flex-wrap:nowrap; gap:.5em;
+  }
+  .journey-items img { width:1.3em; height:1.3em }
+  .journey-items span { gap:.2em }
+  .journey-items small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:.5em }
+}
 .journey-dawn {
   top: 24%;
   font-size: 2.2cqw;

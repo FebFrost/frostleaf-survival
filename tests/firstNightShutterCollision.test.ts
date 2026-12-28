@@ -3,7 +3,7 @@ import { MemoryStorage } from '../src/core/save';
 import type { InputSnapshot } from '../src/core/world';
 import { InputManager } from '../src/engine/input';
 import { CONFIG } from '../src/data/config';
-import { equipWeapon } from '../src/firstNight/combat';
+import { assignGear, equipWeapon } from '../src/firstNight/combat';
 import type { NightObject } from '../src/firstNight/contracts';
 import { WORKS_SECONDS } from '../src/firstNight/works';
 import { FirstNightWorld } from '../src/firstNight/world';
@@ -102,6 +102,9 @@ for (const side of [1, -1] as const) {
   it.each([0, .5, 1])('reflects a grenade at the hand and blocks blast damage, direction '+side+' at depth %f', row => {
     const { w, face, intact } = lane(side, row);
     w.inventory.addItem('grenade', 2);
+    expect(assignGear(w, 4, 'grenade')).toBe(true);
+    w.player.aimOffsetX = side * 220;
+    w.player.aimOffsetY = 52;
     expect(w.throwGrenade()).toBe(true);
     frames(w, 20, 1);
     expect(w.projectiles[0].vx * side).toBeLessThan(0);
@@ -164,6 +167,9 @@ it.each([-1, 1])('does not let a diagonal throw slip into the end of the shutter
   const { w, z, face, stop, intact } = lane(1, edge === -1 ? 0 : 1);
   w.enterZoneImmediate(w.currentZoneId, stop - 66, z);
   w.inventory.addItem('grenade', 1);
+  expect(assignGear(w, 4, 'grenade')).toBe(true);
+  w.player.aimOffsetX = 240;
+  w.player.aimOffsetY = 52 + edge * 18;
   expect(w.throwGrenade(edge)).toBe(true);
   for (let i = 0; i < 26; i++) {
     frames(w, 20, 1);

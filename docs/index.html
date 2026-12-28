@@ -9,32 +9,43 @@
 <body data-page="index">
   <div class="shell">
     <main class="main">
-      <section class="page-hero">
-        <div class="hero-kicker">CHANGELOGS // REMAKE MILESTONES</div>
-        <h1>Frostleaf Survival 重制更新日志</h1>
+      <section class="card crimson-top" aria-label="独立新篇">
+        <div class="hero-kicker">FIRST NIGHT / 独立新篇</div>
+        <h2 style="margin:5px 0">第一夜</h2>
+        <p>从空手出发，到雪原里安下第一个家。下方保留原型「白线末班车」与黑匣子主线。</p>
+        <div class="tl-links"><a href="./first-night.html">查看第一夜低剧透路线 →</a></div>
+      </section>
+
+      <section class="page-hero" style="margin-top:26px">
+        <div class="hero-kicker">FROSTLEAF SURVIVAL // 重制更新日志</div>
+        <h1>白线末班车</h1>
         <p class="lead">
-          记录 <strong>霜叶北境求生（Frostleaf Survival）</strong> 从旧版单文件原型全面重构为
-          <strong>TypeScript + PixiJS v8 (WebGL) + 伪 3D 纵深卷轴 + 六场景原创无损配乐</strong>
-          HD-2D 版本以来的核心变更。左侧栏目提供动画、UI、人物、素材、交互与音频六个专题的详细拆解与在线预览。
+          一辆拆掉发动机的电车还在向医院报到。从<strong>荒废雪原公路西端</strong>的路灯左侧靠近后墙，进入白线编组场。
+          翻看工单背页，恢复供热，守住广播。最后一趟热水，送往重症车厢，还是沿线候车亭？
         </p>
+        <div class="tl-links">
+          <a href="./main-story.html">主线流程总图 · 密码默认隐藏 →</a>
+          <a href="./lineage.html">游戏设计谱系 · 含剧透 →</a>
+          <a href="./model-comparison.html">模型对比 · 扣轨蟹与家具 →</a>
+        </div>
       </section>
 
       <div class="kpi-grid">
         <div class="kpi-card accent">
-          <div class="kpi-val">244 帧</div>
-          <div class="kpi-label">主角双皮肤 164F + 四大生物 80F</div>
+          <div class="kpi-val">14 张地图</div>
+          <div class="kpi-label">39 个台面 · 含检修塔 8 层</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val">10 区域</div>
-          <div class="kpi-label">室内外 2.5D 差异纵深探索地图</div>
+          <div class="kpi-val">8 项任务</div>
+          <div class="kpi-label">原有 4 项 + 白线 4 项</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val">6 首 FLAC</div>
-          <div class="kpi-label">原创自适应场景配乐 + Foley V2</div>
+          <div class="kpi-val">212 帧</div>
+          <div class="kpi-label">主角双皮肤 · 每套 18 组动作</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val">17 / 17</div>
-          <div class="kpi-label">Vitest 核心与三轴单测全绿</div>
+          <div class="kpi-val">207 帧</div>
+          <div class="kpi-label">生物与 NPC · 80 + 13 + 114</div>
         </div>
       </div>
 
@@ -43,10 +54,35 @@
       <div class="timeline">
         <article class="tl-entry latest">
           <div class="tl-head">
+            <span class="tl-ver">白线末班车</span>
+            <span class="badge red">本章更新</span>
+          </div>
+          <h3 class="tl-title">从医院的求救频段，追到工单背面的名字</h3>
+          <ul>
+            <li><strong>三站救援</strong>　跟随轨道工岑铆的提示，在回水泵房依次排气、回水、送热。到风标信号所找报务员迟音，守台后决定余热去向，再搭检修车回前哨领奖。</li>
+            <li><strong>补上三个名字</strong>　沿途每站的高台都留有一枚工号牌。发报前每查一人少等 2 秒，查齐后守台时间从 22 秒缩短至 16 秒。</li>
+            <li><strong>选玩路线 · 折光检修塔</strong>　从办事处 3F 天台右端进塔，沿黄灯向右冲刺跳。四号台取防寒包，八号台取救援箱，再乘青灯旁的检修梯回天台。登塔不影响黑匣子主线。</li>
+            <li><strong>掩体与绕行</strong>　低矮障碍可以跳过或沿纵深绕开。普通桶、桌子和挡路木箱可以击破，车辆要绕行或跳上车顶。</li>
+            <li><strong>两种新敌人</strong>　扣轨蟹蓄力后沿直线冲撞，沿纵深换道就能避开。鸣灯蛾蓄光时锁定位置，趁冷光弹射出前离开原地。</li>
+            <li><strong>北境六处新相遇</strong>　办事处一层找负伤工人，二层找旧棉衣，天台找拄杖旅人。村屋的矿灯工、医院的破面罩和 B1 的黑冰侵蚀各替换一名普通感染者，分别考验绕背、换道和跳跃。</li>
+            <li><strong>生物与人物动作</strong>　原有四类生物 80 帧，白线两种新敌 13 帧，北境三位居民 54 帧、三种感染者 60 帧。普通感染者的外观更新仍计为同一敌种。</li>
+            <li><strong>补给与护甲</strong>　每份交谈赠礼成功收下后只记一次。背包放不下可先寄存备用护甲，再回来交谈或到任务板领奖。</li>
+            <li><strong>近景与动作</strong>　默认镜头放大至 1.45 倍。两套皮肤各新增投掷、治疗、落地和搜刮四组动作，每组 6 帧，共新增 48 帧。</li>
+            <li><strong>操作与声音</strong>　设置中可以更改按键，分别调节主音量、音效与环境、背景音乐。偏好保存在本机。</li>
+          </ul>
+          <div class="tl-links">
+            <a href="./lineage.html#HEIGHT-09">→ 从天台登上折光检修塔</a>
+            <a href="./lineage.html#TAGS-05">→ 试算工号牌与守台时间</a>
+            <a href="./lineage.html#NORTH-05">→ 查看北境人物、赠礼与克制</a>
+            <a href="./player-actions.png">→ 查看双皮肤新增动作</a>
+          </div>
+        </article>
+
+        <article class="tl-entry">
+          <div class="tl-head">
             <span class="tl-ver">v2.4</span>
             <span class="tl-date">2026-12-26</span>
             <span class="tl-sha">53af1d7 · e6fb60b · 1ae7f3c</span>
-            <span class="badge red">当前基准</span>
           </div>
           <h3 class="tl-title">四大生物 Q 版全动作重绘（80 帧）& HD-2D 静物道具/立体载具统一</h3>
           <ul>
@@ -69,7 +105,7 @@
           <ul>
             <li><strong>六场景原创无损配乐</strong>（<code>src/engine/sceneScore.ts</code>）：新增标题《北境来信》、驻地《炉边》、荒野白昼《雪线之外》、夜晚《极夜回波》、医院《空病房》、地下避难所《地底循环》6 首 48kHz FLAC 循环，支持 4s/9s 等功率交叉淡化、黄昏迟滞防抖、战斗自动降音闪避与 3 轨 LRU 解码缓存。</li>
             <li><strong>主角补齐 5 组高频双皮肤动作（+56 帧）</strong>：新增重型撬棍挥击/撬地板（<code>crowbar</code> 6F）、受击硬直（<code>hurt</code> 4F）、倒地伏雪（<code>death</code> 6F）、P45 手枪换弹（<code>reload_pistol</code> 6F）与 MP5 冲锋枪换弹 + HK 拍栓（<code>reload_mp5</code> 6F），升级为精确头部图层遮罩保护。</li>
-            <li><strong>专项回归测试</strong>：新增 <code>tests/sceneScore.test.ts</code>（3 项），全量 Vitest 单测提升至 17/17 通过。</li>
+            <li><strong>专项回归测试</strong>　新增场景配乐测试 <code>tests/sceneScore.test.ts</code>。</li>
           </ul>
           <div class="tl-links">
             <a href="./animation.html">→ 查看 14 组交互式动画播放器</a>
@@ -146,9 +182,21 @@
 
       <h2>专题导览</h2>
       <div class="card-grid">
+        <a class="card crimson-top" href="./main-story.html">
+          <div class="card-title">主线流程总图 <span class="badge red">行动指南</span></div>
+          <p>跟随求救信号前往 B1。从一张图看清必经地点、可选调查和白线分岔，按需展开密码。</p>
+        </a>
+        <a class="card crimson-top" href="./lineage.html">
+          <div class="card-title">游戏设计谱系 <span class="badge red">含剧透</span></div>
+          <p>点开人物与关卡节点，追溯两声回执的来历，比较送热路线与返程报酬。</p>
+        </a>
+        <a class="card crimson-top" href="./model-comparison.html">
+          <div class="card-title">模型对比 <span class="badge">扣轨蟹与家具</span></div>
+          <p>按游戏显示尺寸对照扣轨蟹的双钳和外壳，再看不同模型如何表现床与桌子的结构。</p>
+        </a>
         <a class="card crimson-top" href="./animation.html">
-          <div class="card-title">动画系统 <span class="badge red">164 帧交互播放</span></div>
-          <p>在线逐帧检视霜叶双皮肤全部 14 组动作，以及本地 Illustrious + 头部遮罩混合管线的演进复盘。</p>
+          <div class="card-title">动画系统 <span class="badge red">逐帧播放</span></div>
+          <p>逐帧检视双皮肤的移动、挥击、换弹与受击动作，了解重绘和头部遮罩流程。</p>
         </a>
         <a class="card crimson-top" href="./ui.html">
           <div class="card-title">UI 与视觉 <span class="badge">Scheme III</span></div>
@@ -159,8 +207,8 @@
           <p>2.8 头身 Q 版人设特征对齐清单、无袖常服与红黑外套双态设计及护甲联动切换逻辑。</p>
         </a>
         <a class="card crimson-top" href="./assets.html">
-          <div class="card-title">场景与素材 <span class="badge">10 区域</span></div>
-          <p>9 套 HD-2D 像素背景、9 张定制 2.5D 透视无缝地面、动态光影、天气与探索交互道具图鉴。</p>
+          <div class="card-title">场景与素材 <span class="badge">2.5D</span></div>
+          <p>14 张地图使用 13 张独立背景和 12 张透视地面。检修塔有独立的极光远景，与天台共用地面。</p>
         </a>
         <a class="card crimson-top" href="./gameplay.html">
           <div class="card-title">交互与机制 <span class="badge green">2.5D 三轴</span></div>

@@ -327,7 +327,7 @@ function addWoods(zones: NightMap['zones'], outside: NightZone[], seed: number) 
   woods.cell = cell;
   woods.nodeType = 'woods';
   for (const x of [640,1370,1690]) loot(woods,x,woods.floorY+38,'木材','wood');
-  for (const x of [310,825,1510]) woods.props.push({...ZONE_DEFS[forest].props[0],x,z:woods.zMax-16});
+  // The walk-through shrubs belong to NightScenery, outside prop cover and collision.
   const cabin = room(woods,'林间旧屋',1050,house,true,dice(seed^0x574f4f44));
   zones[woods.id] = woods;
   zones[cabin.id] = cabin;

@@ -1,6 +1,6 @@
 # Frostleaf Survival 重制进度与变更总览（REMAKE_PROGRESS）
 
-> 更新日期：2026-12-25  
+> 更新日期：2026-12-27
 > 重制仓库：`F:\AntiGravityWorkingDirectory\frostleaf-survival`（公开远端：https://github.com/FebFrost/frostleaf-survival）  
 > 技术栈：**TypeScript 5.8 + Vite 6 + PixiJS v8 (WebGL) + Vitest 3 + Web Audio API**
 
@@ -82,6 +82,14 @@
 
 ## 3. 当前功能与资产完成度矩阵
 
+### 机制复核
+
+- 标题页预加载四把武器的 PNG，切枪时复用已加载的图片节点。无头 Chromium 在四张图均返回 200 后断网，依次切换斧、P45、MP5、撬棍再切回斧，五次均有可见图标。Vite 监听目录包含 `src/core`，未包含 `assets_raw` 子目录。
+- 跳台按下降穿越台面的实际时刻检查 X/Z。疾跑起跳速度从 465 调整至 516 px/s，普通跳速度不变。公路、医院、避难所及村屋的高台路线见[三轴设计文档](./docs/pseudo_3d_belt_scroll_design.md)。
+- 子弹沿三轴轨迹命中首个目标，掉落物不会因长帧穿台，密码箱提交时复查距离，手榴弹不再误伤安全区中立角色。
+- 怪物近战高度上限 56 px，索敌上限 120 px，追击与台下待机保留目标至 138 px。恢复追击不重复播放索敌声，超出高度上限的敌人不会跨门追击。
+- Issue #1 通过 `tests/slashArc.test.ts` 检查左右挥击各九帧的 Pixi 绘图边界，防止斩击连接到左上角。
+
 | 模块 | 状态 | 说明 |
 |---|---|---|
 | 角色移动 / 疾跑 / `RUN_JUMP` / 2.5D 立体跳台 | ✅ 已完成 | 伪 3D 三轴 `(x, z, alt)` 平面走位，`Space` 跳跃、`C + Space` 下落，台后/台前/台顶深度遮挡 |
@@ -92,7 +100,7 @@
 | 背包 / 护甲 / 制作台 / 商人 / 任务 / 存档 | ✅ 已完成 | 16 格背包、4 格护甲（上限 65%）、原子事务、三轴掉落拾取、18 槽位本地存档（含 z/alt）+ 自动存档 |
 | HUD 与交互体验 | ✅ 已完成 | Scheme III 光学色散黑白红风格、融合竖向血槽、10 秒圆环任务提示、紧凑滚轮武器栏、纯 SVG 图标按钮 |
 | 音效与背景音乐 | ✅ 已完成 | `foley-v2` 高清音效 + `winter-signal.flac` + 程序音频与 4 种生态/昼夜自适应 Web Audio BGM |
-| 自动化单元测试（Vitest） | ✅ 已完成 | `tests/simulation.test.ts` **12/12** 项核心与三轴集成测试全绿 |
+| 自动化单元测试（Vitest） | ✅ 已完成 | 机制回归覆盖核心模拟、三轴碰撞、怪物高度、武器图标和挥击绘图范围 |
 | 零干扰浏览器实机视觉验收 | ✅ 已完成 | 多轮沙盒浏览器端到端验收（含 2.5D 4 场景双轮走查），0 控制台错误、0 网络资源失败 |
 | **后续可迭代项（M4+ 规划）** | ⏳ 待启动 | 程序化随机区块生成、武器平衡定型后的半条命风格进阶武器展示动效、更多敌人/Boss 与剧情章节、独立桌面端（Tauri/Electron）打包 |
 
@@ -100,10 +108,12 @@
 
 ## 4. 资源与测试盘点
 
-- **美术与音频资产**：2.5D 定制透视地面 `9` 张、HD-2D 背景与地砖 `14` 张、主角帧 `30` 张、敌人/NPC 帧 `16` 张、道具与特效 `35` 张、UI 图标与头像 `14` 张、音频含 `foley-v2` / `winter-signal.flac` / 34 个 WAV。
+- **角色动画**：主角双皮肤 164 帧，四类生物 80 帧，共 244 帧。霜牙沿用 H2 底图，按位移调整步态。详见[人物序列帧基线](CHARACTER_SPRITE_BASELINE.md)。
+- **场景与音频**：`public/assets` 下有 9 张地面、14 张背景与地砖、41 张道具贴图、14 张 UI 图标与头像、7 个 FLAC 和 75 个 WAV。六张静物替换和三组动态效果详见[静物基线](STILL_LIFE_PROPS_BASELINE.md)。
 - **验证命令**：
   ```powershell
-  pnpm test    # Vitest 核心与三轴模拟单测（当前 12/12 通过）
+  pnpm test    # Vitest 全部测试
+  python tests/test_still_life_assets.py  # 静物边距与开闭态轮廓检查，需 Pillow
   pnpm build   # TypeScript 严格校验 + Vite 生产打包（当前 0 错误）
   pnpm dev     # 启动本地开发预览服务器（http://127.0.0.1:5173/）
   ```

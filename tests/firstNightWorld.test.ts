@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { MemoryStorage } from '../src/core/save';
 import { InputManager } from '../src/engine/input';
 import { FirstNightWorld } from '../src/firstNight/world';
-import { assignHand, equipWeapon } from '../src/firstNight/combat';
+import { assignGear, assignHand, equipWeapon } from '../src/firstNight/combat';
 import { SNOW_ID, TUTORIAL_ID } from '../src/firstNight/contracts';
 
 const idle = new InputManager().sampleAndReset();
@@ -101,6 +101,7 @@ it('resets pending transitions, thrown projectiles, death countdown and timer on
   const {world:w, gear, advance, fall} = session();
   gear();
   advance(28);
+  expect(assignGear(w,4,'grenade')).toBe(true);
   expect(w.throwGrenade()).toBe(true);
   w.beginTransition('fn_watch',400);
   w.startNew(8430);

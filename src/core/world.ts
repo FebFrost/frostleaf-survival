@@ -1,5 +1,7 @@
 import { markNewItem } from '../firstNight/unreadItems';
-import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, slideOnTimber, switchNightWeapon, traceDisk } from '../firstNight/combat';
+import { isNightItem, itemReceipt } from '../firstNight/pickupReceipt';
+import { AMMO_NAMES, equippedGear, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, slideOnTimber, switchNightWeapon, traceDisk } from '../firstNight/combat';
+import { grenadeLaunch, grenadeStep, THROW_FOCUS, THROW_SPREAD } from '../firstNight/grenade';
 import { CONFIG, VIEWPORT } from '../data/config';
 import { roomKey, roomView } from '../firstNight/roomView';
 import { coverForZone, type CoverBox } from '../data/cover';
@@ -177,6 +179,12 @@ export class GameWorld {
     this.cameraY = Math.max(this.cameraTop, floorLimit, Math.min(this.cameraY, p.y - 133));
   }
 
+  private holdingThrowFacing(): boolean {
+    // The last throw clears its slot immediately. Tie facing to the pose
+    // itself so switching, interruptions and loading cannot leave a lock.
+    return this.player.actionPose?.kind === 'throw' && !this.player.dead && nightCombat(this);
+  }
+
   private updateAim(input: InputSnapshot, applyDelta: boolean): void {
     const p = this.player;
     const shoulder = p.y - 52;
@@ -191,8 +199,10 @@ export class GameWorld {
     const pad = CONFIG.AIM_EDGE_PADDING / scale;
     p.aimOffsetX = Math.max(this.cameraX + pad, Math.min(this.cameraX + this.viewWidth - pad, x)) - p.x;
     p.aimOffsetY = Math.max(this.cameraY + pad, Math.min(this.cameraY + this.viewHeight - pad, y)) - shoulder;
-    if (p.aimOffsetX > CONFIG.AIM_FLIP_EPSILON) p.facing = 1;
-    else if (p.aimOffsetX < -CONFIG.AIM_FLIP_EPSILON) p.facing = -1;
+    if (!this.holdingThrowFacing()) {
+      if (p.aimOffsetX > CONFIG.AIM_FLIP_EPSILON) p.facing = 1;
+      else if (p.aimOffsetX < -CONFIG.AIM_FLIP_EPSILON) p.facing = -1;
+    }
     p.aimAngle = Math.atan2(p.aimOffsetY, p.aimOffsetX);
   }
   hitstopTimer = 0;
@@ -363,7 +373,7 @@ export class GameWorld {
   }
 
   isUnarmed(): boolean {
-    return nightCombat(this) && !equippedId(this);
+    return nightCombat(this) && !equippedGear(this);
   }
 
   getEquippedWeapon(): WeaponDef {
@@ -701,8 +711,21 @@ export class GameWorld {
       }
     }
 
-    // Aim toggle & firing logic
-    if (weapon.type === 'ranged') {
+    // Throwables have their own trigger. A quick toss never latches gun aim.
+    if (nightCombat(this) && equippedGear(this) === 'grenade') {
+      if (input.rightClickJustPressed && !input.sprintJustPressed) {
+        if (p.aiming) p.aiming = false;
+        else this.enterAim();
+      }
+      p.crosshairSpread = p.aiming ? Math.max(THROW_FOCUS, p.crosshairSpread - .24 * dt) : THROW_SPREAD;
+      if (p.aiming || input.leftClickJustPressed) {
+        const click = input.leftClickJustPressed && input.leftPressScreen;
+        this.updateAim(click ? { ...input, aimScreen: click } : input, true);
+      }
+      if (input.leftClickJustPressed && p.attackCooldown <= 0 && !input.sprintJustPressed) {
+        if (this.throwGrenade(moveZ) && p.aiming) p.crosshairSpread = THROW_SPREAD;
+      }
+    } else if (weapon.type === 'ranged') {
       const night = nightCombat(this);
       const wasAiming = p.aiming;
       if (input.rightClickJustPressed && !(night && input.sprintJustPressed)) {
@@ -738,7 +761,7 @@ export class GameWorld {
     }
 
     // Grenade [Q]
-    if (input.grenadeJustPressed) {
+    if (input.grenadeJustPressed && !nightCombat(this)) {
       this.throwGrenade(moveZ);
     }
 
@@ -766,7 +789,7 @@ export class GameWorld {
     const targetVx = heldX * diagNorm * maxSpeed;
     const targetVz = heldZ * diagNorm * maxSpeed * CONFIG.Z_SPEED_RATIO;
 
-    if (heldX !== 0 && !p.aiming) {
+    if (heldX !== 0 && !p.aiming && !this.holdingThrowFacing()) {
       p.facing = heldX > 0 ? 1 : -1;
     }
 
@@ -944,12 +967,13 @@ export class GameWorld {
   enterAim(): void {
     const p = this.player;
     const w = this.getEquippedWeapon();
-    if (w.type !== 'ranged') return;
+    const grenade = nightCombat(this) && equippedGear(this) === 'grenade';
+    if (!grenade && w.type !== 'ranged') return;
     p.aiming = true;
     p.aimOffsetX = p.facing * CONFIG.AIM_INITIAL_DIST;
     p.aimOffsetY = -8;
     p.aimAngle = Math.atan2(p.aimOffsetY, p.aimOffsetX);
-    p.crosshairSpread = w.spreadMax ?? 0.22;
+    p.crosshairSpread = grenade ? THROW_SPREAD : w.spreadMax ?? 0.22;
     this.emit('sfx', { name: 'aim_enter', volume: 0.45 });
   }
 
@@ -1141,6 +1165,8 @@ export class GameWorld {
   }
 
   throwGrenade(moveZ = 0): boolean {
+    const night = nightCombat(this);
+    if (night && (equippedGear(this) !== 'grenade' || this.player.attackCooldown > 0)) return false;
     if (!this.inventory.consumeItem('grenade', 1)) {
       this.emit('sfx', { name: 'error' });
       this.emit('toast', { text: nightCombat(this) ? '没有手榴弹' : '没有手榴弹了！可在 2F 制作台制造' });
@@ -1148,23 +1174,19 @@ export class GameWorld {
     }
     const p = this.player;
     const dir = p.aiming ? Math.cos(p.aimAngle) : p.facing;
-    const gZ = p.z;
-    const gAlt = p.alt + 56;
-    const vz = moveZ * 95 + p.vz * 0.4;
-    const vAlt = -CONFIG.GRENADE_THROW_VY; // positive upward launch (+290)
+    const launch = night ? grenadeLaunch(this, Math.random() * 2 - 1, Math.random() * 2 - 1) : {
+      origin: { x: p.x, z: p.z, alt: p.alt + 56 },
+      x: p.x + p.facing * 18, z: p.z, alt: p.alt + 56,
+      vx: (dir >= 0 ? 1 : -1) * CONFIG.GRENADE_THROW_VX + p.vx * 0.35,
+      vz: moveZ * 95 + p.vz * 0.4, vAlt: -CONFIG.GRENADE_THROW_VY,
+    };
     this.projectiles.push({
       uid: `g_${uidCounter++}`,
       kind: 'grenade',
       fromPlayer: true,
-      origin: { x: p.x, z: p.z, alt: gAlt },
-      x: p.x + p.facing * 18,
-      z: gZ,
-      alt: gAlt,
-      y: gZ - gAlt,
-      vx: (dir >= 0 ? 1 : -1) * CONFIG.GRENADE_THROW_VX + p.vx * 0.35,
-      vz,
-      vAlt,
-      vy: vz - vAlt,
+      ...launch,
+      y: launch.z - launch.alt,
+      vy: launch.vz - launch.vAlt,
       damage: CONFIG.GRENADE_DAMAGE,
       knockback: 310,
       life: CONFIG.GRENADE_FUSE,
@@ -1172,6 +1194,10 @@ export class GameWorld {
       radius: 8,
     });
     this.playActionPose('throw');
+    if (night && p.actionPose) {
+      if (Math.abs(launch.vx) > 1e-6) p.facing = launch.vx > 0 ? 1 : -1;
+      p.attackCooldown = p.actionPose.duration;
+    }
     this.emit('sfx', { name: 'grenade_throw' });
     return true;
   }
@@ -1187,12 +1213,15 @@ export class GameWorld {
       this.emit('toast', { text: '背包中没有战地急救包' });
       return false;
     }
-    const heal = ITEM_DEFS.medicine.heal ?? 45;
-    p.hp = Math.min(p.maxHp, p.hp + heal);
+    const before = p.hp;
+    const strength = ITEM_DEFS.medicine.heal ?? 45;
+    p.hp = Math.min(p.maxHp, before + strength);
+    const heal = nightCombat(this) ? Number((p.hp - before).toFixed(10)) : strength;
     this.playActionPose('heal');
     this.emit('sfx', { name: 'heal' });
     this.emit('damage_number', { x: p.x, y: p.y - 90, value: heal, heal: true });
-    this.emit('toast', { text: `使用战地急救包，恢复 ${heal} HP` });
+    const text = `使用战地急救包，恢复 ${heal} HP`;
+    this.emit('toast', nightCombat(this) ? itemReceipt('medicine',-1,text) : { text });
     return true;
   }
 
@@ -1206,12 +1235,14 @@ export class GameWorld {
         this.emit('toast', { text: '生命值已满，无需使用急救包' });
         return false;
       }
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + def.heal);
+      const before = this.player.hp;
+      this.player.hp = Math.min(this.player.maxHp, before + def.heal);
+      const heal = nightCombat(this) ? Number((this.player.hp - before).toFixed(10)) : def.heal;
       this.playActionPose('heal');
       item.count -= 1;
       if (item.count <= 0) this.inventory.slots[slotIdx] = null;
       this.emit('sfx', { name: 'heal' });
-      this.emit('damage_number', { x: this.player.x, y: this.player.y - 90, value: def.heal, heal: true });
+      this.emit('damage_number', { x: this.player.x, y: this.player.y - 90, value: heal, heal: true });
       return true;
     }
     if (def.category === 'armor') {
@@ -2003,20 +2034,21 @@ export class GameWorld {
       const origin = pr.origin;
       pr.origin = undefined;
       const gravity = CONFIG.GRAVITY * (pr.kind === 'grenade' ? 0.85 : pr.kind === 'stone' ? 0.32 : 0);
-      const end = {
+      const arc = pr.kind === 'grenade' && nightCombat(this) ? grenadeStep(pr, travel, boxes, origin) : undefined;
+      const end = arc?.target ?? {
         x: pr.x + pr.vx * travel,
         z: pr.z + pr.vz * travel,
         alt: pr.alt + (pr.vAlt - gravity * travel / 2) * travel,
       };
-      pr.vAlt -= gravity * travel;
+      pr.vAlt = arc?.vAlt ?? (pr.vAlt - gravity * travel);
       if (pr.kind === 'grenade') {
-        const handHit = origin && firstCover(boxes, origin, pr);
-        const hit = handHit ?? firstCover(boxes, pr, end);
+        const handHit = !arc && origin ? firstCover(boxes, origin, pr) : undefined;
+        const hit = arc ? arc.hit : handHit ?? firstCover(boxes, pr, end);
         let impact = 0;
         if (origin && handHit) {
           impact = bounceCover(pr, origin, pr, handHit);
         } else if (hit) {
-          impact = bounceCover(pr, pr, end, hit);
+          impact = bounceCover(pr, arc?.start ?? pr, end, hit);
         } else {
           Object.assign(pr, end);
         }
@@ -2024,8 +2056,11 @@ export class GameWorld {
           pr.alt = 6;
           impact = Math.max(impact, -pr.vAlt);
           pr.vAlt = Math.abs(pr.vAlt) * 0.42;
-          pr.vx *= 0.62;
-          pr.vz *= 0.62;
+          // Night throws target first contact. Bleed horizontal momentum on
+          // the ground so a long throw won't bounce beyond its blast radius.
+          const retention = arc ? 0.27 : 0.62;
+          pr.vx *= retention;
+          pr.vz *= retention;
         }
         if (impact > 145 && pr.life > 0) {
           this.emit('sfx', { name: 'grenade_bounce', volume: Math.min(0.5, impact / 1100) });
@@ -2148,9 +2183,13 @@ export class GameWorld {
       if (dist25 <= CONFIG.PICKUP_RADIUS && Math.abs(p.alt - d.alt) <= 56) {
         const added = this.inventory.addItem(d.itemId, d.count);
         if (added > 0) {
-          if (nightCombat(this)) markNewItem(this.night,d.itemId);
           this.emit('sfx', { name: 'pickup' });
-          this.emit('pickup', { x: d.x, y: d.y - 12, text: `+${added} ${(nightCombat(this) && (d.itemId === 'ammo_45' || d.itemId === 'ammo_9mm')) ? AMMO_NAMES[d.itemId] : ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
+          if (nightCombat(this) && isNightItem(d.itemId)) {
+            markNewItem(this.night,d.itemId);
+            this.emit('toast',itemReceipt(d.itemId,added));
+          } else {
+            this.emit('pickup', { x: d.x, y: d.y - 12, text: `+${added} ${ITEM_DEFS[d.itemId]?.name ?? d.itemId}` });
+          }
           if (added >= d.count) {
             rt.drops.splice(i, 1);
           } else {

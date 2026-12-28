@@ -1,15 +1,17 @@
 import { CONFIG, VIEWPORT } from '../data/config';
 import { SoundEngine } from '../engine/audio';
 import { InputManager } from '../engine/input';
+import { bindAutoPause } from '../engine/autoPause';
 import { HD2DRenderer } from '../engine/renderer';
 import { settings } from '../engine/settings';
 import '../ui/styles.css';
 import { HudController } from '../ui/hud';
 import { nightEffects } from './effects';
 import { FirstNightWorld } from './world';
-import { equippedId } from './combat';
+import { equippedGear, gearSlots } from './combat';
 
 async function bootstrap() {
+  settings.backpackOnly = true;
   const action = location.hash;
   if (action === '#new' || action === '#continue') {
     history.replaceState(history.state, '', location.pathname + location.search);
@@ -47,12 +49,9 @@ async function bootstrap() {
     world.drainEvents();
   } else if (trial || action === '#new') hud.startNight();
   else if (action === '#continue') hud.loadNightSave();
+  const flushPause = bindAutoPause(input, hud, () => !locked());
   // A full navigation can require the next input to unlock Web Audio.
   for (const event of ['keydown','pointerdown']) window.addEventListener(event, () => sound.unlock(), {once:true});
-  window.addEventListener('keydown', event => {
-    if (event.code === 'KeyT' && !event.repeat && !event.ctrlKey && !event.metaKey &&
-      !locked() && !hud.isBlocked() && !settings.resolve(event.code)) world.eat();
-  });
 
   Object.defineProperty(window,'__FIRST_NIGHT_STATE__',{value: () => {
     const zone = world.getZone(), p = world.player;
@@ -63,7 +62,7 @@ async function bootstrap() {
       interaction:world.getActiveInteractPrompt(), objective:world.objective, hint:world.hint,
       nearFire:world.nearFire, remaining:world.remaining, resting:world.resting,
       sleeping:world.sleeping, sleepAlpha:world.sleepAlpha,
-      time:world.time, clock:world.getClockString(), day:world.dayCount, equipped:equippedId(world),
+      time:world.time, clock:world.getClockString(), day:world.dayCount, equipped:equippedGear(world), gearSlots:gearSlots(world),
       camera:{ x:world.cameraX, y:world.cameraY, zoom:world.cameraZoom }, viewport:VIEWPORT,
       inventory:world.inventory.serialize(), transitionState:world.transitionState,
       monsters:world.getRuntime().monsters, projectiles:world.projectiles, cell:zone.cell,
@@ -73,9 +72,12 @@ async function bootstrap() {
 
   renderer.app.ticker.add(ticker => {
     const dt = Math.min(ticker.deltaMS/1000,0.05);
+    flushPause();
     const snapshot = input.sampleAndReset();
     const previousDay = world.dayCount;
     if (!hud.isBlocked()) world.step(dt,snapshot);
+    // A respawn or wake-up may have finished in this step. Pause before unlocking input.
+    flushPause();
     syncInput();
     const events = world.drainEvents();
     for (const ev of events) if (ev.type === 'sfx')

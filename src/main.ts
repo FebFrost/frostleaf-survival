@@ -3,6 +3,7 @@ import { GameWorld } from './core/world';
 import { CONFIG } from './data/config';
 import { SoundEngine } from './engine/audio';
 import { InputManager } from './engine/input';
+import { bindAutoPause } from './engine/autoPause';
 import { HD2DRenderer } from './engine/renderer';
 import { HudController } from './ui/hud';
 
@@ -58,6 +59,7 @@ async function bootstrap() {
   input.onToggleMap = () => hud.toggleMap();
   input.onToggleDebug = () => hud.toggleDebug();
   input.onTogglePause = () => hud.togglePauseOrClose();
+  const flushPause = bindAutoPause(input, hud, () => !world.player.dead);
 
   let fps = 60;
   let frameCount = 0;
@@ -110,9 +112,11 @@ async function bootstrap() {
       fpsTimer = 0;
     }
 
+    flushPause();
     const snap = input.sampleAndReset();
     if (!hud.isBlocked()) {
       world.step(dt, snap);
+      flushPause();
     }
 
     const events = world.drainEvents();

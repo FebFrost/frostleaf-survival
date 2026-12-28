@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { FirstNightWorld } from '../src/firstNight/world';
-import { assignHand, equipWeapon, equippedId, handWeapon } from '../src/firstNight/combat';
+import { assignGear, equipWeapon, equippedId, gearSlots } from '../src/firstNight/combat';
 import { InputManager } from '../src/engine/input';
 import type { InputSnapshot } from '../src/core/world';
 
@@ -20,18 +20,19 @@ const aim = (w:FirstNightWorld, x:number, y=x===1310 ? 304 : 508) => ({
   x:(x-w.cameraX)*w.cameraZoom, y:(y-w.cameraY)*w.cameraZoom,
 });
 
-it('starts empty, refuses missing guns, switches hands and persists an empty hand even with axe owned',()=>{
+it('starts empty, refuses missing guns, swaps slots and persists fists even with axe owned',()=>{
   const w = new FirstNightWorld();
   expect(w.player.mags.pistol + w.player.mags.mp5).toBe(0);
   expect(w.isUnarmed()).toBe(true);
-  expect(assignHand(w,'main','mp5')).toBe(false);
+  expect(assignGear(w,2,'mp5')).toBe(false);
   tick(w,1,{weaponSlotJustPressed:2,leftClickJustPressed:true});
   expect(w.projectiles).toHaveLength(0);
   w.night.weapons.push('pistol','mp5','axe','crowbar');
-  assignHand(w,'main','mp5');
-  assignHand(w,'off','pistol');
-  assignHand(w,'main','pistol');
-  expect(handWeapon(w,'off')).toBe('mp5');
+  assignGear(w,1,'axe');
+  assignGear(w,2,'mp5');
+  assignGear(w,3,'pistol');
+  assignGear(w,2,'pistol');
+  expect(gearSlots(w)).toEqual(['axe','pistol','mp5',null]);
   tick(w,1,{weaponWheelDelta:1});
   expect(equippedId(w)).toBe('mp5');
   tick(w,1,{weaponSlotJustPressed:1});
@@ -41,8 +42,7 @@ it('starts empty, refuses missing guns, switches hands and persists an empty han
   tick(w);
   expect(w.continueGame('auto')).toBe(true);
   expect(w.isUnarmed()).toBe(true);
-  expect(handWeapon(w,'main')).toBe('pistol');
-  expect(handWeapon(w,'off')).toBe('mp5');
+  expect(gearSlots(w)).toEqual(['axe','pistol','mp5',null]);
 });
 
 it('stops at the boards, hits at extension, never emits slash, and opens after two blows',()=>{
@@ -76,8 +76,10 @@ it('sweeps a thin barrier before disk and bounces a grenade without duplicating 
   expect(w.night.damage.shield).toBe(18);
   expect(w.night.flags.fn_near).toBeFalsy();
   w.inventory.addItem('grenade',1);
-  tick(w,1,{grenadeJustPressed:true});
-  tick(w,6);
+  expect(assignGear(w,4,'grenade')).toBe(true);
+  tick(w,20);
+  tick(w,1,{leftClickJustPressed:true,aimScreen:aim(w,760,560)});
+  tick(w,10);
   expect(w.projectiles[0].vx).toBeLessThan(0);
   expect(w.inventory.getCount('grenade')).toBe(0);
   tick(w,100);
@@ -158,10 +160,11 @@ it('keeps dead hands unchanged and loads only rifle rounds for sustained fire',(
   const w=range();
   w.night.weapons.push('mp5');
   w.player.dead=true;
-  expect(assignHand(w,'off','mp5')).toBe(false);
+  expect(assignGear(w,3,'mp5')).toBe(false);
   expect(equipWeapon(w,null)).toBe(false);
   expect(equippedId(w)).toBe('pistol');
   w.player.dead=false;
+  expect(assignGear(w,3,'mp5')).toBe(true);
   tick(w,1,{weaponSlotJustPressed:3});
   expect(w.player.mags.mp5).toBe(0);
   expect(w.startReload()).toBe(false);

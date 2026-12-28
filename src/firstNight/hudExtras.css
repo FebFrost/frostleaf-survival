@@ -13,7 +13,6 @@
 .night-condition .danger { color:#ff6570; }
 .night-fist { display:flex; width:84%; color:#eee; filter:drop-shadow(1px 2px 1px #111); }
 .night-fist svg { width:100%; }
-#btn-quick-food { color:#eee; font: bold 11px var(--font-ui); }
 #hud-root.night-hud { container-type:inline-size; }
 /* Leave the raised stair landing clear without shrinking the controls. */
 .night-hud .hud-top-right.stair-hud {
@@ -75,11 +74,28 @@
   border:5px solid transparent; border-top:5px solid #fff; border-bottom:0;
   filter:drop-shadow(0 1px 1px #000);
 }
-.night-hud .micro-consumables:empty { display:none; }
-.night-hud .night-hand {
-  display:inline-block; margin-right:5px; padding:1px 4px; color:#eee;
-  border:1px solid #ffffff59; background:#171717dc; font:700 11px/1.15 var(--font-ui);
+.night-dock-layer { position:absolute; inset:0; pointer-events:none; }
+.night-hud .active-weapon-dock:is(.night-unarmed,.night-grenade),
+.night-hud .night-dock-layer[inert] .weapon-carousel-stage * { pointer-events:none; }
+.night-stock {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  color:#fff; font:700 13px/1 var(--font-ui);
 }
+.night-stock strong { font:900 21px/1 var(--font-display); }
+.night-hud .active-slot-num:not(:empty) {
+  z-index:1; padding:0 2px; background:#090909cb; line-height:1.2;
+}
+.night-hud .night-cycle {
+  pointer-events:auto; cursor:pointer; color:#eee; padding:0; border:0;
+  opacity:.65; transform:none;
+}
+.night-hud .night-cycle:not(.visible,:hover,:focus-visible) > * { display:none; }
+.night-hud .night-cycle:not(.visible,:hover,:focus-visible)::before {
+  content:''; width:8px; height:8px; border:solid currentColor; border-width:0 2px 2px 0;
+  transform:rotate(135deg); filter:drop-shadow(0 1px 3px #000);
+}
+.night-hud .night-cycle:last-child::before { transform:rotate(-45deg); }
+.night-hud .night-cycle:is(:hover,:focus-visible) { opacity:1; background:#1119; }
 .night-hud .night-ammo { color:#fff; font:700 12px/1.2 var(--font-ui); text-shadow:0 1px 3px #000; }
 @container (width < 1030px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.82; top:9px; }
@@ -95,13 +111,31 @@
   .night-hud .stair-hud .minimap-box { width:164px; }
   .night-hud .stair-hud .minimap-box svg { width:100%; }
   .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.91); transform-origin:center bottom; }
-  .night-hud .micro-pill { padding:0 5px; }
-  .night-hud .micro-pill .k,.night-hud .active-slot-num { font-size:12px; }
+  .night-hud .active-slot-num { font-size:12px; }
   .night-hud .quest-toast-title,.night-hud .night-condition { font-size:14px; }
 }
 @container (width < 520px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.54; }
-  .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.64); }
+}
+@container (width <= 535px) {
+  .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.84); bottom:4px }
+  .night-hud .active-weapon-dock { height:41px; padding-block:2px }
+}
+@container (width <= 460px) {
+  .night-hud .hud-bottom-compact {
+    transform:translateX(-50%) scale(.76); --thermo-height:21px;
+    padding-top:calc(var(--thermo-height) + 2px);
+  }
+  .night-hud .active-weapon-dock { height:36px; padding-block:0 }
+  .night-hud .active-weapon-meta { gap:2px }
+  .night-hud .ammo-pips { gap:1px }
+  .night-hud .ammo-pip { height:4px }
+}
+@container (width <= 405px) {
+  .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.64) }
+}
+@container (width <= 350px) {
+  .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.58); bottom:1px }
 }
 .night-condition:empty { display:none; }
 .night-hud .hud-bottom-compact [inert], .night-hud [inert] { opacity:.48; }

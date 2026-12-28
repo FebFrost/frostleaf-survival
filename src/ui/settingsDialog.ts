@@ -1,6 +1,6 @@
 import './settings.css';
 import type { SoundEngine } from '../engine/audio';
-import { actions, actionIds, channels, keyLabel, settings, type Action, type Channel } from '../engine/settings';
+import { actions, channels, keyLabel, settings, type Action, type Channel } from '../engine/settings';
 
 export function openSettings(sound: SoundEngine, onReturn: () => void) {
   sound.unlock();
@@ -30,7 +30,7 @@ export function openSettings(sound: SoundEngine, onReturn: () => void) {
       <section>
         <h3>键位 <small>// CONTROLS</small><button id="reset-keys">恢复默认键位</button></h3>
         <div class="binding-list">
-          ${actionIds.map(id => `<button data-action="${id}">${actions[id]}<kbd></kbd></button>`).join('')}
+          ${settings.bindableActions.map(id => `<button data-action="${id}">${actions[id]}<kbd></kbd></button>`).join('')}
         </div>
       </section>
     </div>

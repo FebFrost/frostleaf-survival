@@ -5,14 +5,15 @@ import type { WeaponId } from '../core/types';
 import { CONFIG } from '../data/config';
 import { ITEM_DEFS } from '../data/items';
 import { keyHints } from '../engine/settings';
-import { NIGHT_MANUAL_SLOTS, TUTORIAL_ID, type NightManualSlot, type NightObject, type NightPit, type NightPoint, type NightSlot, type NightSpawn, type NightState, type NightZone } from './contracts';
+import { NIGHT_MANUAL_SLOTS, TUTORIAL_ID, type NightItem, type NightManualSlot, type NightObject, type NightPit, type NightPoint, type NightSlot, type NightSpawn, type NightState, type NightZone } from './contracts';
 import { coldSpeed, createSurvival, eatFood, FOOD_HEAL, stepRecovery, stepSurvival } from './survival';
 import { createTutorial, tutorialHint, tutorialRefill } from './tutorial';
 import { createSnow, randomSnowSeed } from './snow';
-import { combatCover, equippedId, equipWeapon, NIGHT_WEAPONS, withinChopReach } from './combat';
+import { combatCover, equippedGear, equippedId, equipWeapon, gearSlots, NIGHT_WEAPONS, restoreGear, withinChopReach } from './combat';
 import { NightJournal, type NightSnapshot } from './journal';
 import { canUseRoomStairs, migrateRooms, roomHint } from './roomTransition';
 import { acknowledgeItem, markNewItem } from './unreadItems';
+import { itemReceipt, pickupReceipt } from './pickupReceipt';
 import { advanceWorks, passWorks, restoreWorks, WORKS_SECONDS } from './works';
 import { advanceMinutes, clockView, nextDawn, restoreMinutes, shouldComplete, START_MINUTES } from './journeyClock';
 import { toggleHearth, warmsAt } from './hearth';
@@ -57,8 +58,26 @@ export class FirstNightWorld extends GameWorld {
 
   override activeCover(melee = false) { return combatCover(this, super.activeCover(), melee); }
   override useQuickHeal() { return this.canAct && super.useQuickHeal(); }
-  override activateInventorySlot(index:number) { return this.canAct && super.activateInventorySlot(index); }
-  override throwGrenade(moveZ = 0) { return this.canAct && super.throwGrenade(moveZ); }
+  override activateInventorySlot(index:number) {
+    const id = this.inventory.slots[index]?.id;
+    if (!this.canAct || !super.activateInventorySlot(index)) return false;
+    if (id === 'medicine') this.emit('toast',itemReceipt(id,-1));
+    return true;
+  }
+  override throwGrenade(moveZ = 0) {
+    if (!this.canAct || this.transitionState !== 'none' || equippedGear(this) !== 'grenade' ||
+        !super.throwGrenade(moveZ)) return false;
+    this.emit('toast',itemReceipt('grenade',-1));
+    if (!this.inventory.getCount('grenade')) {
+      // Ordinary selection would also erase the final throw animation.
+      this.night.gearSlots = [...gearSlots(this)];
+      this.player.unarmed = true;
+      this.player.aiming = false;
+      this.player.crosshairSpread = 0;
+      acknowledgeItem(this.night,'grenade');
+    }
+    return true;
+  }
   override startReload() { return this.canAct && super.startReload(); }
   override enterAim() { if (this.canAct) super.enterAim(); }
   override resetNewGame() { this.startNew(); }
@@ -100,7 +119,7 @@ export class FirstNightWorld extends GameWorld {
     this.resetMap(maps(seed));
     this.night = {
       seed, intensity: Number.isFinite(intensity) ? Math.max(0.5, Math.min(2, intensity)) : 1,
-      stage:'collect', flags:{}, damage:{}, weapons:[], hasCoat:false, coat:false,
+      stage:'collect', flags:{}, damage:{}, weapons:[], gearSlots:[null,null,null,null], hasCoat:false, coat:false,
       food:0, wood:0, survival:createSurvival(), home:null, elapsed:0, deaths:0, completed:false,
     };
     this.player.mags.pistol = this.player.mags.mp5 = 0;
@@ -158,7 +177,7 @@ export class FirstNightWorld extends GameWorld {
     if (this.night.home.zoneId === z.id && distance(this.player,this.night.home) < CONFIG.INTERACT_RADIUS)
       return keyHints('家已设好 · 再按 [E] 休息至清晨');
     if (this.nearFire) return '炉火旁可以回暖';
-    return z.zoneType === 'indoor' ? '屋内避寒 · 静止休息可回血' : keyHints('[M] 查看家的方向');
+    return z.zoneType === 'indoor' ? '屋内避寒' : keyHints('[M] 查看家的方向');
   }
 
   private allowed(requires?:string[]) {
@@ -230,7 +249,10 @@ export class FirstNightWorld extends GameWorld {
         if (change.result === 'noWood') this.toast('缺少木材 · 去屋外拾取');
         if (change.result !== 'lit' && change.result !== 'extinguished') return false;
         n.wood = change.wood;
-        if (change.result === 'lit' && n.wood === 0) acknowledgeItem(n,'wood');
+        if (change.result === 'lit') {
+          if (n.wood === 0) acknowledgeItem(n,'wood');
+          this.emit('toast',itemReceipt('wood',-1));
+        }
         n.flags = change.flags;
         this.saveDue = true;
         this.emit('sfx',{name:'ui_click'});
@@ -259,31 +281,40 @@ export class FirstNightWorld extends GameWorld {
 
   private pickup(o: NightObject) {
     const items = o.items ?? [], n = this.night;
+    if (!items.length || items.some(i => !Number.isSafeInteger(i.count) || i.count <= 0)) {
+      this.toast('没有可拾取的物资');
+      return false;
+    }
     if (!this.inventory.canAddItems(items.filter(i => ITEM_DEFS[i.id]))) {
       this.toast('背包已满');
       return false;
     }
+    const changes = new Map<NightItem,number>();
     for (const {id,count} of items) {
       n.flags['got_'+id] = true;
+      let added = count;
       if (id === 'food') n.food += count;
       else if (id === 'wood') n.wood = (n.wood ?? 0) + count;
       else if (id === 'coat') {
         const owned = n.hasCoat;
         n.hasCoat = n.coat = true;
-        if (owned) continue;
+        added = owned ? 0 : 1;
       }
       else if (id in NIGHT_WEAPONS) {
         const weapon = id as WeaponId;
-        if (n.weapons.includes(weapon)) continue;
-        n.weapons.push(weapon);
-        this.player.mags[weapon] = NIGHT_WEAPONS[weapon].magSize ?? 0;
-        equipWeapon(this,weapon);
-      } else if (!this.inventory.addItem(id,count)) continue;
-      if (count > 0) markNewItem(n,id);
+        added = n.weapons.includes(weapon) ? 0 : 1;
+        if (added) {
+          n.weapons.push(weapon);
+          this.player.mags[weapon] = NIGHT_WEAPONS[weapon].magSize ?? 0;
+          equipWeapon(this,weapon);
+        }
+      } else added = this.inventory.addItem(id,count);
+      changes.set(id,(changes.get(id) ?? 0) + added);
+      if (added > 0) markNewItem(n,id);
     }
     if (n.stage === 'collect' && supplies.every(id => n.flags['got_'+id])) n.stage = 'home';
     this.player.actionPose = { kind:'loot', remaining:0.48, duration:0.48 };
-    this.toast('获得 · ' + o.label);
+    this.emit('toast',pickupReceipt(o.label,changes));
     return true;
   }
 
@@ -293,7 +324,7 @@ export class FirstNightWorld extends GameWorld {
     eatFood(this.night.survival);
     this.player.hp = Math.min(this.player.maxHp,this.player.hp + FOOD_HEAL);
     this.emit('sfx',{ name:'heal' });
-    this.toast('吃下口粮');
+    this.emit('toast',itemReceipt('food',-1,'吃下口粮'));
     return true;
   }
 
@@ -471,7 +502,9 @@ export class FirstNightWorld extends GameWorld {
     }
     const descent = -p.vAlt;
     const firstEvent = this.events.length;
-    super.step(dt,input);
+    // First Night uses consumables from the bag, regardless of key bindings.
+    super.step(dt,input.healJustPressed || input.grenadeJustPressed
+      ? {...input,healJustPressed:false,grenadeJustPressed:false} : input);
     if (before !== this.currentZoneId) {
       // The shared fade-out ends by appending the destination name, already in the HUD.
       const arrival = this.events[this.events.length - 1];
@@ -593,6 +626,7 @@ export class FirstNightWorld extends GameWorld {
     }
     const p = data.player;
     this.player = p;
+    restoreGear(this);
     if (safe(data.zoneId,p)) {
       // A normal jump saved from a menu must not become a grounded midair step.
       const {x,onGround,vx,vz,vAlt,vy} = p;

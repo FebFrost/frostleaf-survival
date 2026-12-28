@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>游戏设计谱系 · 白线末班车 | Frostleaf Survival</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0c10;color:#f3f6fb;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;--dim:#acb9ca;--line:#2a333f;--red:#ff626b}
+main{max-width:1240px;margin:auto;padding:0 4% 24px}
+header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{min-height:65px}
+a,button{color:inherit;text-decoration:none}
+a:hover{color:var(--red)}
+small,.mono,header{font:12px/1.5 Consolas,monospace;letter-spacing:1px;color:var(--dim)}
+header b{color:white;letter-spacing:2px;border-left:5px solid #e6323e;padding-left:12px}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(110deg,#151b25,#25354a);border:1px solid var(--line);padding:32px}
+.hero svg{position:absolute;right:0;bottom:0;width:560px;height:auto;z-index:-2;mask-image:linear-gradient(90deg,transparent,#000 25%)}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#141b26 30%,transparent 72%)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(30px,4vw,48px);letter-spacing:2px;line-height:1.45;margin:4px 0}
+.hero small,.num{color:var(--red)}
+.hero p{color:#dae3ee}
+nav{margin:22px 0 16px}
+button{background:none;border:none;cursor:pointer;font:inherit;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#tabs{display:flex;gap:20px}
+#tabs button{border-bottom:3px solid transparent;padding:7px 0;color:var(--dim)}
+#tabs button[aria-pressed=true]{color:white;border-color:#e6323e}
+#tabs span{margin-right:7px;font:12px Consolas,monospace}
+.legend{font-size:12px;color:var(--dim);display:flex;gap:14px}
+i{display:inline-block;width:8px;height:8px;background:var(--c);margin-right:6px}
+.s0{--c:#58e09b}.s1{--c:#f2c14e}.s2{--c:#a698ff}
+.s3{--c:#70ccff}.s3 i{border:2px solid var(--c);background:none}
+#graph .s3.face img{object-fit:cover;object-position:center;mask-image:none;width:42%;height:auto}
+#detail .s3~img{background:#1b2532;image-rendering:pixelated}
+.s1 i{border-radius:50%}.s2 i{transform:rotate(45deg)}
+section{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(300px,1fr);gap:14px}
+figure,aside{margin:0;background:#11151d;border:1px solid var(--line)}
+figure{padding:18px;background-image:radial-gradient(#26303b .85px,transparent 1px);background-size:16px 16px}
+#graph{position:relative;display:grid;grid-template-columns:repeat(3,26%);justify-content:space-between;row-gap:64px;margin:30px 0 25px}
+#graph svg{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#graph button{position:relative;background:#19222f;border:1px solid #425064;min-height:76px;text-align:left;padding:10px 12px;font-weight:600;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)}
+#graph small{display:block;font-size:11px;margin-bottom:3px}
+#graph button[aria-pressed=true]{background:#702633;border-color:var(--red);box-shadow:inset 4px 0 #ff5362}
+#graph button:hover,#graph button:focus-visible{background:#354054;outline-offset:-4px}
+#graph button[aria-pressed=true] small{color:white}
+figcaption,footer{color:var(--dim);font-size:13px}
+aside{padding:23px;border-top:3px solid #e6323e}
+h2{font-size:25px;margin:14px 0 6px}
+aside p{color:#cbd5e3;font-size:14px;line-height:1.85}
+#note{margin:15px 0;background:#1c222d;border-left:2px solid #8593a7;padding:10px 12px;color:#fff}
+#links{margin-top:7px}
+#links button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);font-size:13px;padding:7px 0}
+#links button:hover,#tabs button:hover{color:var(--red)}
+#links span{color:var(--dim);font-size:12px}
+footer{margin:18px 0}
+footer a{color:white}
+@media(max-width:900px){
+.hero:before{background:linear-gradient(90deg,#141b26 8%,#141b26ba 48%,transparent)}
+section{grid-template-columns:1fr}#graph{row-gap:46px;margin:18px 0}aside{padding:16px}
+}
+@media(max-width:570px){
+header{min-height:52px}header b{letter-spacing:1px;font-size:11px}
+.hero{padding:16px 15px 78px}.hero svg{width:100%;mask-image:linear-gradient(transparent,#000 60%)}.hero:before{background:linear-gradient(#141b26 18%,transparent 96%)}.hero p{font-size:13px;text-shadow:0 1px 4px black}
+nav{margin:10px 0}#tabs{width:100%;justify-content:space-between;gap:3px;font-size:14px}#tabs span{display:none}
+figure{padding:10px}#graph{grid-template-columns:repeat(3,29%);row-gap:32px;margin:14px 0}
+#graph button{padding:5px 3px;text-align:center;min-height:60px;font-size:clamp(11px,3.25vw,14px)}
+#graph small{font-size:10px;letter-spacing:0}.mono,small,figcaption{font-size:11px;letter-spacing:0}
+h2{margin:6px 0;font-size:21px}section{gap:9px}
+}
+#graph .face{padding-right:44px}
+.face img{height:100%;width:32%;position:absolute;bottom:0;right:0;object-fit:cover;object-position:50% 18%;mask-image:linear-gradient(90deg,transparent,#000 30%)}
+#detail img{float:right;width:35%;max-width:138px;margin:12px 0 8px 12px;border-bottom:2px solid #e6323e}
+#note{clear:both}
+#trial{background:#171e29;border:1px solid #354054;padding:12px;margin-top:12px}
+#trial label{cursor:pointer;font-size:14px}#trial input{accent-color:#e6323e}
+#trial output{color:#ffd078;font-size:14px}
+#trial .row{justify-content:start;margin-bottom:6px}
+@media(max-width:1080px){#graph .face{padding-left:6px;font-size:13px}#graph .face small{letter-spacing:0}}
+@media(max-width:670px){
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+#tabs span{display:inline}
+.legend{width:100%;justify-content:space-between;gap:3px;font-size:11px}
+#graph .face{padding:5px 3px;font-size:clamp(11px,3.25vw,14px)}
+.face img{display:none}
+#trial .row{gap:4px}#trial label{font-size:12px}
+}
+</style>
+<main>
+<header><b>FROSTLEAF / 开发志</b><a href="./main-story.html">主线流程总图 ↗</a><a href="./index.html">返回索引 ↗</a></header>
+<div class="hero">
+<svg viewBox="0 0 560 204" aria-hidden="true" shape-rendering="crispEdges">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#223147"/><stop offset="1" stop-color="#8391a5"/></linearGradient>
+<pattern id="snow" width="73" height="49" patternUnits="userSpaceOnUse"><path fill="#c8d7ea" d="M4 4h2v2H4zM27 39h2v2h-2zM55 23h1v2h-1z"/></pattern>
+<pattern id="glass" width="31" height="38" y="94" patternUnits="userSpaceOnUse"><path fill="#ffd390" d="M2 2h24v31H2z"/><path fill="#bd7446" d="M2 2h24v5H2zM2 13h24v2H2zM4 28h13v5H4z"/></pattern>
+<g id="pine" fill="#182535"><path d="M0 0l-12 35h5l-11 19h6l-13 20h50L12 54h6L7 35h5z"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h560v204H0z"/>
+<path fill="#45566c" d="M0 130L125 51l44 22 79-46 64 45 27-7 52 33 80-65 89 48v123H0z"/>
+<path fill="#8291a5" d="M169 73l79-46 53 37-36-16-11 3-12-11-28 20 4-9zM416 78l55-45 51 28-47-13-14 9 3-7z"/>
+<use href="#pine" x="143" y="86"/><use href="#pine" x="185" y="55"/><use href="#pine" x="224" y="88"/><use href="#pine" x="493" y="69"/><use href="#pine" x="539" y="32"/>
+<path stroke="#131c2b" stroke-width="5" d="M215 10v155M200 23h103M516 0v180M463 13h85"/>
+<path stroke="#121c2c" stroke-width="2" d="M0 5Q150 39 215 23Q380 69 516 13L560 20M354 80l-24-22 40-13 24 13-40 22" fill="none"/>
+<path fill="#8192a7" d="M0 160l190-13 370 8v49H0z"/>
+<path fill="#111c2b" d="M0 184l560-23v6L0 201zM208 204l352-31v4l-295 27zM257 130h190v32H257z"/>
+<path fill="#942c39" d="M248 86h207v67H248z"/>
+<path fill="#22303f" d="M246 84h211v44H246zM242 79h215v9H242zM399 94h19v58h-19z"/>
+<path fill="url(#glass)" d="M251 94h144v31H251z"/>
+<path fill="#ffd390" d="M423 95h26v27h-26zM434 136h10v7h-10z"/>
+<path fill="#d0dbea" d="M246 76h207v6H246zM248 129h151v4H248zM418 129h37v4h-37zM243 152h157v3H243z"/>
+<path fill="#101a26" d="M162 74h10v108h-10zM149 22h35v68h-35zM144 38h44v4h-44z"/>
+<circle cx="166" cy="52" r="20" fill="#ff3b4c" opacity=".2"/><circle cx="166" cy="52" r="9" fill="#ff4150"/><circle cx="166" cy="74" r="8" fill="#37485b"/>
+<path fill="url(#snow)" d="M0 0h560v204H0z"/>
+</svg>
+<small>DESIGN ATLAS　 /　 WHITE LINE</small>
+<h1>白线末班车</h1>
+<p>游戏设计谱系　·　从医院的一段求救，到末班车上的点名。</p>
+</div>
+<nav aria-label="谱系视图">
+<div id="tabs"></div>
+<div class="legend"><span class="s0"><i></i>原有实装</span><span class="s1"><i></i>白线实装</span><span class="s3"><i></i>北境实装</span><span class="s2"><i></i>拓展</span></div>
+</nav>
+<section>
+<figure>
+<div class="row mono"><span id="index"></span><span>选择节点查看关系</span></div>
+<div id="graph"></div>
+<figcaption id="caption"></figcaption>
+<div id="trial" hidden>
+<div class="row"><label><input type="checkbox">07 接轨工</label><label><input type="checkbox">12 司炉工</label><label><input type="checkbox">19 巡线人</label></div>
+<output id="duration"></output>
+</div>
+</figure>
+<aside aria-label="节点详情">
+<div aria-live="polite" id="detail"></div>
+<small>关联节点 / LINKS</small>
+<div id="links"></div>
+</aside>
+</section>
+<footer><span>含剧情与密码剧透 · 紫色节点为拓展设想</span><a href="./game_design_lineage.md">完整设计文档 (.md) ↗</a></footer>
+</main>
+<script>
+const views=[
+{title:"世界与人物",label:"SIGNAL",caption:"上排是原有主线。点开两位值守者，沿工单和回水管追溯广播里的空白。",nodes:[
+[0,"前哨任务板","一层任务板可交黑匣子，也能领取白线各段和工号支线的报酬。巡逻、驱逐野狗和材料征集可分别完成。","想先补给可上 3F 天台，从右端进折光检修塔。详见「路线与高差」，登塔不影响主线。"],
+[0,"医院求救","据点截获来自医院地下的求救频段，派人回收加密黑匣子。风标所的迟音守着同一条频段。","黑匣子和白线均可先走。荒废公路西口通向白线。"],
+[0,"B1 黑匣子","办事处 2F 终端指向村屋。阁楼染霜笔记本上的 7392 能开 B1 金库。拿到黑匣子后回前哨交付。","先交黑匣子，迟音会认出录音里的静音。先确认送热再交黑匣子，前哨按已查工号数回电，零人留空、一两人报数、三人补齐。"],
+[1,"轨道工岑铆","岑铆拆掉发动机，换来接通医院回水的管子。在打票机、工单与送热后的对话中，他帮玩家认出沿线的人。","「别等车了。我拆的。发动机拆下来换了管子，接的是医院的回水。」","cenmao"],
+[1,"工单背页","装卸工单正面写病人的座号，背面记着沿线工班。19 号巡线人留下的便签证实，广播只念了车上的名字。","沿线三枚工号牌让遗漏的人有了声音。每提前核对一人，发报少等两秒。"],
+[1,"报务员迟音","迟音在风标所守着医院的频段。车厢与站台都回应后，她让玩家决定最后一趟热水送往哪里。","「念到最后一个名字，先别松键。听，第二下总会慢半拍。」","chiyin"],
+[1,"停驶车厢","旧电车成了临时暖房。病人需要持续保温，沿线工班还在风里等接应。","发动机已经拆下。结算后载你回前哨的是检修车。"],
+[1,"回水余热","先排气，再接回水，最后送热。泵里剩下的热水只够送往一边。","同一根管子输送余热，也让玩家听见活人的回答。"],
+[1,"两声回执","头一下是水锤，岑铆听出后面两下是扳手。泵房的敲击声与字幕相隔 0.55 秒重复一次。","守台还剩 0.55 秒时传来第一声。留在圈里，等字幕出现第二声「咚！」再回电台做选择。"]
+],edges:[[1,0,"触发委托"],[3,0,"返回领奖"],[1,2,"追索记录"],[1,4,"沿用频段"],[2,5,"补充对白"],[3,4,"提醒翻面"],[4,5,"沿线点名"],[3,6,"拆车改管"],[6,7,"接入回水"],[7,8,"传来敲击"],[5,8,"留白等答"]]},
+{title:"关卡与克制",label:"FIELD",caption:"中排从左向右是白线三站。上排给出入口与任务，下排提示敌人的攻击窗口。",nodes:[
+[1,"公路西口","在荒废雪原公路西端路灯左侧靠近后墙，走白线编组场入口。进入后自动接取第一段和工号支线。","原有公路仍可通往村废墟和医院。白线三站之间可以来回走。"],
+[1,"三只手轮","先走到中阀排气，再折返西阀接回冷水，最后向右开东阀送热。顺序错误有提示，已开的手轮会锁定。","第一只要开的阀靠前景，第二只靠后墙。阀门的地理顺序与操作顺序不同。"],
+[1,"短波发报台","与迟音通话，选择开始发报。在光圈内累计 16 至 22 秒，收到第二声回执后再回台分配余热。","先往台东侧的高台查 19 号，回来再开台。守台细节见「工号与守台」。"],
+[1,"白线编组场","L2 · 默认按 E 查站口手摇打票机，再跳上东侧木台翻看装卸工单。右端靠后方进泵房。","初始有蟹与野狗。前段木台工具箱有 9mm 弹 ×26、急救包 ×1。07 号在中段钢台。"],
+[1,"回水泵房","L3 · 核对工单后按中、西、东的次序扳手轮。听岑铆分辨敲击后，从右门去风标所。","初始有蛾与感染者。中央钢台查 12 号，东侧医疗箱有急救包 ×2、.45 弹 ×16。"],
+[1,"风标信号所","L3 · 暴雪里先清原有的蟹和蛾，再决定是否绕去东侧查牌。中部电台旁留出一条换道路线。","西侧木台补给有 9mm 弹 ×36、手榴弹 ×2、急救包 ×2。"],
+[1,"扣轨蟹","基础生命 116，承受击退系数 0.22。对齐后蓄力 0.68 秒，沿横轴直冲至多 280。","看它蓄力就用 W/S 移出前后 24 的接触带，等它冲过再回身打。"],
+[1,"鸣灯蛾","基础生命 42，悬飞拉距。蓄光开始时锁定角色当时的位置与高度，0.85 秒后发射冷光弹。","预警出现就移开，等直飞的弹体掠过再回线。先清远端蛾，给避蟹留空间。"],
+[0,"近身围攻","感染者基础速度 78，野狗 192。野狗起手只有 0.22 秒，优先留弹截击。掠夺者会从中距离投石。","在信号所，野狗从左侧加入守台的最后一波。"]
+],edges:[[0,3,"西口入场"],[3,4,"带上工单"],[4,1,"接通热网"],[4,5,"右门出站"],[5,2,"联系迟音"],[3,6,"首次冲撞"],[4,7,"首次蓄光"],[8,5,"压缩走位"],[6,7,"信号所混战"]]},
+{title:"工号与守台",label:"TAGS",caption:"勾选下方工号牌，试算本次守台时长。预演仅改变本页数字，不会更改游戏存档。",nodes:[
+[1,"07 接轨工","编组场中段，从矮钢台跳到较高的钢台，查道岔旁的饭盒。","「换班时你要是来点名，记得叫我一声老汪，七号听着不像人。」"],
+[1,"12 司炉工","回水泵房中央上层钢台，查值班记录。锅炉停了半个月，仍有人在夜里敲管。","「我把扳手搁在手边，听到就回两下。昨晚多了一下。」"],
+[1,"19 巡线人","从风标所电台继续向右，借混凝土台跳上钢台，查线圈旁的便签。","「广播只念了车上的名字。明天轮到我值夜，能把候车亭的人也算进去吗？我替他们应一声。」"],
+[1,"补上三人","三块牌各记一次，次序不限。漏查的可以在发报后补录，重复查看同一块不会多计。","查齐后，回办事处一层领支线奖励，经验 130、防弹衣 ×1。"],
+[1,"圈内守台","每提前核对一人少等 2 秒。按下开始发报时锁定本次时长。出圈暂停，回圈续计，离图、死亡或读档须重新发报。","留在电台椭圆范围内，横向半径 225、纵深半径 106，高度低于 120。"],
+[1,"收到回执","守满时间后增援撤下，原有场景敌人仍可能在场。临时增援不计击杀与任务进度，不给经验或掉落，也不会破门追击。","回电台再交互，选择热水去向。确认后可呼叫检修车。"],
+[1,"左侧来蟹","圈内累计 0.7 秒，左侧出现扣轨蟹。守台期间的增援受区域敌人上限约束。","先留出纵深。临时出圈可以换取安全距离。"],
+[1,"右侧来蛾","累计 7 秒，右侧鸣灯蛾加入。注意远端蓄光，同时避开蟹的直线冲撞。","把攻击引到圈边，再往中央移。只有处于圈内的时间才计入进度。"],
+[1,"野狗追近","累计 14 秒，野狗从左侧加入。查齐工号仍会触发这波，但只剩 2 秒就能结束。","查牌节省的是末段被围攻的时间。某一波到点时敌人已达上限，该波会跳过。"]
+],edges:[[0,3,"记录老汪"],[1,3,"记录司炉工"],[2,5,"查明遗漏"],[2,4,"提前减时"],[3,4,"最短 16 秒"],[4,5,"守满时间"],[4,6,"0.7 秒"],[6,7,"7 秒"],[7,8,"14 秒"],[8,5,"最后 2 至 8 秒"]]},
+{title:"任务与回程",label:"RETURN",caption:"中排两侧是互斥选择。确认后可从任一线路搭检修车回前哨。下排紫色节点为后续设想。",nodes:[
+[1,"沿线取证","01 · 没有车头的末班车。站口打票机和东侧木台工单各计一次。","经验 80、9mm 弹药 ×30。两次记录完成后自动接取泵房任务。"],
+[1,"重启抽水","02 · 管子里的敲击声。按排气、回水、送热顺序接通三只阀门。","经验 110、手榴弹 ×2。第三只阀开启后接到守台任务。"],
+[1,"第二声回执","03 · 在风标所守到回执后，再与电台交互并确认余热去向，才算完成本段。","经验 200，两条线路的物资不同。查齐工号另有 130 经验和一件防弹衣。"],
+[1,"集中送热","A · 重症车厢保温，候车亭停暖，工班要摸黑步行。任务板可领急救包 ×3。","「车窗化开一小块了。能看见外头的脚印。我们给走来的人留着灯。」"],
+[1,"确认送热","先选一条线路，再点确认。确认前可关闭重看，确认后无法改线。结果随存档保留。","两边都有人应答。回执交代谁得到供暖，任务板才发放物资。"],
+[1,"沿线分流","B · 工班在候车亭等接应，车厢提前停暖，前哨连夜转移病人。任务板可领废金属材料 ×12。","「三座站台都有人答到。车厢那边，担架已经到了。再给我们送几床毯子。」"],
+[2,"松林引路","设想让步行工班在松林留下手提灯，借已有的清路委托请求引路。","目前集中送热的结果体现在回执与报酬中。"],
+[1,"返程领奖","回执页可乘检修车直达前哨，或关闭留在信号所，稍后用电台叫车。到办事处一层任务板逐项领报酬。","三段合计 390 经验，加上工号支线共 520。背包不足可清理后再领。"],
+[2,"前哨补毯","设想在担架旁留下剪开的毯子，借材料交付委托补齐缺口。","目前分流的回执里提到送毯子，尚无补毯任务。"]
+],edges:[[0,1,"核对工单"],[1,2,"恢复供热"],[2,4,"再次交互"],[4,3,"A 保住车温"],[4,5,"B 接应沿线"],[3,7,"搭检修车"],[5,7,"搭检修车"],[3,6,"未来引路"],[5,8,"未来送毯"]]},
+{title:"北境新遇",label:"NORTH",caption:"生物与 NPC 共 207 帧。原有 80 帧，白线 13 帧，北境六张地图新增居民 54 帧、感染者 60 帧。每种新感染者各替换一名普通感染者，外观更新不另计敌种。",nodes:[
+[3,"负伤工人","办事处一层。工人把备用急救包 ×1 留给你，还记得医院里那把短刃。","「医院里有个破面罩的家伙，扑过来时往旁边让。」","worker"],
+[3,"旧棉衣","办事处二层。剪衣扣剩下的废金属材料 ×4 可以拿到左边工作台，也足够凑齐材料征集的一半。","「棉衣上的扣子是我从铁皮上剪的。剩下这些边角料给你，左边的工作台能用上。」","quilter"],
+[3,"拄杖旅人","办事处天台。先指向右侧高台的松动铁板。撬开后若未读村屋的染霜笔记，他会提示密码藏在村屋。","两处都查过才提示跳出 B1 冰圈。旅人不送物品，三位居民都受安全区保护。","traveller"],
+[3,"破面罩","沦陷医疗中心。0.48 秒起手，短刃快扑锁定原来的方向和位置。","沿纵深换道或打断蓄力。医院还有普通感染者，注意分辨短刃的起手。","mask"],
+[3,"交谈赠礼","负伤工人送急救包 ×1，旧棉衣送材料 ×4。驻地向导和松林生还者各送材料 ×3、9mm 弹药 ×12。","每人独立记账。整份放不下就整理后再谈，收下后换区或读领取后的存档都不能再领。旧档无记录时可各领一次。"],
+[3,"黑冰侵蚀","B1 地下避难所。内圈收缩 0.85 秒后砸地。外圈横向半径 90、纵深半径 58，绕背仍会受击。","击退效果弱。走出外圈，或抓准砸地时机跳起，让脚底高度差超过 18。","blackice"],
+[3,"矿灯工","霜叶村屋。灯束亮起后 0.56 秒向前挥击，前方攻击距离 78。","趁灯束定向绕到背后，或沿纵深移出前后 32 的攻击带。","miner"],
+[3,"任务计数","矿灯工、破面罩、黑冰侵蚀分别统计击杀，也都推进已接取的清理感染者委托。各杀一名再加一名普通感染者即可达成 4 名。","任务板奖励与交谈赠礼分开记。背包空间不足时先整理，已完成的任务仍可领奖。"],
+[3,"护甲寄存","材料征集与工号支线都会发防弹衣。背包选中备用护甲，点「寄存这件护甲」腾出一格。已穿戴的先卸回背包。","寄存随存档保留，不提供减伤。每次取回一件，背包满时数量不变。"]
+],edges:[[0,3,"预警快扑"],[0,4,"急救包"],[1,4,"废金属"],[2,5,"提示跳跃"],[6,3,"从村屋到医院"],[3,7,"清理计数"],[6,7,"清理计数"],[5,7,"清理计数"],[4,7,"分开记录"],[7,8,"领奖前腾格"]]},
+{title:"路线与高差",label:"HEIGHT",caption:"14 张地图 · 39 个台面。左侧为松林和公路环路，右侧为选玩登塔路线。箭头表示推荐走法，出口可往返。底排另列掩体和补给。",nodes:[
+[0,"霜冻松林","右端回驻地，左端去村废墟。往公路要经过这两处之一。可沿地面通行，也能借 88 高的木台跳上 152 高的瞭望哨。","后侧木台有两处补给。地面松动木栈板用撬棍打开，可取废金属 ×5、9mm 弹药 ×16。"],
+[0,"北境前哨","往左进松林，往右上公路。进办事处可以交任务、整备或去天台。","黑匣子主线自动接取。选玩检修塔可补给，不会改变主线进度。"],
+[0,"办事处","一层任务板负责交付，右边楼梯上二层。二层有工作台和情报终端，左边楼梯通天台。","两层共用室内地面，各有独立背景。"],
+[0,"霜叶村废墟","从松林或公路都能来村废墟。进村屋读染霜笔记本后，回废墟转公路去医院。","挡路木箱可绕、可跳、可击破，后侧也有通道。"],
+[0,"荒废公路","已知金库密码可从驻地直达公路。去医疗中心走医院入口，想救援就从西端路灯左边靠后墙进白线编组场。","车身挡路时沿后墙绕行。也可对齐车顶冲刺跳，再跳上高架取药。"],
+[0,"天台哨塔","办事处 3F 是安全区。右侧高台的松动铁板可用撬棍打开。最右端的门通折光检修塔。","登塔不要求先撬铁板。天台与驻地共用远景，检修塔有独立极光背景。"],
+[3,"掩体与通路","沿纵深绕行或跳过矮障碍。普通桶、桌子和挡路木箱可以近战、射击或爆炸击破。任务设施与搜刮箱不会被打坏。","车辆可以跳上车顶。台面和支柱挡弹，留空的台下仍可穿行。"],
+[3,"四号与八号","四号台防寒包有急救包 ×1。八号台高空救援箱有急救包 ×2、废金属 ×8、9mm 弹药 ×30。","顶层青灯旁乘检修梯返回天台。没登顶也可从地面左门返回。"],
+[3,"折光检修塔","从 3F 天台右端进塔。沿钢台中线向右跑，靠近黄灯时冲刺跳，默认 Shift + D + 空格。每层升高 76，八号台高 608。","四号台取防寒包，八号台取救援箱。乘青灯旁的检修梯回天台。失足后向左回起点重试。"]
+],edges:[[1,0,"左侧出发"],[0,3,"向左进村"],[3,4,"转往公路"],[4,1,"返回驻地"],[1,2,"入楼整备"],[2,5,"上到 3F"],[5,8,"右端进塔"],[8,7,"沿黄灯攀登"],[3,6,"木箱挡路"],[4,6,"车辆绕行"]]}
+];
+const el=id=>document.getElementById(id),graph=el("graph"),tabs=el("tabs");
+const pad=n=>String(n+1).padStart(2,"0");
+const state=["原有实装","白线实装","拓展","北境实装"];
+let active=-1,selected=4;
+function button(label,action){
+ const b=document.createElement("button");
+ b.innerHTML=label;
+ b.onclick=action;
+ return b;
+}
+function draw(){
+ const svg=graph.querySelector("svg");
+ if(!svg)return;
+ const nodes=graph.querySelectorAll("button");
+ const center=n=>[n.offsetLeft+n.offsetWidth/2,n.offsetTop+n.offsetHeight/2];
+ svg.innerHTML=views[active].edges.map(([a,b])=>{
+ const [x,y]=center(nodes[a]),[u,v]=center(nodes[b]);
+ const hot=a===selected||b===selected;
+ const c=hot?"#ff727b":"#718299";
+ return `<path d="M${x} ${y}L${u} ${v}" stroke="${c}" stroke-width="${hot?2:1}"/><path d="M-4 -4L4 0 -4 4Z" fill="${c}" transform="translate(${(u+x)/2} ${(v+y)/2}) rotate(${Math.atan2(v-y,u-x)*180/Math.PI})"/>`;
+ }).join("");
+}
+const trial=el("trial");
+function estimate(){
+ const seconds=22-trial.querySelectorAll(":checked").length*2;
+ el("duration").textContent="守台 "+seconds+" 秒　·　野狗来袭后再守 "+(seconds-14)+" 秒";
+}
+trial.onchange=estimate;
+estimate();
+function portrait(id,title){
+ if(!id)return "";
+ const assets=location.protocol==="file:"?"../public/assets":location.pathname.startsWith("/docs/")?"../assets":"./assets";
+ const src=id==="cenmao"||id==="chiyin" ? `./img/lineage-${id}.webp` : `${assets}/north_extra/${id}/idle/idle_0.png`;
+ return `<img src="${src}" alt="${title}肖像">`;
+}
+function show(t,n){
+ const view=views[t];
+ if(active!==t){
+ active=t;
+ trial.hidden=view.label!=="TAGS";
+ [...tabs.children].forEach((b,i)=>b.setAttribute("aria-pressed",i===t));
+ el("index").textContent=pad(t)+" / "+view.label;
+ el("caption").textContent=view.caption;
+ graph.innerHTML='<svg aria-hidden="true"></svg>';
+ view.nodes.forEach(([s,title,,,face],i)=>{
+ const b=button(`<small><i></i>${pad(i)} · ${state[s]}</small>${title}`,()=>{navigate(t,i);if(innerWidth<=900)el("detail").scrollIntoView({block:"nearest"})});
+ b.className="s"+s;
+ if(face){
+ b.classList.add("face");
+ b.insertAdjacentHTML("beforeend",portrait(face,title));
+ b.lastChild.alt="";
+ }
+ graph.append(b);
+ });
+ }
+ selected=n;
+ graph.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",i===n));
+ const [s,title,body,note,face]=view.nodes[n];
+ el("detail").innerHTML=`<div class="row mono s${s}"><span class="num">${view.label} / ${pad(n)}</span><span><i></i>${state[s]}</span></div>${portrait(face,title)}<h2>${title}</h2><p>${body}</p><p id="note">${note}</p>`;
+ const links=el("links");
+ links.replaceChildren();
+ view.edges.forEach(([a,b,why])=>{
+ if(a!==n&&b!==n)return;
+ const i=a===n?b:a;
+ links.append(button(`${view.nodes[i][1]}<span>${a===n?"→":"←"} ${why}</span>`,()=>{
+ navigate(t,i);
+ el("detail").focus({preventScroll:true});
+ el("detail").scrollIntoView({block:"nearest"});
+ }));
+ });
+ draw();
+}
+function navigate(t,n){
+ if(t!==active||n!==selected)history.pushState(null,"","#"+views[t].label+"-"+pad(n));
+ show(t,n);
+}
+function restore(){
+ const [label,no]=location.hash.slice(1).split("-");
+ const t=views.findIndex(v=>v.label===label);
+ show(t<0?0:t,/^0[1-9]$/.test(no)?Number(no)-1:4);
+}
+el("detail").tabIndex=-1;
+views.forEach((v,i)=>tabs.append(button("<span>"+pad(i)+"</span>"+v.title,()=>navigate(i,4))));
+window.addEventListener("hashchange",restore);
+restore();
+new ResizeObserver(draw).observe(graph);
+</script>
+</html>

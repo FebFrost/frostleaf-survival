@@ -6,6 +6,7 @@ import type { NightPoint, NightState, NightZone } from './contracts';
 import type { NightSnapshot } from './journal';
 import { roomKey } from './roomView';
 import { pileBox } from './combat';
+import { closedEdges } from './closedEdges';
 
 export function roomHint(zone: NightZone, zones: Record<string,NightZone>, n: NightState, p: PlayerState) {
   if (!roomKey(zone) || zone.objects.some(o => o.kind === 'home')) return;
@@ -75,6 +76,13 @@ export function migrateRooms(data: NightSnapshot, zones: Record<string,NightZone
 
   const room = zones[data.zoneId];
   const p = data.player;
+  // Legacy walking limits allowed a save inside a new fence. Preserve the
+  // original invalid-position fallback, open exits and any airborne state.
+  if (p.x >= 28 && p.x <= room.width - 28) {
+    for (const edge of closedEdges(room)) {
+      if (edge.side === 'left' ? p.x < edge.stopX : p.x > edge.stopX) p.x = edge.stopX;
+    }
+  }
   if (room.id === 'fn_timber') {
     const blocked = room.objects.some(o => (o.kind === 'log_pile' ||
       (o.kind === 'chop_pile' && !data.night.flags[o.id])) &&

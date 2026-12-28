@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主线流程总图 · 霜叶北境求生</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--red:#ff6269;--amber:#ffd283;--blue:#87ddff;--sub:#b8c7d7;--rule:#344152;--ink:#f4f8fc}
+body{margin:0;background:#080c13;color:var(--ink);font:16px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;text-align:left;font:inherit;padding:0;background:none;border:none;color:inherit}
+nav,main{width:min(100%,1520px);margin:auto}
+nav,.tools,.head,.strip,.meta{display:flex;align-items:center;justify-content:space-between;gap:1em}
+nav{padding:14px 3%;color:var(--sub);font-size:14px}
+nav strong{color:white;letter-spacing:1px}
+nav a:hover,.tools a:hover{color:var(--blue)}
+nav .download{color:#fff;border:1px solid #515f72;padding:5px 12px}
+.tools{justify-content:flex-start;flex-wrap:wrap;padding:16px 3%;font-size:14px;color:var(--sub)}
+.tools a{color:white;border-bottom:1px solid #c1434f}
+#map{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(130deg,#111b29 0%,#0c111b 60%,#111b25);padding:2.1em 2.55em 1.55em;font-size:clamp(14px,1.25vw,19px)}
+#map:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(#a5d5ff06 1px,transparent 1px),linear-gradient(90deg,#a5d5ff06 1px,transparent 1px);background-size:28px 28px;z-index:-1}
+.sky{position:absolute;top:0;right:0;width:67%;height:13em;object-fit:cover;object-position:50% 55%;mask-image:linear-gradient(to left,#000,transparent 97%);opacity:.44;z-index:-2}
+#map:after{content:"";position:absolute;top:0;right:0;width:69%;height:13.1em;background:linear-gradient(transparent 22%,#0d141f 96%);z-index:-1}
+.head{align-items:flex-end;padding-bottom:1.35em}
+h1,h2,h3,p{margin:0}
+h1{font-size:2.42em;line-height:1.27;letter-spacing:.04em;margin:.15em 0}
+.kicker,.no,.flag,.tag{font:bold .8em/1.5 Consolas,"Microsoft YaHei",monospace;letter-spacing:.08em}
+.kicker{color:#ecf3fc;display:flex;align-items:center;gap:.7em}
+.kicker:before{content:"";display:inline-block;height:1em;width:1.85em;background:repeating-linear-gradient(115deg,var(--red) 0 5px,transparent 5px 8px)}
+.head p{color:#d3deed;font-size:1.03em}
+.legend{display:flex;gap:1.3em;font-size:.9em;white-space:nowrap;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:.45em;font-weight:700}
+.legend span:before{content:"";width:1.55em;border-top:3px solid}
+.legend span:nth-child(2):before{border-top-style:dashed}
+.red{color:var(--red)}.amber{color:var(--amber)}.blue{color:var(--blue)}
+.path{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2em;--color:var(--red)}
+.node{position:relative;display:flex;flex-direction:column;background:#182333;border:1px solid #3a4a5f;border-top:3px solid var(--color);box-shadow:0 .35em .8em #0003;min-width:0}
+.node .scene{height:5.1em;width:100%;position:relative;display:block;overflow:hidden}
+.scene>img{width:100%;height:100%;object-fit:cover;object-position:50% 57%}
+.scene:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 52%,#182333)}
+.scene .no{position:absolute;top:0;left:0;padding:.16em .75em .2em;background:#bf293b;color:white;clip-path:polygon(0 0,100% 0,86% 100%,0 100%);font-size:1em}
+.scene .object{position:absolute;right:.35em;bottom:.1em;width:42%;height:84%;object-fit:contain;filter:drop-shadow(0 4px 4px #000c);z-index:1}
+.copy{display:block;padding:.35em .8em .9em}
+b{display:block;font-size:1.12em;line-height:1.45}
+.desc{display:block;color:#d5dfed;font-size:.93em;margin-top:.18em}
+.path .node:not(:last-child):after,.rail .node:after{content:"";position:absolute;left:100%;width:calc(2em + 2px);height:.92em;top:49%;background:var(--color);clip-path:polygon(0 42%,64% 42%,64% 13%,95% 50%,64% 87%,64% 58%,0 58%)}
+.node:last-child .no{background:#be2838}
+.clues{margin:1.22em 0;display:grid;grid-template-columns:1.05fr 1.55fr 1.65fr 1.65fr 1fr;align-items:center;background:#31291d99;border:1px dashed #b08e52;padding:.9em 1.05em;gap:1em}
+.clues .tag,.clues strong{display:block;color:var(--amber)}
+.clues .tag{font-size:.86em}
+.clues button{position:relative;padding-left:.75em;border-left:1px solid #9a804e80}
+.clues b{font-size:1em}.clues .desc{font-size:.89em}
+.clues button:after{content:"›";color:var(--amber);position:absolute;right:-.35em;top:0;font-size:1.65em}
+.clues .end{text-align:center;color:var(--amber);font-weight:700}
+.strip{border-top:1px solid var(--rule);padding:1.1em 0 .8em}
+h2{font-size:1.35em;line-height:1.4}
+.strip h2{display:flex;align-items:center;gap:.6em}
+.flag{color:var(--blue);font-size:.61em;border:1px solid #5088a4;padding:.18em .5em}
+.strip p{font-size:.92em;color:#d6e7f5}
+.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 1.8fr;gap:2em;--color:var(--blue)}
+.rail .scene{height:4.3em}
+.rail .scene .no{background:#23627e}
+.rail .copy{padding-bottom:.7em}
+.rail b{font-size:1.05em}
+.rail .desc{font-size:.91em}
+.fork{display:grid;gap:.55em;position:relative}
+.fork:before{content:"";position:absolute;left:-1em;top:24%;bottom:24%;width:1em;border:2px solid var(--blue);border-right:none}
+.rail .node:nth-child(3):after{width:1.15em;clip-path:none;height:2px;top:50%}
+.fork button{padding:.5em .7em;background:#142735;border:1px solid #375770;border-left:3px solid var(--blue)}
+.fork b{color:#b3e8ff}
+.fork .desc{font-size:.88em}
+.echo{display:flex;gap:1em;color:#c8d9e9;padding:.8em 0;font-size:.91em;align-items:center}
+.echo strong{white-space:nowrap;color:var(--blue)}
+.meta{padding:.85em 0 0;border-top:1px solid var(--rule);color:var(--sub);font-size:.9em;flex-wrap:wrap;gap:.5em}
+.meta strong{color:white}
+.meta button{font-weight:600}
+#map button:hover,#map button:focus-visible{outline:2px solid #fff;outline-offset:2px;filter:brightness(1.14)}
+dialog{border:1px solid #4c5d72;border-top:4px solid var(--red);background:#131d2b;color:white;width:min(92vw,540px);padding:25px;box-shadow:0 16px 48px #0009}
+dialog::backdrop{background:#040815c9}
+dialog h2{margin:.6em 0}
+dialog p{color:#c8d7e8;line-height:1.8;margin:.7em 0}
+dialog .close{padding:3px 10px;border:1px solid #647286}
+dialog .meta{padding:0 0 .7em;border:0;border-bottom:1px solid var(--rule)}
+dialog a,summary{color:var(--amber);cursor:pointer}
+dialog a{display:inline-block;margin-top:10px}
+details{margin:.9em 0;background:#283445;padding:.7em}
+details strong{display:block;padding:.5em 0 0;letter-spacing:2px}
+@media(max-width:1150px){
+#map{padding:1.65em 1.7em}
+.clues{gap:.65em;grid-template-columns:1fr 1.55fr 1.6fr 1.7fr .9fr}
+.clues button{padding-left:.4em}
+.head{flex-wrap:wrap;gap:.65em}
+.path,.rail{gap:1.5em}
+.path .node:not(:last-child):after,.rail .node:after{width:calc(1.5em + 1px)}
+.fork:before{left:-.8em;width:.8em}
+.rail .node:nth-child(3):after{width:.8em}
+}
+@media(max-width:940px){
+nav{flex-wrap:wrap;gap:9px 16px}nav strong{width:100%}
+#map{padding:20px 4%;font-size:16px}
+h1{font-size:clamp(24px,5.7vw,35px)}
+.head p{font-size:.93em}.legend{font-size:.82em;gap:.85em}
+.path,.rail{grid-template-columns:1fr;gap:1.2em}
+.node{display:grid;grid-template-columns:30% 1fr;align-items:center;border-top:1px solid #3a4a5f;border-left:3px solid var(--color)}
+.node .scene,.rail .scene{height:100%;min-height:4.5em}
+.scene>img:first-child{position:absolute;inset:0}
+.scene:after{background:linear-gradient(90deg,transparent 65%,#182333)}
+.scene .no{font-size:.85em}
+.copy,.rail .copy{padding:.55em}
+.path .node:not(:last-child):after,.rail .node:after,.rail .node:nth-child(3):after{width:.9em;height:1.2em;left:calc(15% - .45em);top:100%;clip-path:polygon(42% 0,58% 0,58% 60%,90% 60%,50% 99%,10% 60%,42% 60%)}
+.clues{grid-template-columns:1fr;gap:.85em}
+.clues .tag,.clues strong{display:inline-block;margin-right:8px}
+.clues button{padding-left:.75em}
+.clues button:after{content:"↓";right:0;font-size:1.1em}
+.clues .end{text-align:left}
+.strip,.echo,.meta{display:grid;gap:.55em}
+.strip h2{font-size:1.22em}
+.fork:before{display:none}
+.meta{font-size:.92em}
+}
+</style>
+</head>
+<body>
+<nav aria-label="开发志导航">
+<strong>FROSTLEAF / 北境行动指南</strong>
+<a href="./index.html">开发志首页</a><a href="./lineage.html">游戏设计谱系</a>
+<a class="download" href="./img/main-story.png" download>下载高清 PNG ↓</a>
+</nav>
+<main>
+<article id="map" aria-label="黑匣子主线与白线救援流程总图">
+<img class="sky" data-art="backgrounds/bg_forest.png" alt="">
+<header class="head">
+<div>
+<div class="kicker">霜叶北境求生　/　主线流程总图　·　已实装</div>
+<h1>回收北境加密黑匣子</h1>
+<p>医院地下传来求救信号。你将扮演霜叶，深入避难所，把黑匣子带回前哨。</p>
+</div>
+<div class="legend"><span class="red">主线必经</span><span class="amber">调查可选</span><span class="blue">白线支线</span></div>
+</header>
+<section class="path" aria-label="主线必经地点">
+<button class="node" data-id="start">
+<span class="scene"><img data-art="backgrounds/bg_outpost.png" alt=""><span class="no">01</span></span>
+<span class="copy"><b>北境前哨</b><span class="desc">开局自动接取主线<br>初次出发先看下方调查线</span></span></button>
+<button class="node" data-id="road">
+<span class="scene"><img data-art="backgrounds/bg_highway.png" alt=""><span class="no">02</span></span>
+<span class="copy"><b>荒废雪原公路</b><span class="desc">从驻地或村废墟进入<br>找通往医疗中心的入口</span></span></button>
+<button class="node" data-id="hospital">
+<span class="scene"><img data-art="backgrounds/bg_hospital.png" alt=""><span class="no">03</span></span>
+<span class="copy"><b>沦陷医疗中心</b><span class="desc">穿过医院，找到右侧舱口<br>下到 B1 地下避难所</span></span></button>
+<button class="node" data-id="vault">
+<span class="scene"><img data-art="backgrounds/bg_bunker.png" alt=""><img class="object" data-art="props/safe_locked.png" alt=""><span class="no">04</span></span>
+<span class="copy"><b>B1 重型金库</b><span class="desc">上高台，输对金库密码<br>背包留一格，取走黑匣子</span></span></button>
+<button class="node" data-id="finish">
+<span class="scene"><img data-art="backgrounds/bg_base_1f.png" alt=""><img class="object" data-art="props/quest_board.png" alt=""><span class="no">05</span></span>
+<span class="copy"><b>办事处 1F 任务板</b><span class="desc">返回前哨，提交黑匣子<br>主线完成 · 260 经验与补给</span></span></button>
+</section>
+<section class="clues" aria-label="首次调查建议">
+<div><strong>初次调查</strong><span class="tag">01 出发 · 可跳过</span></div>
+<button data-id="terminal"><b>办事处 2F 终端</b><span class="desc">提示去村屋，附补给箱密码</span></button>
+<button data-id="village"><b>松林 → 霜叶村废墟</b><span class="desc">从驻地经松林进村，找村屋</span></button>
+<button data-id="note"><b>村屋阁楼 · 染霜笔记本</b><span class="desc">读出金库密码，无需开补给箱</span></button>
+<div class="end">回村废墟<br>接 02 公路</div>
+</section>
+<section aria-label="白线末班车支线">
+<div class="strip">
+<h2><span class="flag">02 公路西口</span>白线末班车</h2>
+<p>同一条求救频段，两线可独立完成。白线不影响金库开锁。</p>
+</div>
+<div class="rail">
+<button class="node" data-id="yard">
+<span class="scene"><img data-art="backgrounds/bg_white_yard.png" alt=""><span class="no">W1</span></span>
+<span class="copy"><b>白线编组场</b><span class="desc">查打票机，听岑铆讲停运原因<br>跳上东侧木台，翻看工单背页</span></span></button>
+<button class="node" data-id="pump">
+<span class="scene"><img data-art="backgrounds/bg_thaw_pump.png" alt=""><span class="no">W2</span></span>
+<span class="copy"><b>回水泵房</b><span class="desc">中阀排气，西阀回水<br>东阀送热，听两声敲击</span></span></button>
+<button class="node" data-id="radio">
+<span class="scene"><img data-art="backgrounds/bg_wind_signal.png" alt=""><span class="no">W3</span></span>
+<span class="copy"><b>风标信号所</b><span class="desc">帮迟音守台 22 秒，最短 16 秒<br>收到回执后回台，二选一送热</span></span></button>
+<div class="fork">
+<button data-id="car"><b>A　集中送热到车厢</b><span class="desc">重症保温，工班摸黑步行 · 急救包 ×3</span></button>
+<button data-id="shelter"><b>B　分流到沿线候车亭</b><span class="desc">工班等接应，病人连夜转移 · 废金属 ×12</span></button>
+</div>
+</div>
+<div class="echo"><strong>两线交汇</strong><span>先交黑匣子，迟音会解释录音里的静音。先确认送热，交付黑匣子时前哨会按已查工号数回电。</span></div>
+</section>
+<footer class="meta">
+<button data-id="tags"><strong>工号支线</strong>　每站一枚，发报前每枚减 2 秒，查齐领防弹衣</button>
+<button data-id="side"><strong>前哨委托</strong>　清理感染者、驱逐野狗、交废金属换补给，均为可选</button>
+</footer>
+</article>
+<div class="tools"><strong>点选地点或委托查看细节</strong><span>密码默认隐藏</span><a href="./lineage.html#SIGNAL-05">查看人物与名单</a><a href="./lineage.html#TAGS-05">试算守台时长</a></div>
+<div class="tools"><strong>未来方向 · 尚未实装</strong><span>救援后可考虑增加松林引路、前哨补毯等回访委托。</span><a href="./lineage.html#RETURN-07">查看拓展设想</a></div>
+</main>
+<dialog aria-labelledby="heading">
+<div class="meta"><span id="category"></span><button class="close" type="button">关闭 ×</button></div>
+<h2 id="heading"></h2><p id="action"></p><p id="hint"></p>
+<details hidden><summary>显示密码（剧透）</summary><strong id="password"></strong></details>
+<a id="more" href="./lineage.html">在设计谱系中查看关联 →</a>
+</dialog>
+<script>
+const base=location.protocol==='file:'?'../public/assets/':location.pathname.startsWith('/docs/')?'../assets/':'./assets/';
+document.querySelectorAll('[data-art]').forEach(img=>img.src=base+img.dataset.art);
+const info={
+ start:['01 · 主线起点','北境前哨','普通新游戏开局自动接取黑匣子主线。先去办事处二层看终端，再从驻地左侧经松林进村。已知金库密码可从驻地右侧直上公路。','选玩路线：从 3F 天台右端进折光检修塔，沿黄灯向右冲刺跳。四号台取防寒包，八号台取救援箱，乘青灯旁的检修梯回天台。无需登塔也能完成主线。','HEIGHT-09'],
+ road:['02 · 主线必经','荒废雪原公路','从驻地或村废墟进入公路。在公路中段找沦陷医疗中心的入口。沿纵深绕过车身，或对准车顶冲刺跳。低矮障碍能跨越，普通桶、桌子和挡路木箱可以击破。','西端路灯左侧、靠后墙的门通往白线编组场。那是另一条救援任务，可以留到交匣后再走。','HEIGHT-05'],
+ hospital:['03 · 主线必经','沦陷医疗中心','经过破面罩时注意短刃快扑，看到它蓄力就沿纵深移开。去医院右侧找通往 B1 的舱口。','进入医院和下到 B1 都不用输密码。没有强制清场目标。','NORTH-04'],
+ vault:['04 · 主线条件','B1 地下避难所','避开黑冰的砸地范围，跳上右侧钢台，在重型加密金库前交互。输入正确的四位数，取走一只黑匣子。','密码藏在村屋阁楼的染霜笔记本中。背包只剩一格也能先拿黑匣子，护甲和弹药可稍后回来补领。','SIGNAL-03','B1 金库','7392'],
+ finish:['05 · 主线结算','办事处一层作战任务板','原路经医院回公路，再回驻地。到办事处一层提交一只黑匣子，获 260 经验、废金属材料 ×15、急救包 ×2、手榴弹 ×2。奖励放不下时整理背包再交。','交付后可以继续探索。若已确认送热，前哨会按交付时查过的工号数回电，零人留空、一两人报数、三人补齐。再访天台旅人可听到白线去向或救援结果。','SIGNAL-03'],
+ terminal:['调查提示 · 可跳过','办事处二层情报终端','终端告诉你，医院地下的密码记录在村屋里。终端直接给出的数字只用于阁楼补给箱。','阁楼补给箱里有防弹衣、弹药和急救包。笔记本就在同层，不需要开箱。','SIGNAL-03','村屋补给箱','0417'],
+ village:['调查路线 · 可跳过','霜冻松林与霜叶村废墟','从驻地向左进松林，左端通村废墟，右端回驻地。林中可以沿地面穿行，也可跳上木台取补给。松林与公路之间要经过村废墟或驻地。','进村后找双层村屋。矿灯工出招前会亮起灯束，沿纵深躲开或绕到背后再反击。','HEIGHT-01'],
+ note:['调查线索 · 可跳过','村屋阁楼的染霜笔记本','跳上阁楼查阅「医疗队撤离备忘」。笔记写着 B1 重型金库密码。回村废墟后转入荒废雪原公路。','金库检查的是输入的数字。即使没有读过终端或笔记，只要密码正确，也能开锁。','SIGNAL-03','B1 金库','7392'],
+ yard:['白线 01 · 可选救援','没有车头的末班车','进入白线自动接取。先查站口手摇打票机，再跳上东侧木台查看工单背页。正面是病人座号，背面是站台工班。','岑铆拆了发动机，用医院回水把车厢改成暖房。完成本段可回任务板领 80 经验和 9mm 弹药 ×30。','SIGNAL-04'],
+ pump:['白线 02 · 可选救援','管子里的敲击声','朝前景移动到中阀排气，折返西阀接回冷水，最后开东阀送热。顺序出错时按提示继续，已开的阀不会重置。','水锤之后的两下是工人敲的扳手。再从右门去信号所。任务板奖励为 110 经验和手榴弹 ×2。','FIELD-02'],
+ radio:['白线 03 · 可选救援','第二声回执','与迟音交谈，选择开始发报。留在光圈内累计 16 至 22 秒。出圈暂停，回圈继续。离图、死亡或读档须重新发报。','若已交黑匣子，迟音会认出那段静音是留给人答到的。等第二声回执后再次交互，二选一确认送热。此时才完成第三段。','TAGS-05'],
+ car:['白线结果 A · 确认后不可改线','集中送热到车厢','重症病人的车厢保温，候车亭停暖，工班摸黑步行。车里的人为他们留着灯。','可乘检修车回前哨，或留在信号所稍后叫车。到一层任务板领取第三段的 200 经验和急救包 ×3。','RETURN-04'],
+ shelter:['白线结果 B · 确认后不可改线','分流到沿线候车亭','三座站台都有人答到，工班原地等接应。车厢提前停暖，前哨连夜转移病人。','可乘检修车回前哨，到一层任务板领第三段的 200 经验和废金属材料 ×12，足够交一次材料征集。','RETURN-06'],
+ tags:['白线支线 · 补上三个名字','发报前先查工号牌','编组场钢台找 07 接轨工，泵房中央高台找 12 司炉工，信号所东侧高台找 19 巡线人。每枚首次查阅有效，发报前查齐能少守 6 秒。','发报后仍可补录。任务板领取 130 经验及防弹衣 ×1。想让前哨回电确认三人到齐，先确认送热并查齐三枚，再交黑匣子。','TAGS-04'],
+ side:['前哨委托 · 均可跳过','出发前先到一层任务板接取','清理 4 名感染者换材料和 9mm 弹药，三种北境感染者也计数。驱逐 3 只野狗换 .45 弹药和急救包。交付 8 份废金属换防弹衣和手榴弹。','临时守台增援不计击杀。三项委托只需按各自目标完成，均不影响金库开启和送热选择。','NORTH-08']
+};
+const modal=document.querySelector('dialog');
+const details=modal.querySelector('details');
+const code=document.getElementById('password');
+document.querySelectorAll('[data-id]').forEach(button=>{
+ button.setAttribute('aria-haspopup','dialog');
+ button.addEventListener('click',()=>{
+  const [category,title,action,hint,link,name,password]=info[button.dataset.id];
+  document.getElementById('category').textContent=category;
+  document.getElementById('heading').textContent=title;
+  document.getElementById('action').textContent=action;
+  document.getElementById('hint').textContent=hint;
+  document.getElementById('more').href='./lineage.html#'+link;
+  details.open=false;
+  details.hidden=!password;
+  if(password){
+   details.querySelector('summary').textContent='显示'+name+'密码（剧透）';
+   code.textContent=password;
+  }
+  modal.showModal();
+ });
+});
+modal.querySelector('.close').onclick=()=>modal.close();
+modal.addEventListener('close',()=>{details.open=false;code.textContent=''});
+</script>
+</body>
+</html>

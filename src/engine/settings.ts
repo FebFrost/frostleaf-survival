@@ -20,7 +20,13 @@ export class GameSettings {
   volume = { master: 100, effects: 100, music: 100 };
   muted = false;
   saved = true;
+  // Entry-specific, never persisted. The bag still resolves Q/E for category navigation.
+  backpackOnly = false;
   private keys: Partial<Record<Action, string>> = {};
+
+  get bindableActions() {
+    return this.backpackOnly ? actionIds.filter(id => id !== 'KeyQ' && id !== 'KeyH') : actionIds;
+  }
 
   constructor() {
     try {
@@ -57,9 +63,12 @@ export class GameSettings {
   }
 
   bind(id: Action, code: string): string {
+    const available = this.bindableActions;
+    if (!available.includes(id)) return '该操作在当前旅程中不可绑定';
     if (code === 'ShiftRight') code = 'ShiftLeft';
     if (!allowed.test(code)) return '请使用字母、数字、标点、Shift 或空格';
     const owner = this.resolve(code) as Action;
+    if (owner && !available.includes(owner)) return '该键已由原型旅程保留，请换一个键';
     if (owner && owner !== id) return '已用于「' + actions[owner] + '」，请换一个键';
     this.keys[id] = code;
     this.save();
@@ -67,7 +76,17 @@ export class GameSettings {
   }
 
   resetKeys() {
-    this.keys = {};
+    if (!this.backpackOnly) this.keys = {};
+    else {
+      // Preserve prototype-only bindings, even when they occupy another action's default.
+      const available = this.bindableActions;
+      for (const id of available) {
+        const owner = this.resolve(id) as Action;
+        if (owner === id || (owner && !available.includes(owner))) continue;
+        if (owner) this.keys[owner] = this.keys[id] ?? id;
+        delete this.keys[id];
+      }
+    }
     this.save();
   }
 }

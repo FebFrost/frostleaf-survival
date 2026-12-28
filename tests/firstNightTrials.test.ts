@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FirstNightWorld } from '../src/firstNight/world';
 import { InputManager } from '../src/engine/input';
 import { getTrial } from '../src/firstNight/worksTrial.dev';
+import { gearSlots, equippedGear } from '../src/firstNight/combat';
 
 function start(name: string) {
   const trial = getTrial(name)!;
@@ -46,6 +47,8 @@ describe('local First Night trial checkpoints', () => {
     const w = start('cold');
     expect(w.night.flags).toMatchObject({ fn_power:true, fn_ordnance:true });
     expect(w.inventory.getCount('grenade')).toBe(2);
+    expect(gearSlots(w)).toEqual([null,'pistol',null,null]);
+    expect(equippedGear(w)).toBe('pistol');
     expect(w.night.survival.temperature).toBe(37);
     expect(w.night.hasCoat || w.night.coat).toBe(false);
     expect(w.getActiveInteractPrompt()?.id).toBe('fn_coat');

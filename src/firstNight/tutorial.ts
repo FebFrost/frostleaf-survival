@@ -1,4 +1,6 @@
-import { keyLabel, movementKeys, settings } from '../engine/settings';
+import { keyLabel, movementKeys } from '../engine/settings';
+import { itemReceipt } from './pickupReceipt';
+import { equippedGear, gearSlots } from './combat';
 import { TUTORIAL_ID, type NightMap, type NightObject, type NightSpawn, type NightZone } from './contracts';
 import type { FirstNightWorld } from './world';
 
@@ -90,23 +92,22 @@ export function createTutorial(snowSpawn: NightSpawn): NightMap {
   return { zones, spawn: spawn(TUTORIAL_ID) };
 }
 
-// Integration calls this after interactions. Persist each lesson with its pickup.
 export function tutorialRefill(w: FirstNightWorld) {
   const f = w.night.flags;
-  if (w.currentZoneId === TUTORIAL_ID && f.fn_food && !f.fn_foodHint) {
-    f.fn_foodHint = true;
-    const key = settings.resolve('KeyT') ? keyLabel('KeyI') + ' 打开背包' : 'T';
-    w.emit('toast', { text: key + ' 吃口粮 · 恢复饱食和生命' });
-  }
-  if (w.currentZoneId === 'fn_control' && f.fn_ordnance && !f.fn_throwHint) {
-    f.fn_throwHint = true;
-    w.emit('toast', { text: keyLabel('KeyQ') + ' 投手雷 · 小心爆炸范围' });
-  }
   // Only replace depleted practice rounds. Never stockpile ammunition.
   if (w.currentZoneId !== 'fn_range' || !f.fn_pistol || f.fn_far ||
     w.player.dead || w.player.mags.pistol || w.inventory.getCount('ammo_45')) return;
-  w.inventory.addItem('ammo_45', 8);
-  w.emit('toast', { text: '靶场补发手枪弹 ×8 · ' + keyLabel('KeyR') + ' 装弹' });
+  const added = w.inventory.addItem('ammo_45', 8);
+  if (!added) return;
+  const text = '靶场补发手枪弹 ×' + added + ' · ' + keyLabel('KeyR') + ' 装弹';
+  w.emit('toast', { ...itemReceipt('ammo_45', added, text), source: '靶场补给' });
+}
+
+const slotKeys = ['Digit1', 'Digit2', 'Digit3', 'Digit4'] as const;
+function gearHint(w: FirstNightWorld, id: 'pistol' | 'grenade') {
+  const name = id === 'pistol' ? '手枪' : '手雷';
+  const slot = gearSlots(w).indexOf(id);
+  return slot < 0 ? 'Tab 把' + name + '装入 1–4 槽' : keyLabel(slotKeys[slot]) + ' 切换' + name;
 }
 
 export function tutorialHint(w: FirstNightWorld): string {
@@ -126,17 +127,17 @@ export function tutorialHint(w: FirstNightWorld): string {
       if (p.x < 270 && !f.fn_boards) return movementKeys() + ' 移动 · 留意左上生命值 · 向右走';
       if (!f.fn_boards) return '→ 贴近木障，指向木板点左键出拳';
       if (p.x < chasm.x + chasm.width) return '坠落致命 · 向右按住 ' + sprint + '，到边缘按 ' + jump;
-      if (!f.fn_meds) return interact(meds.x, '拿急救包 · ' + keyLabel('KeyH') + ' 治疗');
+      if (!f.fn_meds) return interact(meds.x, '拿急救包 · Tab 背包治疗');
       if (!f.fn_food) {
         if (prompt?.id !== 'fn_food' && Math.abs(p.x - food.x) <= 20)
           return (p.z < food.z ? '↓ ' : '↑ ') + '靠近值班口粮';
-        return interact(food.x, '领取值班口粮', food.z);
+        return interact(food.x, '领取值班口粮 · Tab 背包进食', food.z);
       }
       break;
     case 'fn_range':
       if (!f.fn_pistol) return interact(295, '拿手枪和子弹');
       if (f.fn_near && f.fn_far) break;
-      if (p.weaponSlot !== 2 || p.unarmed) return keyLabel('Digit2') + ' 切换手枪';
+      if (equippedGear(w) !== 'pistol') return gearHint(w, 'pistol');
       if (p.reloading) return '装弹中 · 留在射击线附近';
       if (!p.mags.pistol) return keyLabel('KeyR') + ' 装填手枪';
       if (Math.abs(p.z - lane) > 30) return (p.z > lane ? '↑' : '↓') + (f.fn_near ? ' 回到通道中间' : ' 与靶架站在同一排');
@@ -150,6 +151,11 @@ export function tutorialHint(w: FirstNightWorld): string {
       return p.crosshairSpread > 0.045 ? '等准星收紧 · 再点右键退出' : '对准靶心点左键 · 再点右键退出';
     case 'fn_control':
       if (!f.fn_ordnance) return interact(430, '拿步枪弹和手雷');
+      if (!f.fn_power && p.x < 785 && w.inventory.getCount('grenade')) {
+        if (equippedGear(w) === 'grenade')
+          return p.aiming ? '→ 风闸 · 准星越小越准，左键投雷' : '→ 风闸 · 点右键瞄准，左键投雷';
+        if (Math.abs(p.x - 430) < 120) return '→ 风闸开关 · ' + gearHint(w, 'grenade');
+      }
       if (!f.fn_power) return interact(905, '拉下后墙风闸开关', zone.zMin);
       break;
     case 'fn_crossing':

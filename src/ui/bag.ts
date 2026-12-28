@@ -8,17 +8,21 @@ const tabs = { bag:'背包与护甲', quests:'任务日志', saves:'存档' };
 type Tab = keyof typeof tabs;
 const columns = 5;
 
+const positions = [1,2,3,4] as const;
+type Position = typeof positions[number];
 export interface BagAction { label:string; run:()=>void; disabled?:boolean }
 export interface BagItem {
   id:string; name:string; group:Exclude<keyof typeof groups,'all'>; count:number;
   image?:string; description:string; badge?:string; actions?:BagAction[];
   onRead?:()=>void;
+  equip?:(slot:Position)=>boolean;
 }
 export interface BagModel {
   items:(BagItem|null)[];
   stats:{icon:string; value:string}[];
   portrait:string;
   status?:string;
+  gear?:{ slots:(BagItem|null)[]; held:Position|null; clear:(slot:Position)=>boolean };
   defaultTab?:Tab;
   pages?:{
     quests:()=>string; saves:()=>string;
@@ -40,33 +44,62 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   let model = read();
   let tab = model.defaultTab ?? 'bag';
   let category = 0, slot = 0;
+  // Opening a page previews its first item. Only an explicit selection arms a mouse swap.
+  let choosing = false;
   const visible = () => category ? model.items.filter(x=>x?.group===categories[category]) : model.items;
   const size = () => Math.max(20, Math.ceil(visible().length/columns)*columns);
   const actionKeys = ['Digit1','Digit2','Digit3','Digit4'] as const;
 
+  function rail(item:BagItem|null|undefined) {
+    const gear = model.gear;
+    if (!gear) return '';
+    const source = choosing && item?.equip ? item : null;
+    return `<aside class="bag-gear" aria-label="武器槽">${positions.map((pos,i)=>{
+      const bound = gear.slots[i], active = pos === gear.held;
+      const label = source && source !== bound
+        ? (bound ? (gear.slots.includes(source)?'交换':'替换')+bound.name : '装备'+source.name)
+        : bound ? '持用'+bound.name : '空槽';
+      const hotkey = keyLabel(actionKeys[i]);
+      const rebound = hotkey !== String(pos);
+      const shortcut = rebound ? ' · '+text(hotkey) : '';
+      return `<button class="bag-cell ${bound?'filled':''}" data-gear="${pos}" aria-pressed="${active}"
+        aria-label="${pos} 号槽 · ${text(label)}${shortcut}" title="${text(label)} · ${pos}${shortcut}" ${!source&&!bound?'disabled':''}>
+        ${bound?.image??''}${bound?.id==='grenade'?'<b>×'+bound.count+'</b>':''}
+        <kbd>${pos}${rebound?`<span${hotkey.length>1?' class="long-key"':''}>${shortcut}</span>`:''}</kbd><i></i>
+      </button>`;
+    }).join('')}</aside>`;
+  }
+
   function details(item:BagItem | null | undefined) {
     if (!item) return '';
+    const bound = item.equip && model.gear?.slots.includes(item);
     return `<section class="detail-card bag-info" aria-live="polite">
       <div><strong>${text(item.name)}</strong><b>×${item.count}</b></div>
       <p>${text(item.description)}</p>
       <div class="bag-actions">${(item.actions??[]).map((a,i)=>
         `<button class="tac-btn" data-act="${i}" ${a.disabled?'disabled':''}>${key(keyLabel(actionKeys[i]))}${text(a.label)}</button>`
-      ).join('')}</div>
+      ).join('')}${bound?'<button class="tac-btn" data-release="true">'+key('Del')+'卸下</button>':''}</div>
     </section>`;
   }
 
   function inventory() {
     const list = visible();
     const item = list[slot];
-    return `<section class="bag-layout">
+    return `<section class="bag-layout${model.gear?' with-gear':''}">
       <div class="bag-rack">
-        <nav aria-label="分类">${categories.map((id,i)=>
-          `<button data-group="${id}" aria-label="${groups[id]}" aria-pressed="${category===i}">
-            ${category===i?'<span>'+groups[id]+'</span>':''}${glyph(id)}</button>`).join('')}</nav>
+        <nav aria-label="分类">${categories.map((id,i)=>{
+          const unread = id !== 'all' && model.items.some(x => x?.group === id && x.onRead);
+          return `<button data-group="${id}" aria-label="${groups[id]}" aria-pressed="${category===i}"${unread?' data-unread aria-description="有新物品"':''}>
+            ${category===i?'<span>'+groups[id]+'</span>':''}${glyph(id)}</button>`;
+        }).join('')}</nav>
         <div class="bag-grid">${Array.from({length:size()},(_,i)=>{
           const x = list[i];
-          return `<button class="bag-cell ${x?'filled':''}${x?.onRead?' unread':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}${x?.onRead?'，新获得':''}">
-            ${x ? (x.image || supplyArt(x.id)) + (x.badge?'<em>'+text(x.badge)+'</em>':'')+'<b>×'+x.count+'</b>' : ''}
+          const gear = model.gear;
+          const held = gear?.held && gear.slots[gear.held-1] === x ? gear.held : null;
+          const badge = held ? `<em class="bag-held"><span>持用 </span>${held}</em>`
+            : x?.badge ? '<em>'+text(x.badge)+'</em>' : '';
+          return `<button class="bag-cell ${x?'filled':''}${x?.onRead?' unread':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}${x?.onRead?'，新获得':''}"${held?` aria-description="正在持用，${held} 号槽"`:''}>
+            ${x ? (x.image || supplyArt(x.id)) + badge+'<b>×'+x.count+'</b>' : ''}
             <i></i></button>`;
         }).join('')}</div>
       </div>
@@ -75,9 +108,11 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
         <div class="bag-state"><strong>霜叶</strong>${text(model.status??'')}</div>
         ${details(item)}
       </aside>
+      ${rail(item)}
     </section>
-    <footer>${key(keyLabel('KeyQ'))}${key(keyLabel('KeyE'))} 分类　 ${key('← ↑ ↓ →')} 选择
-    ${item?.actions?.[0]&&!item.actions[0].disabled?'　 '+key('Enter')+' '+text(item.actions[0].label):''}
+    <footer>${key(keyLabel('KeyQ'))}${key(keyLabel('KeyE'))} 分类<span class="bag-arrows">　 ${key('← ↑ ↓ →')} 选择</span>
+    ${item?.equip ? '　 '+(choosing?'<span class="bag-mouse">点右槽或</span>':'')+'按'+actionKeys.map(k=>key(keyLabel(k))).join('')+'装备'
+      : item?.actions?.[0]&&!item.actions[0].disabled?'　 '+key('Enter')+' '+text(item.actions[0].label):''}
     </footer>`;
   }
 
@@ -122,11 +157,13 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   }
 
   function page(next:Tab) {
+    choosing = false;
     tab = next;
     model.pages?.onTab?.(tab);
     draw(true);
   }
   function group(i:number) {
+    choosing = false;
     category = (i+categories.length)%categories.length;
     slot = 0;
     draw(true);
@@ -143,11 +180,39 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     item.onRead();
     refresh();
   }
-  function act(i:number, confirm=false) {
+  function useGear(pos:Position, bind:boolean) {
+    const gear = model.gear;
+    if (!gear || !positions.includes(pos)) return;
+    const item = bind ? visible()[slot] : gear.slots[pos-1];
+    if (!item?.equip?.(pos)) {
+      choosing = false;
+      return refresh();
+    }
+    item.onRead?.();
+    if (!visible().includes(item)) category = categories.indexOf('weapon');
+    slot = visible().indexOf(item);
+    choosing = false;
+    refresh();
+  }
+  function release() {
+    const item = visible()[slot], gear = model.gear;
+    if (!gear || !item?.equip) return;
+    const pos = positions[gear.slots.indexOf(item)];
+    if (pos && gear.clear(pos)) {
+      choosing = false;
+      refresh();
+    }
+  }
+  function act(i:number, enter=false) {
     const item = visible()[slot];
     const a = item?.actions?.[i];
+    if (enter && item?.equip) {
+      choosing = true;
+      item.onRead?.();
+      return refresh();
+    }
     if (!a || a.disabled) {
-      if (confirm) confirmSlot();
+      if (enter) confirmSlot();
       return;
     }
     item?.onRead?.();
@@ -156,6 +221,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   }
   shell.onclick = event => {
     event.stopPropagation();
+    if (!root.contains(shell)) return;
     if (event.target===shell) return close();
     const button = (event.target as Element).closest('button');
     if (!button || button.disabled) return;
@@ -167,11 +233,14 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
       return refresh();
     }
     if (d.group) return group(categories.indexOf(d.group as keyof typeof groups));
+    if (d.gear) return useGear(Number(d.gear) as Position,choosing);
+    if (d.release) return release();
     if (d.act) return act(Number(d.act));
     if (d.slot) {
       const index = Number(d.slot);
       if (slot===index && event.detail===2) return act(0);
       slot = index;
+      choosing = !!visible()[slot]?.equip;
       if (visible()[slot]?.onRead) return confirmSlot();
       draw();
     }
@@ -232,10 +301,16 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     if (code==='KeyQ' || code==='KeyE') return group(category+(code==='KeyQ'?-1:1));
     if (movement) {
       slot = Math.min(size()-1,Math.max(0,slot+movement));
+      choosing = !!visible()[slot]?.equip;
       draw();
     } else if (code==='Enter'||code==='NumpadEnter') act(0,true);
+    else if (code==='Delete') release();
     else if (code==='Space') confirmSlot();
-    else if (code.startsWith('Digit')) act(Number(code.slice(5))-1);
+    else if (code.startsWith('Digit')) {
+      const i = Number(code.slice(5))-1;
+      if (visible()[slot]?.equip) useGear(positions[i],true);
+      else act(i);
+    }
   }
   window.addEventListener('keydown',keyboard,true);
   const observer = new MutationObserver(()=>{

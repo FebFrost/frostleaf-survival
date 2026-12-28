@@ -3,6 +3,7 @@ import { GameWorld } from '../src/core/world';
 import { MemoryStorage } from '../src/core/save';
 import { InputManager } from '../src/engine/input';
 import { FirstNightWorld } from '../src/firstNight/world';
+import { assignGear } from '../src/firstNight/combat';
 
 const idle = new InputManager().sampleAndReset();
 
@@ -12,6 +13,8 @@ for (const mode of ['prototype', 'night'] as const) {
     const p = w.player;
     if (w instanceof FirstNightWorld) {
       w.night.weapons.push('pistol', 'mp5');
+      assignGear(w,2,'pistol');
+      assignGear(w,3,'mp5');
       p.mags.pistol = 8;
     }
     const frame = (patch: Partial<typeof idle> = {}) => w.step(1/hz, { ...idle, ...patch });

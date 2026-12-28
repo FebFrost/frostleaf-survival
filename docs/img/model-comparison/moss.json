@@ -1,0 +1,13 @@
+{
+  "payload": {
+    "positive": "Original 2.5D HD pixel-art survival game sprite of a compact mutant railway crab, right-facing full body strict side profile. Domed steel-blue boiler shell with small worn ochre railway safety stripes, a single warm amber lamp eye, two large folded rail-clamp pincers and six short dark jointed feet. Chunky silhouette, hand-placed clean pixel clusters, dark ink outline, light snow rim at top. Cute but menacing, worn industrial arctic scavenger. Isolated and centered, feet aligned, no floor or cast shadow, no scenery, no text, no logo, full claws and legs in frame. Plain white background.",
+    "width": 768,
+    "height": 768,
+    "steps": 10,
+    "cfg": 1,
+    "turbo": 1,
+    "seed": 27712,
+    "references": []
+  },
+  "seconds": 33.4
+}

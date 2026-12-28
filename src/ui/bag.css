@@ -84,8 +84,13 @@
 .bag-shell .bag-cell:hover { border-color:#fff9 }
 .bag-cell.unread { --dot:clamp(6px,.85cqw,10px); --inset:max(4px,.52cqw) }
 .bag-cell.unread em { right:calc(var(--dot) + 2 * var(--inset)) }
-.bag-cell.unread::after {
-  content:""; position:absolute; pointer-events:none; top:var(--inset); right:var(--inset);
+.bag-cell.unread::after { top:var(--inset); right:var(--inset) }
+.bag-rack nav button[data-unread]::before {
+  --dot:clamp(5px,.72cqw,9px);
+  top:2px; left:min(calc(50% + 1.55cqw),calc(100% - var(--dot) - 2px));
+}
+.bag-cell.unread::after,.bag-rack nav button[data-unread]::before {
+  content:""; position:absolute; pointer-events:none;
   width:var(--dot); height:var(--dot); border-radius:50%;
   background:radial-gradient(circle at 34% 26%,#ffd4c9 0%,#ff6161 22%,#ff243a 48%,#ae0019 100%);
   box-shadow:0 0 0 1px #230006,0 1px 3px #000b,0 0 .52cqw #f4213c99;
@@ -157,6 +162,53 @@
   font-size:clamp(10px,1vw,13px); padding:.35em 1em; background:#0c0d12;
 }
 .bag-grid:has([data-slot="20"]) { scrollbar-width:none }
+
+/* First Night only. The four bindings share the inventory's cell and corner art. */
+.bag-layout.with-gear { gap:2.2cqw }
+.with-gear .bag-side { min-width:0 }
+.bag-cell .bag-held { white-space:nowrap }
+@container (width <= 700px) {
+  .bag-cell.unread .bag-held span { display:none }
+}
+@container (width <= 480px) {
+  .bag-cell .bag-held span { display:none }
+  .bag-cell.unread .bag-held { padding-inline:.12em; right:calc(var(--dot) + var(--inset) + 1px) }
+}
+.bag-gear {
+  flex:0 0 7.45cqw; align-self:center;
+  display:grid; gap:1.22cqw;
+}
+.bag-gear .bag-cell:disabled { cursor:default }
+.bag-gear .bag-cell:enabled:hover { border-color:white; box-shadow:0 0 .8cqw #fff5 }
+.bag-gear .bag-cell kbd {
+  position:absolute; top:0; left:0; margin:0; padding:.06em .35em; white-space:nowrap;
+  font:bold italic max(10px,1.26cqw)/1.2 var(--font-display);
+  background:linear-gradient(130deg,#29292e,#121214); border:0;
+  border-radius:0; border-bottom-right-radius:.35em;
+}
+.bag-gear [aria-pressed=true] kbd { background:linear-gradient(110deg,#ce2434,#8f1723); color:white }
+.bag-gear .bag-cell b { font-size:max(10px,1.36cqw); padding:.1em .22em; text-align:right }
+@container (width > 850px) {
+  .bag-gear kbd:has(.long-key) { font-size:max(10px,1.06cqw) }
+}
+@container (width <= 850px) {
+  .bag-gear kbd .long-key { display:none }
+}
+@container (width <= 480px) {
+  .bag-gear kbd span { display:none }
+  .with-gear + footer .bag-mouse { display:none }
+}
+@container (width <= 360px) {
+  .with-gear:has(.long-key) + footer .bag-arrows { display:none }
+}
+@container (max-width:610px) {
+  .with-gear .bag-info { gap:.45cqw; padding:.6cqw 1cqw }
+  .with-gear .bag-info p { line-height:1.25 }
+  .with-gear .bag-state { top:1.4cqw; gap:0 }
+  .with-gear .bag-state strong { font-size:1.5em }
+  .bag-shell .with-gear + footer { padding:.5cqw 1.2cqw }
+  .with-gear + footer kbd { padding-inline:.21em; margin-right:.15em }
+}
 
 /* First Night records only. The prototype keeps its own quest and save palette. */
 .bag-shell .night-records :is(.recipe-row,.save-card) {

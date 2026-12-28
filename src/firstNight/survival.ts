@@ -69,12 +69,13 @@ export function stepSurvival(state: SurvivalState, ctx: SurvivalContext, dt: num
   return ticks * 4;
 }
 
-/** Apply after damage. The caller owns HP, death handling and floating numbers. */
+/** Idle recovery requires an explicit unlock. Legacy rest time grants no credit. */
 export function stepRecovery(
   state: SurvivalState, moving: boolean, hurt: boolean, missingHp: number, dt: number,
+  unlocked = false,
 ): number {
   if (!(dt > 0 && Number.isFinite(dt))) return 0;
-  if (moving || hurt || missingHp <= 0 || hungerBand(state) === 'hungry') {
+  if (!unlocked || moving || hurt || missingHp <= 0 || hungerBand(state) === 'hungry') {
     state.restSeconds = 0;
     return 0;
   }

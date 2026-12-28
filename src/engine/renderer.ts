@@ -1,4 +1,5 @@
-import { nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
+import { drawThrowGuide, grenadeGrips, holdGrenade, type Grip } from './heldGrenade';
+import { equippedGear, nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
 import { RELAY_TOWER } from '../data/relayTower';
 import { NightScenery } from '../firstNight/scenery';
 import { forestFraming, sceneArt } from '../firstNight/sceneArt';
@@ -110,6 +111,15 @@ function buildFrostleafV2Manifest(): Record<string, string> {
   return out;
 }
 
+// Notch only the fingertips of throw_2. Coordinates are in the original
+// 256px frame; the rest of the arm and the hair above the hand stay intact.
+function punchClip(edge: number[]) {
+  const clip = new Graphics().poly([0, 0, 256, 0, ...edge, 256, 256, 0, 256]).fill(0xffffff);
+  clip.pivot.set(124, 242);
+  clip.visible = false;
+  return clip;
+}
+
 const PLAYER_SPRITE_SCALE = 0.51;
 const ENEMY_SPRITE_SCALE = 0.51;
 
@@ -141,6 +151,7 @@ const TEXTURE_MANIFEST: Record<string, string> = {
   prop_pump_valve: './assets/props/pump_valve.png',
   prop_signal_radio: './assets/props/signal_radio.png',
   ...buildFrostleafV2Manifest(),
+  punch_round: './assets/firstNight/punch_round.png',
   ...buildEnemiesV2Manifest(),
   ...railTextures,
   ...northTextures,
@@ -371,7 +382,12 @@ export class HD2DRenderer {
   private playerShadow = new Graphics();
   private pitMask = new Graphics();
   private playerSprite!: Sprite;
-  private knuckles = new Graphics();
+  private knuckles = new Sprite();
+  private heldGrenade = new Sprite();
+  private punchMasks = {
+    base: punchClip([256,121, 180,121, 180,124, 177,124, 177,126, 181,126, 181,134, 177,134, 177,139, 256,139]),
+    coat: punchClip([256,124, 182,124, 182,127, 183,127, 183,139, 256,139]),
+  };
   private traces: { x: number; y: number; tx: number; ty: number; age: number }[] = [];
   private reloadRing = new Graphics();
   private monsterNodes = new Map<string, { root: Container; shadow: Graphics; sprite: Sprite; hpBar: Graphics; badge: Text }>();
@@ -431,6 +447,7 @@ export class HD2DRenderer {
             key.startsWith('ground_') ||
             key.startsWith('fl_base_') ||
             key.startsWith('fl_coat_') ||
+            key === 'punch_round' ||
             key.startsWith('en_') ||
             key in railTextures ||
             key in northTextures ||
@@ -461,7 +478,8 @@ export class HD2DRenderer {
     // Player root (added inside depthContainer on every zone build)
     this.playerSprite = new Sprite(this.tex('fl_base_idle_0'));
     this.playerSprite.anchor.set(124 / 256, 242 / 256);
-    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.knuckles, this.reloadRing, this.pitMask);
+    this.playerRoot.addChild(this.playerShadow, this.playerSprite, this.knuckles, this.heldGrenade, this.reloadRing, this.pitMask,
+      this.punchMasks.base, this.punchMasks.coat);
 
     // Supply beacon root
     this.supplyBeaconSprite = new Sprite(this.tex('fx_beacon'));
@@ -1436,6 +1454,14 @@ export class HD2DRenderer {
     this.renderScreenOverlay(world, camX, camY);
   }
 
+  private setPlayerMask(next: Graphics | null) {
+    const current = this.playerSprite.mask ?? null;
+    if (current === next) return;
+    if (current instanceof Graphics) current.visible = false;
+    if (next) next.visible = true;
+    this.playerSprite.mask = next;
+  }
+
   private renderPlayer(world: GameWorld): void {
     const p = world.player;
     const zone = world.getZone();
@@ -1444,21 +1470,25 @@ export class HD2DRenderer {
     const first = 'night' in world ? world as FirstNightWorld : undefined;
     const pit = first?.fallPit;
     this.reloadRing.clear();
+    this.knuckles.visible = false;
+    this.heldGrenade.visible = false;
     this.playerRoot.visible = !(pit && p.dead);
-    if (!this.playerRoot.visible) return;
-    if (!pit && this.playerSprite.mask) {
-      this.playerSprite.mask = null;
-      this.pitMask.clear();
+    if (!this.playerRoot.visible) {
+      this.setPlayerMask(null);
+      return;
     }
 
     const dScale = world.getDepthScale(p.z, zone);
     const skin = world.getActiveSkin(); // 'base' (#04 sleeveless) or 'coat' (#02 red-black jacket)
 
+    const grips = first && equippedGear(first) === 'grenade' ? grenadeGrips[skin] : undefined;
+    let grip: Grip | undefined;
     // Combat interrupts the short field actions on either skin.
     let texKey = `fl_${skin}_idle_0`;
     let deathFrame = -1;
     let punch = false;
-    this.knuckles.clear();
+    // Emptying the last grenade restores bare hands before the throw finishes.
+    const melee = p.meleeAnimTimer > 0 && !(world.isUnarmed() && p.actionPose?.kind === 'throw');
     this.playerRoot.position.set(p.x, p.z);
     this.playerRoot.zIndex = this.computeEntityZIndex(zone, p.x, p.z, p.alt, 1);
     if (pit && first) {
@@ -1468,7 +1498,7 @@ export class HD2DRenderer {
       this.pitMask.clear().rect(-128, -192, 256, 192 + rim);
       if (bottom > rim) this.pitMask.rect(left, rim, right - left, bottom - rim);
       this.pitMask.fill(0xffffff);
-      if (!this.playerSprite.mask) this.playerSprite.mask = this.pitMask;
+      this.setPlayerMask(this.pitMask);
       const scale = dScale * PLAYER_SPRITE_SCALE * fall.scale;
       this.playerSprite.texture = this.tex(`fl_${skin}_jump_${p.vAlt < -130 ? 3 : 2}`);
       this.playerSprite.position.set(fall.dx, fall.dy);
@@ -1481,25 +1511,16 @@ export class HD2DRenderer {
       const elapsed = Math.max(0, CONFIG.RESPAWN_DELAY - p.respawnTimer);
       deathFrame = Math.min(5, Math.floor((elapsed / 0.78) * 6));
       texKey = `fl_${skin}_death_${deathFrame}`;
-    } else if (p.meleeAnimTimer > 0 && world.isUnarmed()) {
+    } else if (melee && world.isUnarmed()) {
       // Reuse the bent forearm and forward reach, skipping the overhand throw.
       const t = 1 - p.meleeAnimTimer / p.meleeAnimDuration;
       punch = t >= PUNCH_CONTACT && t < 0.62;
       texKey = `fl_${skin}_throw_${punch ? 2 : 1}`;
-      if (punch) {
-        const hand = this.knuckles;
-        hand.position.set(0, -p.alt);
-        hand.scale.set(p.facing * dScale, dScale);
-        hand.roundRect(28, -62, 11, 10, 3).fill(0x221d27);
-        hand.roundRect(29, -61, 9, 8, 2).fill(skin === 'coat' ? 0xb64029 : 0xffe1bf);
-        hand.moveTo(35,-58).lineTo(38,-58).moveTo(35,-56).lineTo(38,-56)
-          .moveTo(30,-56).lineTo(34,-56).lineTo(34,-53).stroke({ width: 1, color: 0x843b34 });
-      }
     } else if (p.hurtFlashTimer > 0) {
       const prog = Math.max(0, Math.min(0.999, 1 - p.hurtFlashTimer / 0.32));
       const f = Math.min(3, Math.floor(prog * 4));
       texKey = `fl_${skin}_hurt_${f}`;
-    } else if (p.meleeAnimTimer > 0) {
+    } else if (melee) {
       const prog = Math.max(0, Math.min(0.999, 1 - p.meleeAnimTimer / p.meleeAnimDuration));
       const f = Math.min(5, Math.floor(prog * 6));
       const meleeAct = w.id === 'crowbar' ? 'crowbar' : 'axe';
@@ -1520,7 +1541,11 @@ export class HD2DRenderer {
       else if (p.vAlt > -130) jf = 2;
       else jf = 3;
       texKey = `fl_${skin}_jump_${jf}`;
-    } else if (p.aiming && w.type === 'ranged') {
+      grip = grips?.jump[jf];
+    } else if (grips && p.aiming && p.locomotion === 'IDLE') {
+      texKey = `fl_${skin}_throw_1`;
+      grip = grips.ready[0];
+    } else if (!grips && p.aiming && w.type === 'ranged') {
       const gun = w.id === 'mp5' ? 'mp5' : 'pistol';
       if (Math.hypot(p.vx, p.vz) > 8) {
         const f = Math.floor(this.animClock * 9.5) % 8;
@@ -1537,12 +1562,15 @@ export class HD2DRenderer {
     } else if (p.locomotion === 'RUN') {
       const f = Math.floor(this.animClock * 13) % 8;
       texKey = `fl_${skin}_run_${f}`;
+      grip = grips?.run[f];
     } else if (p.locomotion === 'WALK') {
       const f = Math.floor(this.animClock * 10) % 8;
       texKey = `fl_${skin}_walk_${f}`;
+      grip = grips?.walk[f];
     } else {
       const f = Math.floor(this.animClock * 4.5) % 4;
       texKey = `fl_${skin}_idle_${f}`;
+      grip = grips?.idle[f];
     }
 
     this.playerSprite.texture = this.tex(texKey);
@@ -1557,8 +1585,26 @@ export class HD2DRenderer {
       this.playerSprite.alpha = p.invulnTimer > 0 && Math.floor(this.animClock * 20) % 2 === 0 ? 0.65 : 1;
     }
 
-    this.knuckles.tint = this.playerSprite.tint;
-    this.knuckles.alpha = this.playerSprite.alpha;
+    const fist = punch && this.textures.get('punch_round');
+    this.setPlayerMask(fist ? this.punchMasks[skin] : null);
+    if (fist) {
+      const clip = this.punchMasks[skin];
+      clip.position.copyFrom(this.playerSprite.position);
+      clip.scale.copyFrom(this.playerSprite.scale);
+      const hand = this.knuckles;
+      hand.texture = fist;
+      // Anchor the opaque rim at reach and the wrist opening at the sleeve.
+      hand.anchor.set(78 / 80, 34 / 64);
+      hand.position.set(p.facing * 38 * dScale, -p.alt - (skin === 'coat' ? 56.8 : 57.2) * dScale);
+      const scale = 10 * dScale / fist.width;
+      hand.scale.set(p.facing * scale, scale);
+      hand.tint = this.playerSprite.tint;
+      hand.alpha = this.playerSprite.alpha;
+      hand.visible = true;
+    }
+
+    const grenade = grip && this.textures.get('item_grenade');
+    if (grip && grenade) holdGrenade(this.heldGrenade, grenade, this.playerSprite, grip);
 
     // Ground/platform contact shadow (widens cleanly when downed on snow, stays anchored below jumps!)
     this.playerShadow.clear();
@@ -1860,7 +1906,13 @@ export class HD2DRenderer {
       } else if (pr.kind === 'grenade') {
         const sScale = Math.max(0.35, 1 - pr.alt / 220);
         g.ellipse(pr.x, pr.z + 1, 9 * sScale, 3.2 * sScale).fill({ color: 0x05080f, alpha: 0.45 });
-        g.circle(pr.x, py, 6).fill(0x4a6644).stroke({ color: 0x11171a, width: 1.5 });
+        const icon = nightCombat(world) && this.textures.get('item_grenade');
+        if (icon) {
+          // Graphics.texture inherits fill alpha. Reset it after the ground shadow.
+          g.setFillStyle(0xffffff).texture(icon, 0xffffff, pr.x-9, py-9, 18, 18);
+        } else {
+          g.circle(pr.x, py, 6).fill(0x4a6644).stroke({ color: 0x11171a, width: 1.5 });
+        }
         if (Math.floor(this.animClock * 16) % 2 === 0) {
           g.circle(pr.x, py - 3, 2.5).fill(0xff3b30);
         }
@@ -1917,6 +1969,10 @@ export class HD2DRenderer {
 
     // Aim laser guide line in world space when aiming
     const p = world.player;
+    if (p.aiming && !p.dead && nightCombat(world) && equippedGear(world) === 'grenade' &&
+        !world.falling && p.actionPose?.kind !== 'throw') {
+      drawThrowGuide(g, world, this.heldGrenade, this.playerSprite);
+    }
     if (!nightCombat(world) && p.aiming && !p.dead) {
       const sx = p.x + Math.cos(p.aimAngle) * 20;
       const sy = p.y - 52 + Math.sin(p.aimAngle) * 20;
@@ -2144,7 +2200,8 @@ export class HD2DRenderer {
     const cg = this.crosshairGraphics;
     cg.clear();
     if (p.aiming && !p.dead && !pit) {
-      const nightSight = nightCombat(world) && world.getEquippedWeapon().type === 'ranged';
+      const nightSight = nightCombat(world) &&
+        (world.getEquippedWeapon().type === 'ranged' || equippedGear(world) === 'grenade');
       const cx = (p.x + p.aimOffsetX - camX) * zoom;
       const cy = (p.y - 52 + p.aimOffsetY - camY) * zoom;
       const distance = Math.max(0, Math.hypot(p.aimOffsetX, p.aimOffsetY) - 34);

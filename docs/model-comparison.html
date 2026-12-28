@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>扣轨蟹选型与家具对照 · Frostleaf Survival 开发志</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./assets-site/site.css">
+<style>
+main,nav{width:min(1160px,92%);margin:auto}
+body{font-size:14px;padding-bottom:52px}
+nav,.tools,.line,.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--border);padding:15px 0;margin-bottom:30px}
+nav a,summary{color:var(--text-dim)}nav a:hover,summary:hover{color:white}
+nav a:first-child{font:700 13px var(--mono);letter-spacing:1px;color:var(--text);margin-right:auto}
+nav b{color:#ff5662}
+.page-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:20px}
+.intro{flex:1 1 410px}.page-hero h1{margin:10px 0 14px}
+.hero-kicker{color:#ff626b}.page-hero .lead{line-height:1.85}
+.reference{position:relative;flex:0 1 365px;max-width:100%;background:linear-gradient(180deg,#18212e,#253243 79%,#131922 79%);height:168px;overflow:hidden}
+.reference img{position:absolute;width:130.56px;height:130.56px;bottom:28.86px}
+.reference img:first-child{left:12%}.reference img+img{right:10%}
+.reference:after{content:"";position:absolute;bottom:35px;width:100%;border-top:1px solid #8597a5}
+.reference small{position:absolute;bottom:7px;width:100%;text-align:center;color:#bfccdc}
+.tools{justify-content:space-between;margin:12px 0}.line{gap:6px}
+button{background:var(--surface);border:1px solid var(--border-strong);color:var(--text-dim);padding:6px 13px;font:inherit;cursor:pointer}
+button:hover{color:white}button[aria-pressed=true]{border-color:#fb616a;color:#fff;background:var(--red-soft)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+article{min-width:0;background:var(--surface);border:1px solid var(--border);border-top:2px solid #485363}
+article.pick{border-top-color:var(--red)}
+.head{padding:12px 15px;justify-content:space-between}
+.head strong{font:700 17px var(--mono)}.tag{font-size:12px;color:var(--text-dim)}.pick .tag{color:#ff8189}
+.sample{display:grid;place-items:center;overflow:auto;background-color:#1b2531;background-image:repeating-conic-gradient(#ffffff08 0 25%,transparent 0 50%);background-size:20px 20px}
+.light .sample{background:#f2f3f5}
+.sample:focus-visible{outline:2px solid var(--amber);outline-offset:-3px}
+.raw{height:224px;position:relative;overflow:hidden}
+.raw img{position:absolute;top:50%;left:50%}
+.raw img{display:block;max-width:none}
+.info{padding:12px 15px 4px}
+.meta,small{font:12px/1.6 var(--mono);color:var(--text-dim)}
+.meta{margin-bottom:8px;color:#e6bf76}
+.note{margin:12px 0 0;font-size:13px}
+details{border:1px solid var(--border);margin-top:14px;background:var(--surface)}
+summary{cursor:pointer;padding:12px 16px}
+.inside{padding:0 16px 14px;overflow-wrap:anywhere}
+code{overflow-wrap:anywhere}
+.furniture{grid-template-columns:repeat(4,minmax(0,1fr))}
+.furniture .sample{height:118px}
+.furniture .info{font-size:13px;padding-bottom:13px;color:var(--text-dim)}
+.furniture img{max-width:none}
+.furniture .head{gap:4px}
+.furniture.wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+#objects{margin-top:18px;display:flex;flex-wrap:wrap;justify-content:space-evenly;background:var(--surface);padding:20px 8px;gap:16px}
+figure{margin:0;text-align:center;min-width:120px}
+figure a{display:flex;height:116px;justify-content:center;align-items:end}
+figcaption{margin-top:10px;color:var(--text-dim)}
+@media(max-width:980px){.furniture{grid-template-columns:repeat(2,minmax(0,1fr))}.page-hero .reference{flex-basis:310px}}
+@media(max-width:949px){.grid:not(.furniture),.furniture.wide{grid-template-columns:1fr}}
+@media(max-width:775px){.grid{grid-template-columns:1fr}.page-hero .reference{flex:auto}.page-hero h1{font-size:26px}nav{gap:8px}nav a:first-child{width:100%}.raw{height:218px}}
+</style>
+</head>
+<body>
+<nav><a href="./index.html"><b>■</b> FROSTLEAF / 开发志</a><a href="#crab">扣轨蟹</a><a href="#archive">历史家具</a><a href="#props">沿线道具</a><a href="./assets.html">场景与素材 ↗</a></nav>
+<main>
+<header class="page-hero">
+<div class="intro">
+<div class="hero-kicker">WHITE LINE // ART DIRECTION · 白线末班车</div>
+<h1>扣轨蟹的双钳，缩小后还看得清吗？</h1>
+<p class="lead">本轮采用 <strong>ImageGen</strong>。缩到约 92 像素宽，张开的钳口、琥珀灯眼和覆雪锅炉壳依然分明。侧面轮廓把冲撞方向指向右侧，也给蓄力动作留出了抬钳空间。</p>
+</div>
+<div class="reference">
+<img src="./img/model-comparison/idle_0.png" alt="霜叶基础装">
+<img src="./img/model-comparison/clacker_idle.png" alt="扣轨蟹游戏待机帧">
+<small>游戏定稿 · 1×　霜叶 106.6 px 高 / 蟹 54.6 px 高</small>
+</div>
+</header>
+<section id="crab">
+<div class="tools">
+<div class="line" id="zoom" role="group" aria-label="扣轨蟹显示大小"><button data-key="1">实机等宽 1×</button><button data-key="2">2×</button><button data-key="3">3×</button><button data-key="fit">完整原图</button></div>
+<div class="line" id="back" role="group" aria-label="查看透明通道"><button data-key="dark">深色棋盘</button><button data-key="light">浅色底</button></div>
+</div>
+<div class="grid" id="candidates"></div>
+<p id="method" class="note" aria-live="polite"></p>
+<p class="note">点击图片可在新标签查看原文件。切换底色只影响透明区域。ImageGen 有 760,698 个完全透明像素，约占 48.36%。另两张为不透明 RGB，近白背景会随图保留。</p>
+<details>
+<summary>核查提示词、原始参数与测量方式</summary>
+<div class="inside">
+<p>三张共用下列主体描述。ImageGen 末句为 <code>Transparent background.</code>，本地两张为 <code>Plain white background.</code>。背景要求不同，不能据此判断模型的透明输出能力。</p>
+<p lang="en">Original 2.5D HD pixel-art survival game sprite of a compact mutant railway crab, right-facing full body strict side profile. Domed steel-blue boiler shell with small worn ochre railway safety stripes, a single warm amber lamp eye, two large folded rail-clamp pincers and six short dark jointed feet. Chunky silhouette, hand-placed clean pixel clusters, dark ink outline, light snow rim at top. Cute but menacing, worn industrial arctic scavenger. Isolated and centered, feet aligned, no floor or cast shadow, no scenery, no text, no logo, full claws and legs in frame.</p>
+<p>本地两份记录均为单次运行，种子 27712、CFG 1，原始记录可直接打开 <a class="inline-link" href="./img/model-comparison/krea2.json">Krea 2 JSON</a> 与 <a class="inline-link" href="./img/model-comparison/moss.json">MOSS JSON</a>。ImageGen 没有可核查的种子、步数或耗时。样本每种仅一张，不作速度或综合排名。</p>
+<p>三个候选依次来自 <code>assets_raw/white_line_compare/{imagegen,krea2,moss}.png</code>。ImageGen 用 α &gt; 128、本地两图用任一 RGB 通道 &lt; 200 估算主体外框。按半开区间分别为 [49,84,1509,941]、[31,175,737,672]、[6,119,766,565]。等宽模式只裁视窗，不改原图像素。</p>
+<p>游戏图 <code>public/assets/white_line_creatures/clacker_idle.png</code> 的可见外框为 181 × 107。按 <code>src/engine/renderer.ts</code> 的 0.51 缩放、脚底锚点 242/256 与纵深系数 1 计算，显示约 92.3 × 54.6 CSS 像素。上方对照使用正式贴图，候选按定稿宽度模拟，保留各自宽高比。</p>
+</div></details>
+</section>
+<section id="archive">
+<h2>旧批次复盘 · 一张床和一张桌</h2>
+<p>2026-12-26 的静物库保留了 Nano Banana 3、Krea 2 与 MOSS 的切片。ImageGen 是后来同板补绘的现行版本。四方题材相同，提示词、批次与后处理不同。<strong>本轮未调用 Nano Banana。</strong></p>
+<div class="tools"><div id="kind" class="line" role="group" aria-label="选择家具"><button data-key="bed">行军床</button><button data-key="table">木桌</button></div><div id="factor" class="line" role="group" aria-label="家具显示大小"><button data-key="1">实机等宽 1×</button><button data-key="2">2×</button><button data-key="fit">完整切片</button></div></div>
+<div class="grid furniture" id="furniture"></div>
+<p class="note" id="historyNote"></p>
+<details><summary>历史样本与参数出处</summary><div class="inside">
+<p>早期切片位于 <code>public/still_life_compare/{nanobanana,krea2,moss}/{bed,table}.png</code>，计时来自同目录 <code>manifest.json</code>。Nano Banana 使用两张不同的图集，未记录单件耗时。</p>
+<p>历史脚本 <code>scripts/run_still_life_benchmark.py</code> 里 Krea 2 使用英文、8 步、CFG 1，MOSS 使用中文、10 步、CFG 1、Turbo 1。这些是脚本配置。旧图未附逐张种子回执。现行 <code>public/assets/props/{bed,table}.png</code> 使用原生透明的 ImageGen 图集，提示词与导出数据见 <a class="inline-link" href="./white_line_props.md">素材记录</a>。</p>
+</div></details>
+</section>
+<section id="props"><h2>沿线三件交互物与两位当事人</h2>
+<p>两张内置 ImageGen 图集分别导出三件交互物和两张人物肖像。道具按纵深系数 1 显示，肖像统一缩至 112 像素供检查。</p>
+<div id="objects"></div>
+<details><summary>回水阀的左侧管孔 · 80 × 92 实机尺寸复核</summary>
+<div class="inside line"><figure><img src="./img/model-comparison/pump_valve-before.png" width="80" height="92" alt="左管孔残白"><figcaption>修正前</figcaption></figure><figure><img src="./img/model-comparison/pump_valve.png" width="80" height="92" alt="左管孔已透明"><figcaption>修正后</figcaption></figure><p>仅清除左侧弯管内的 898 个残白像素，保留外缘积雪和金属高光。</p></div></details>
+<p class="note"><a href="./white_line_props.md" class="inline-link">查看原始提示词、图集路径与导出规格 ↗</a></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const base='./img/model-comparison/';
+const data=[
+ ['imagegen','ImageGen','入选 · 透明','1536 × 1024 · RGBA',[49,84,1509,941],'钳口与身体间保留空隙，雪沿、锈色和黄漆与旧电车呼应。可直接在深色路面检查边缘。'],
+ ['krea2','Krea 2','本地 · 近白底','768 × 768 · 8 步 · 30.7 s',[31,175,737,672],'大色块让外轮廓醒目。靠前的一只钳子遮住另一只，缩小后不易读出双钳张开的动作。'],
+ ['moss','MOSS','本地 · 近白底','768 × 768 · 10 步 · Turbo 1 · 33.4 s',[6,119,766,565],'灯眼和警示条醒目，机械结构清楚。身体略朝向观众，两钳前后错位，最右钳尖接近画布边缘。']
+];
+const state={zoom:'3',back:'dark',kind:'bed',factor:'1'};
+function card(root,src,title,tag,pick,raw){
+ const el=document.createElement('article');
+ if(pick)el.className='pick';
+ el.innerHTML='<div class="head"><strong>'+title+'</strong><span class="tag">'+tag+'</span></div><a class="sample" target="_blank" rel="noopener"><img></a><div class="info"></div>';
+ const a=el.querySelector('a'),im=a.firstChild;
+ a.href=im.src=base+src+'.png';im.alt=title+' · '+(raw?'扣轨蟹':state.kind==='bed'?'行军床':'木桌');
+ if(raw)a.classList.add('raw');
+ root.append(el);return el;
+}
+function size(el,mode,box,target){
+ const a=el.querySelector('a'),im=a.firstChild;
+ if(!im.naturalWidth)return;
+ const [l,t,r,b]=box;
+ const fit=mode==='fit';
+ const scale=fit?Math.min((a.clientWidth-12)/im.naturalWidth,(a.clientHeight-8)/im.naturalHeight):target*Number(mode)/(r-l);
+ im.style.width=im.naturalWidth*scale+'px';
+ im.style.height=im.naturalHeight*scale+'px';
+ im.style.clipPath=fit?'none':'inset('+[t,im.naturalWidth-r,im.naturalHeight-b,l].map(v=>v*scale+'px').join(' ')+')';
+ im.style.transform=el.querySelector('.raw')?'translate('+(-(fit?im.naturalWidth:r+l)*scale/2)+'px,'+(-(fit?im.naturalHeight:b+t)*scale/2)+'px)':'none';
+}
+function layout(){
+ [...$('candidates').children].forEach((el,i)=>size(el,state.zoom,data[i][4],181*.51));
+ $('method').textContent=state.zoom==='fit'?'完整原图按框缩放，保留画布边距，便于检查构图。':'主体等宽约 '+(181*.51*Number(state.zoom)).toFixed(1)+' px，按原比例显示。近白底保留，未抠图。';
+ const k=state.kind==='bed';
+ $('furniture').classList.toggle('wide',k && state.factor==='2');
+ [...$('furniture').children].forEach(el=>{
+   const im=el.querySelector('img'),w=im.naturalWidth,h=im.naturalHeight;
+   el.querySelector('a').style.height=state.factor==='2'?'210px':'118px';
+   size(el,state.factor,[0,0,w,h],k?192:106.2);
+ });
+}
+function furniture(){
+ const k=state.kind==='bed',root=$('furniture');root.replaceChildren();
+ const items=[['nanobanana-','Nano Banana 3','旧图集'],['krea2-','Krea 2',k?'7.4 s':'6.1 s'],['moss-','MOSS',k?'7.3 s':'4.9 s'],['','ImageGen','现行']];
+ for(const [pre,name,tag] of items){
+  const el=card(root,pre+state.kind,name,tag,!pre,false),im=el.querySelector('img');
+  im.onload=()=>{el.querySelector('.info').textContent=im.naturalWidth+' × '+im.naturalHeight+' px · 透明切片';layout()};
+ }
+ $('historyNote').textContent=k?'等宽按现行画布 192 px 比较。现行床架低而长，枕头与补丁能标出头尾，正式尺寸 192 × 59.25 px。':'等宽按现行画布 106.2 px 比较。现行桌的抽屉和桌面书本让它与普通置物架容易区分，正式尺寸 106.2 × 43.2 px。';
+}
+for(const [id,title,tag,meta,,description] of data){
+ const el=card($('candidates'),id,title,tag,id==='imagegen',true);
+ el.querySelector('.info').innerHTML='<div class="meta">'+meta+'</div><p>'+description+'</p>';
+ el.querySelector('img').onload=layout;
+}
+for(const [id,title,w,h] of [['ticket_desk','打票台',76,83],['pump_valve','回水阀',80,92],['signal_radio','发报机',89,107],['cenmao','岑铆 · 轨道工',112,112],['chiyin','迟音 · 报务员',112,112]]){
+ const url=base+id+(w===112?'.webp':'.png');
+ $('objects').insertAdjacentHTML('beforeend','<figure><a target="_blank" rel="noopener" href="'+url+'"><img src="'+url+'" width="'+w+'" height="'+h+'" alt="'+title+'"></a><figcaption>'+title+'</figcaption></figure>');
+}
+for(const key in state){
+ const buttons=[...$(key).children];
+ function update(){buttons.forEach(b=>b.setAttribute('aria-pressed',String(state[key]===b.dataset.key)))}
+ for(const b of buttons)b.onclick=()=>{
+  state[key]=b.dataset.key;update();
+  if(key==='kind')furniture();
+  document.body.classList.toggle('light',state.back==='light');
+  layout();
+ };
+ update();
+}
+furniture();layout();
+window.addEventListener('resize',layout);
+</script>
+</body>
+</html>

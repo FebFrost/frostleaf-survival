@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { SurvivalContext } from '../src/firstNight/contracts';
+import { MemoryStorage } from '../src/core/save';
+import { InputManager } from '../src/engine/input';
+import { FirstNightWorld } from '../src/firstNight/world';
+import { SNOW_ID, type SurvivalContext } from '../src/firstNight/contracts';
 import {
   coldSpeed, createSurvival, eatFood, FOOD_HEAL, hungerBand, stepRecovery,
   stepSurvival, temperatureBand, temperatureTrend,
@@ -110,16 +113,17 @@ describe('First Night survival', () => {
     expect(stepSurvival(s, field, 0.1)).toBe(4);
   });
 
-  it('counts rest across small steps without drifting by a frame', () => {
-    for (const fps of [20, 60, 144]) {
-      const s = createSurvival();
-      const pulses: number[] = [];
-      for (let i = 1; i <= fps * 19; i++) {
-        stepSurvival(s, room, 1 / fps);
-        if (stepRecovery(s, false, false, 30, 1 / fps)) pulses.push(i / fps);
+  it.each([20, 60, 144])('does not heal or spend extra hunger while idle at %i fps', fps => {
+    for (const ctx of [room, { ...field, coat: true }, { ...field, fire: true }]) {
+      const s = { ...createSurvival(), restSeconds: 12.999 };
+      let healed = 0;
+      for (let i = 0; i < fps * 120; i++) {
+        stepSurvival(s, ctx, 1 / fps);
+        healed += stepRecovery(s, false, false, 30, 1 / fps);
       }
-      expect(pulses).toEqual([13, 16, 19]);
-      expect(s.hunger).toBeCloseTo(85 - 19 * 0.12 - 9);
+      expect(healed).toBe(0);
+      expect(s.restSeconds).toBe(0);
+      expect(s.hunger).toBeCloseTo(85 - 120 * 0.12);
     }
   });
 
@@ -138,29 +142,63 @@ describe('First Night survival', () => {
     expect(damage({ ...field, fire: true, blizzard: true, intensity: 2 })).toBe(0);
   });
 
-  it('resumes a partial rest and interrupts on movement or damage', () => {
-    const s = createSurvival();
-    expect(stepRecovery(s, false, false, 20, 12.9)).toBe(0);
-    const loaded = JSON.parse(JSON.stringify(s));
-    expect(stepRecovery(loaded, false, false, 20, 0.1)).toBe(5);
-    expect(stepRecovery(loaded, false, false, 15, 3)).toBe(5);
-    expect(loaded.hunger).toBe(79);
-    expect(stepRecovery(loaded, true, false, 10, 1)).toBe(0);
-    expect(stepRecovery(loaded, false, false, 10, 12)).toBe(0);
-    expect(stepRecovery(loaded, false, true, 14, 1)).toBe(0);
-    expect(stepRecovery(loaded, false, false, 14, 12)).toBe(0);
-    expect(loaded.hunger).toBe(79);
+  it.each([0, 24, 25, 60, 100])('discards legacy idle time at hunger %i', hunger => {
+    const s = { ...createSurvival(), hunger, restSeconds: 12.99 };
+    expect(stepRecovery(s, false, false, 20, 0.01)).toBe(0);
+    expect(stepRecovery(s, false, false, 20, 3600)).toBe(0);
+    expect(s.restSeconds).toBe(0);
+    expect(s.hunger).toBe(hunger);
   });
 
-  it('charges only for effective healing and blocks it only at low satiety', () => {
+  it('applies outdoor frost damage without idle healing or extra hunger drain', () => {
+    const w = new FirstNightWorld(new MemoryStorage());
+    const idle = new InputManager().sampleAndReset();
+    w.startNew(1217);
+    w.enterZoneImmediate(SNOW_ID, 545, w.zones[SNOW_ID].floorY);
+    expect(w.nearFire).toBe(false);
+    w.player.hp = 60;
+    for (let i = 0; i < 20 * 20; i++) w.step(0.05, idle);
+    expect(w.player.hp).toBe(60);
+    w.night.survival.temperature = 32;
+    for (let i = 0; i < 20 * 10; i++) w.step(0.05, idle);
+    expect(w.player.hp).toBe(52);
+    expect(w.night.survival.hunger).toBeCloseTo(85 - 30 * 0.12);
+  });
+
+  it('keeps a wounded player at the fire from healing after loading a near-tick save', () => {
+    const w = new FirstNightWorld(new MemoryStorage());
+    const idle = new InputManager().sampleAndReset();
+    w.startNew(1217);
+    const fire = w.zones.fn_watch.objects.find(o => o.kind === 'fire')!;
+    w.enterZoneImmediate('fn_watch', fire.x, fire.z);
+    w.player.hp = 30;
+    Object.assign(w.night.survival, { temperature: 34, restSeconds: 12.99 });
+    expect(w.saveManual()).toBe(true);
+    w.startNew(42);
+    expect(w.continueGame('manual')).toBe(true);
+    expect(w.nearFire).toBe(true);
+    for (let i = 0; i < 20 * 60; i++) w.step(0.05, idle);
+    expect(w.player.hp).toBe(30);
+    expect(w.night.survival.temperature).toBeCloseTo(38.5);
+    expect(w.night.survival.hunger).toBeCloseTo(85 - 60 * 0.12);
+
+    w.night.food = 1;
+    expect(w.eat()).toBe(true);
+    expect(w.player.hp).toBe(30 + FOOD_HEAL);
+    w.inventory.addItem('medicine', 1);
+    expect(w.useQuickHeal()).toBe(true);
+    expect(w.player.hp).toBe(30 + FOOD_HEAL + 45);
+  });
+
+  it('preserves hunger bands and food benefits', () => {
     const s = createSurvival();
     expect(hungerBand(s)).toBe('full');
     expect(stepRecovery(s, false, false, 0, 40)).toBe(0);
     expect(s.hunger).toBe(85);
     s.hunger = 25;
     expect(hungerBand(s)).toBe('normal');
-    expect(stepRecovery(s, false, false, 2, 20)).toBe(2);
-    expect(s.hunger).toBe(22);
+    stepSurvival(s, room, 25);
+    expect(s.hunger).toBeCloseTo(22);
     expect(hungerBand(s)).toBe('hungry');
     expect(stepRecovery(s, false, false, 20, 40)).toBe(0);
     expect(coldSpeed(s)).toBe(1);

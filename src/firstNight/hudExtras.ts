@@ -1,7 +1,9 @@
-import { settings } from '../engine/settings';
 import type { WeaponId } from '../core/types';
 import type { FirstNightWorld } from './world';
-import { equippedId, equipWeapon, handWeapon, NIGHT_WEAPONS } from './combat';
+import { cycleGear, equippedGear, gearSlots, type NightGear } from './combat';
+import { NIGHT_ITEM_NAMES } from './pickupReceipt';
+import { ITEM_DEFS } from '../data/items';
+import { keyLabel } from '../engine/settings';
 import { FROST_THRESHOLD, hungerBand, temperatureTrend } from './survival';
 import type { SurvivalState } from './contracts';
 import './hudExtras.css';
@@ -63,33 +65,37 @@ export function updateTemperature(root:HTMLElement, state:SurvivalState) {
   gauge.setAttribute('aria-valuetext',freezing ? '冻伤 '+label : label);
 }
 
-export function foodPill(count:number) {
-  if (!count) return '';
-  const shortcut = settings.resolve('KeyT') ? '' : 'T';
-  return `<button class="micro-pill" id="btn-quick-food" title="吃口粮${shortcut ? ' [T]' : ''}">
-    ${shortcut ? '<span class="k">T</span>' : ''}口粮<span class="c">${count}</span></button>`;
-}
-
 // Match the canvas wheel cycle, including bare hands even after all slots fill.
 export function nightDock(world: FirstNightWorld) {
-  const id = equippedId(world);
-  const cycle = [null, ...world.night.weapons];
+  const id = equippedGear(world);
+  const slots = gearSlots(world);
+  const cycle = [null, ...slots.filter(item => item !== null)];
   const index = cycle.indexOf(id);
   const adjacent = (dir:number) => cycle[(index + dir + cycle.length) % cycle.length];
-  const hand = id && handWeapon(world,'main') === id ? '主手' : id && handWeapon(world,'off') === id ? '副手' : '';
+  // Wheel-selected fists can share the last slot index with a bound weapon.
+  const slot = world.player.weaponSlot;
+  const key = keyLabel(`Digit${slot}`);
   return {
-    id, hand,
+    id, name: id ? NIGHT_ITEM_NAMES[id] : '徒手',
+    slotLabel: slots[slot-1] !== id ? '' : key === String(slot) ? key : `${slot}·${key}`,
+    grenades: id === 'grenade' ? world.inventory.getCount(id) : 0,
     prev: adjacent(-1), next: adjacent(1),
     scroll(delta:number) {
-      if (delta && cycle.length > 1 && !world.player.dead) equipWeapon(world,adjacent(Math.sign(delta)));
+      cycleGear(world,delta);
     },
   };
 }
 
-export function nightIcon(icon:(id:WeaponId)=>HTMLImageElement, id:WeaponId|null) {
+export function nightIcon(icon:(id:WeaponId)=>HTMLImageElement, id:NightGear|null) {
+  if (id === 'grenade') {
+    const img = document.createElement('img');
+    img.src = ITEM_DEFS.grenade.icon;
+    img.alt = NIGHT_ITEM_NAMES[id];
+    return img;
+  }
   if (id) {
     const img = icon(id);
-    img.alt = NIGHT_WEAPONS[id].name;
+    img.alt = NIGHT_ITEM_NAMES[id];
     return img;
   }
   const fist = document.createElement('span');

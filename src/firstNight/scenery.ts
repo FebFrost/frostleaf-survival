@@ -2,6 +2,7 @@ import { target } from './rangeTarget';
 import { controlCable } from './controlCable';
 import { trailSign } from './trailSign';
 import { edgeSign } from './edgeSign';
+import { closedEdges } from './closedEdges';
 import { hearthArt } from './hearthArt';
 import { timber } from './hallBarrier';
 import { timberArt } from './timberArt';
@@ -283,6 +284,46 @@ export class NightScenery {
 
     const floor = l.ground.addChild(new Container());
     this.roots.push(floor);
+    for (const edge of closedEdges(zone)) {
+      // Feet in the right-facing painting are (34,635), (116,414), (188,280).
+      // Match the full lane in one uniform projection, mirrored at the root
+      // so an asynchronously loaded texture cannot reset the horizontal flip.
+      const dir = edge.side === 'right' ? 1 : -1;
+      const root = place(edge.nearX, edge.zMax, 0, { plane: 'back', scale: edge.scale });
+      root.label = edge.box.id;
+      root.scale.x *= dir;
+      // Above the back-wall facade, below every reachable player foot.
+      root.zIndex = edge.zMin - .5;
+      const fence = nightSprite(root, 'edge_fence', 220, 652);
+      fence.anchor.set(34 / 220, 635 / 652);
+      const shade = pen(floor);
+      shade.position.copyFrom(root.position);
+      shade.scale.copyFrom(root.scale);
+      line(shade, [0, 0, 82, -221, 154, -355], 0x071021, 6);
+      shade.alpha = .35;
+      for (const [x, y, width] of [[0, 0, 36], [82, -221, 27], [154, -355, 25]]) {
+        shade.ellipse(x, y, width, 7).fill(0x071021);
+      }
+    }
+    if (zone.id === 'fn_woods') {
+      // Separate feet let the waist clear the taller branches before the boots
+      // clear the low ones. Shadows stay on the snow, behind all actors.
+      const bush = l.tex('prop_bush');
+      const shadows = pen(floor);
+      for (const [x, z, height, facing] of [
+        [310, 575, 54, 1], [324, 585, 42, -1],
+        [815, 572, 51, -1], [802, 583, 40, 1],
+        [1507, 574, 55, -1], [1534, 583, 36, 1],
+      ]) {
+        const root = place(x, z);
+        root.label = 'woods-shrub';
+        const width = height * 157 / 112;
+        const leaves = art(root, bush, 0, 0, width, height);
+        leaves.anchor.y = 110 / 112;
+        leaves.scale.x *= facing;
+        shadows.ellipse(x, z, width * root.scale.x * .37, 5).fill({ color: 0x081621, alpha: .32 });
+      }
+    }
     const light = (x: number, y: number, radius: number, color: number, intensity: number) => {
       const source: LightDef = { x, y, radius, color, intensity };
       l.lights.push(source);

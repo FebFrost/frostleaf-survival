@@ -4,6 +4,7 @@ import type { LightDef } from '../src/core/types';
 import { MemoryStorage } from '../src/core/save';
 import { StillLifeEffects } from '../src/engine/stillLifeEffects';
 import { FirstNightWorld } from '../src/firstNight/world';
+import { assignGear } from '../src/firstNight/combat';
 import { NightScenery } from '../src/firstNight/scenery';
 
 vi.mock('../src/firstNight/sceneArt', () => ({
@@ -72,8 +73,7 @@ it.each([290, 1810])('shows one fresh drop at %i through break, scene rebuild an
   const { w, depth, lights, draw, scenery } = scene('fn_timber');
   w.enterZoneImmediate('fn_timber', x - 70, 520);
   w.night.weapons.push('axe');
-  w.player.weaponSlot = 1;
-  w.player.unarmed = false;
+  expect(assignGear(w,1,'axe')).toBe(true);
   const stack = (depth.getChildrenByLabel('chop_pile', true) as Sprite[])
     .find(sp => sp.parent!.parent!.x === x)!;
   const foot = stack.parent!.parent!;

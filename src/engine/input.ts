@@ -31,11 +31,13 @@ export class InputManager {
   get uiBlocked() { return this.blocked; }
   set uiBlocked(value: boolean) {
     this.blocked = value;
-    if (value) {
-      this.keysDown.clear();
-      this.leftHeld = this.rightHeld = false;
-      this.sampleAndReset();
-    }
+    if (value) this.clearInput();
+  }
+
+  clearInput() {
+    this.keysDown.clear();
+    this.leftHeld = this.rightHeld = false;
+    this.sampleAndReset();
   }
 
   onToggleInventory?: () => void;
@@ -110,11 +112,6 @@ export class InputManager {
 
     window.addEventListener('keyup', (e) => {
       this.keysDown.delete(settings.resolve(e.code));
-    });
-
-    window.addEventListener('blur', () => {
-      this.keysDown.clear();
-      this.leftHeld = this.rightHeld = false;
     });
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());

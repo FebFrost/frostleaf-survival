@@ -1,6 +1,10 @@
 (() => {
   const NAV_ITEMS = [
     { id: 'index', href: './index.html', title: '更新日志', en: 'CHANGELOG', icon: '<path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" fill="none"/>' },
+    { id: 'first-night', href: './first-night.html', title: '第一夜', en: 'NEW STORY', icon: '<path d="M19 16A9 9 0 0 1 8 4a9 9 0 1 0 11 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' },
+    { id: 'main-story', href: './main-story.html', title: '原型主线总图', en: 'STORY', icon: '<path d="M3 6h12a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h13m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>' },
+    { id: 'lineage', href: './lineage.html', title: '游戏设计谱系', en: 'LINEAGE', icon: '<path d="M5 6v12h5M5 12h12V6m0 6v6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 3h6v5H2zm12 0h6v5h-6zm0 13h6v5h-6zM7 16h5v5H7z" fill="currentColor"/>' },
+    { id: 'model-comparison', href: './model-comparison.html', title: '模型对比', en: 'MODELS', icon: '<path d="M12 3 3 8v9l9 5 9-5V8zM3 8l9 5 9-5m-9 5v9" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
     { id: 'animation', href: './animation.html', title: '动画系统', en: 'ANIMATION', icon: '<rect x="3" y="5" width="18" height="14" stroke="currentColor" stroke-width="1.8" fill="none"/><polygon points="10,9 16,12 10,15" fill="currentColor"/>' },
     { id: 'ui', href: './ui.html', title: 'UI 与视觉', en: 'UI / HUD', icon: '<rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="1.8" fill="none"/><line x1="3" y1="9" x2="21" y2="9" stroke="currentColor" stroke-width="1.5"/><line x1="9" y1="9" x2="9" y2="20" stroke="currentColor" stroke-width="1.5"/>' },
     { id: 'character', href: './character.html', title: '人物与双皮肤', en: 'CHARACTER', icon: '<circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.8" fill="none"/>' },
@@ -35,13 +39,13 @@
         <div class="brand-title">FROSTLEAF SURVIVAL</div>
         <div class="brand-sub">
           <span>HD-2D 重制开发志</span>
-          <span class="ver-pill">v2.3</span>
+          <span class="ver-pill">白线末班车</span>
         </div>
       </div>
       <div class="nav-section-label">Documentation</div>
       <ul class="nav-list">${navHtml}</ul>
       <div class="sidebar-foot">
-        <a class="side-btn primary" href="./play/" target="_blank" rel="noopener">
+        <a class="side-btn primary" href="${location.pathname.startsWith('/docs/') ? '../' : './play/'}" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20" fill="currentColor"/></svg>
           <span>在线试玩 Demo</span>
         </a>

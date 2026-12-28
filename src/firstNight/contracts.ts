@@ -22,6 +22,7 @@ export interface SurvivalContext {
   outdoor:boolean; blizzard:boolean; coat:boolean; fire:boolean; night:number; sprint:boolean; intensity:number;
 }
 export interface NightState {
+  gearSlots?: (WeaponId|'grenade'|null)[];
   unreadItems?:NightItem[];
   seed:number; flags:Record<string,boolean>; damage:Record<string,number>;
   weapons:WeaponId[]; hasCoat:boolean; coat:boolean; food:number; survival:SurvivalState;

@@ -14,7 +14,8 @@ import type { GameEvent, MonsterKind } from '../core/types';
 import type { GameWorld } from '../core/world';
 import type { SoundEngine } from '../engine/audio';
 import { preloadWeaponIcons } from './weaponIcons';
-import { dawnCountdown, foodPill, nightDock, nightIcon, nightObjective, survivalNotice, temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
+import { dawnCountdown, nightDock, nightIcon, nightObjective, survivalNotice, temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
+import { ItemFeed } from '../firstNight/itemFeed';
 import { AMMO_NAMES } from '../firstNight/combat';
 import { mountBag } from './bag';
 import { mountNightBag } from '../firstNight/nightBag';
@@ -75,6 +76,7 @@ export class HudController {
   titleOpen = true;
   private titleStudy = new URLSearchParams(location.search).get('titleStudy');
   activeModal: ModalKind = null;
+  private autoPaused = false;
   private invTab: 'bag' | 'quests' | 'saves' = 'bag';
   private selectedBagIndex = 0;
 
@@ -98,6 +100,7 @@ export class HudController {
   private lastHudHash = '';
   private lastNightLock: 'falling' | 'dead' | null = null;
   private readonly worksGuide = new WorksGuide();
+  readonly itemFeed = new ItemFeed();
 
   private get nightLock() {
     if (this.firstNight?.falling) return 'falling';
@@ -283,6 +286,7 @@ export class HudController {
   }
 
   private enterNight(): void {
+    this.autoPaused = false;
     this.sound.unlock();
     this.sound.play('ui_click', 0.5);
     this.unreadQuestIds.clear();
@@ -310,6 +314,7 @@ export class HudController {
     for (const ev of events) {
       const p = ev.payload ?? {};
       if (ev.type === 'toast') {
+        if (this.firstNight && this.itemFeed.receive(this.firstNight.night,p)) continue;
         this.pushToast(keyHints(String(p.text ?? '')));
       } else if (ev.type === 'quest_received') {
         const qid = String(p.questId ?? '');
@@ -363,6 +368,12 @@ export class HudController {
     }, 3400);
   }
 
+  pauseOnFocusLoss(): void {
+    if (this.isBlocked()) return;
+    this.autoPaused = true;
+    this.openModal('pause');
+  }
+
   openModal(kind: ModalKind): void {
     if (this.titleOpen) return;
     if (this.nightLock && (kind === 'map' || kind === 'inventory')) return;
@@ -376,6 +387,8 @@ export class HudController {
   }
 
   closeModal(): void {
+    if (this.autoPaused && this.activeModal === 'inventory') return this.openModal('pause');
+    this.autoPaused = false;
     this.activeModal = null;
     this.modalRoot.innerHTML = '';
     this.notifyBlocking();
@@ -383,6 +396,7 @@ export class HudController {
   }
 
   toggleInventory(defaultTab: 'bag' | 'quests' | 'saves' = 'bag'): void {
+    if (this.autoPaused && defaultTab !== 'saves') return;
     if (this.titleOpen) return;
     if (this.activeModal === 'inventory') this.closeModal();
     else if (!this.nightLock) {
@@ -396,12 +410,14 @@ export class HudController {
   }
 
   toggleMap(): void {
+    if (this.autoPaused) return;
     if (this.titleOpen) return;
     if (this.activeModal === 'map') this.closeModal();
     else this.openModal('map');
   }
 
   toggleDebug(): void {
+    if (this.autoPaused) return;
     if (this.titleOpen) return;
     if (this.activeModal === 'debug') this.closeModal();
     else this.openModal('debug');
@@ -467,8 +483,8 @@ export class HudController {
     const w = this.world.getEquippedWeapon();
     const reserve = w.ammoId ? this.world.inventory.getCount(w.ammoId) : 0;
     const mag = p.mags[w.id] ?? 0;
-    const medCnt = this.world.inventory.getCount('medicine');
-    const grenCnt = this.world.inventory.getCount('grenade');
+    const medCnt = fn ? 0 : this.world.inventory.getCount('medicine');
+    const grenCnt = fn ? 0 : this.world.inventory.getCount('grenade');
     const dr = Math.round(this.world.inventory.getArmorReduction() * 100);
     const clock = this.world.getClockString();
     const night = this.world.getNightFactor() > 0.35;
@@ -505,8 +521,8 @@ export class HudController {
       notifSig,
       fn ? fn.objective : this.world.rail.guide,
       fn ? fn.night.stage : this.world.quests.white_roll.count,
-      fn?.night.home?.zoneId, fn?.night.hasCoat, fn?.night.food, this.nightLock,
-      dock?.id, dock?.hand, dock?.prev, dock?.next,
+      fn?.night.home?.zoneId, fn?.night.hasCoat, this.nightLock,
+      dock?.id, dock?.slotLabel, dock?.prev, dock?.next, dock?.grenades,
       hold && Math.ceil(hold.duration - hold.elapsed),
     ].join('#');
 
@@ -574,9 +590,13 @@ export class HudController {
     const prevSlot = ((((p.weaponSlot - 2) % 4) + 4) % 4 + 1) as 1 | 2 | 3 | 4;
     const nextSlot = (((p.weaponSlot % 4) + 4) % 4 + 1) as 1 | 2 | 3 | 4;
 
-    const handTag = dock?.hand ? `<span class="night-hand">${dock.hand}</span>` : '';
     let weaponMetaHtml = '';
-    if (w.type === 'ranged' && w.magSize) {
+    if (dock?.id === 'grenade') {
+      weaponMetaHtml = `<div class="active-weapon-meta">
+        <div class="night-stock"><span>${dock.name}</span>
+          <strong class="chroma-hud">×${dock.grenades}</strong></div>
+      </div>`;
+    } else if (w.type === 'ranged' && w.magSize) {
       const pipsCount = Math.min(w.magSize, 30);
       let pips = '';
       for (let i = 0; i < pipsCount; i++) {
@@ -587,7 +607,7 @@ export class HudController {
           <div class="ammo-top-line">
             <div><span class="ammo-mag chroma-hud">${mag}</span><span class="ammo-res">/ ${reserve}</span></div>
             <span style="font-family:var(--font-mono);font-size:10px;color:${p.reloading ? '#f5c445' : '#ff4754'};font-weight:800;">${dock && w.ammoId
-              ? `${handTag}<span class="night-ammo">${p.reloading ? '装填中' : AMMO_NAMES[w.ammoId]}</span>`
+              ? `<span class="night-ammo">${p.reloading ? '装填中' : AMMO_NAMES[w.ammoId]}</span>`
               : p.reloading ? 'RELOAD' : w.id.toUpperCase()}</span>
           </div>
           <div class="ammo-pips">${pips}</div>
@@ -596,8 +616,8 @@ export class HudController {
     } else {
       weaponMetaHtml = `
         <div class="active-weapon-meta" style="min-width:86px;">
-          <div class="chroma-hud" style="font-family:var(--font-display);font-size:14px;font-weight:900;color:#ffffff;line-height:1.1;letter-spacing:0.6px;">${w.name}</div>
-          <div style="font-family:var(--font-mono);font-size:9.5px;color:#ff4754;letter-spacing:0.8px;">${dock ? dock.id ? handTag || '近战' : '贴近 · 左键出拳' : w.id === 'crowbar' ? '// MELEE · PRY' : '// MELEE · CLEAVE'}</div>
+          <div class="chroma-hud" style="font-family:var(--font-display);font-size:14px;font-weight:900;color:#ffffff;line-height:1.1;letter-spacing:0.6px;">${dock?.name ?? w.name}</div>
+          <div style="font-family:var(--font-mono);font-size:9.5px;color:#ff4754;letter-spacing:0.8px;">${dock ? dock.id ? '近战' : '贴近 · 左键出拳' : w.id === 'crowbar' ? '// MELEE · PRY' : '// MELEE · CLEAVE'}</div>
         </div>
       `;
     }
@@ -606,6 +626,9 @@ export class HudController {
     const mapSvg = this.buildMiniMapSvg();
     this.hudRoot.classList.toggle('night-hud', !!fn);
     const switching = ghostsVis && (!fn || this.displayedPop !== this.weaponPopCounter);
+    const side = (label:string) => dock && dock.next !== dock.id
+      ? `<button type="button" class="weapon-ghost night-cycle ${ghostsVis ? 'visible' : ''}" aria-label="${label}"></button>`
+      : `<div class="weapon-ghost ${ghostsVis ? 'visible' : ''}"></div>`;
     this.displayedPop = this.weaponPopCounter;
 
     this.hudRoot.innerHTML = `
@@ -667,28 +690,29 @@ export class HudController {
         </div>
       </div>
 
+      ${fn ? '<div class="night-dock-layer">' : ''}
       <div class="hud-bottom-compact">
         ${fn ? temperatureGauge() : ''}
         <div class="weapon-carousel-stage">
-          <div class="weapon-ghost ${ghostsVis ? 'visible' : ''}"></div>
-          <div class="active-weapon-dock ${switching ? 'switching' : ''}" id="active-weapon-dock" title="鼠标滚轮或 ${weaponKeys()} 切换武器${fn ? ' · 空槽徒手' : ''}">
+          ${side('上一件武器')}
+          <div class="active-weapon-dock ${switching ? 'switching' : ''}${dock && !dock.id ? ' night-unarmed' : ''}${dock?.id === 'grenade' ? ' night-grenade' : ''}" id="active-weapon-dock" title="鼠标滚轮或 ${weaponKeys()} 切换武器${fn ? ' · 空槽徒手' : ''}">
             <div class="active-weapon-icon-wrap">
-              <span class="active-slot-num">${dock && !dock.id && fn?.night.weapons.includes(SLOT_TO_WEAPON[p.weaponSlot]) ? '' : keyLabel(`Digit${p.weaponSlot}`)}</span>
+              <span class="active-slot-num">${dock?.slotLabel ?? keyLabel(`Digit${p.weaponSlot}`)}</span>
             </div>
             ${weaponMetaHtml}
           </div>
-          <div class="weapon-ghost ${ghostsVis ? 'visible' : ''}"></div>
+          ${side('下一件武器')}
         </div>
-        <div class="micro-consumables">
-          ${fn ? foodPill(fn.night.food) : ''}
-          ${!fn || grenCnt ? `<div class="micro-pill" id="btn-quick-grenade" title="高爆手榴弹 [${keyLabel('KeyQ')}]">
+        ${fn ? '' : `<div class="micro-consumables">
+          <div class="micro-pill" id="btn-quick-grenade" title="高爆手榴弹 [${keyLabel('KeyQ')}]">
             <span class="k">${keyLabel('KeyQ')}</span><img src="./assets/ui/grenade.png" alt="${keyLabel('KeyQ')}" /><span class="c">${grenCnt}</span>
-          </div>` : ''}
-          ${!fn || medCnt ? `<div class="micro-pill" id="btn-quick-heal" title="战地急救包 [${keyLabel('KeyH')}]">
+          </div>
+          <div class="micro-pill" id="btn-quick-heal" title="战地急救包 [${keyLabel('KeyH')}]">
             <span class="k">${keyLabel('KeyH')}</span><img src="./assets/ui/medicine.png" alt="${keyLabel('KeyH')}" /><span class="c">${medCnt}</span>
-          </div>` : ''}
-        </div>
+          </div>
+        </div>`}
       </div>
+      ${fn ? '</div>' : ''}
     `;
 
     if (fn) {
@@ -700,8 +724,17 @@ export class HudController {
     const activeIcon = this.hudRoot.querySelector('.active-weapon-icon-wrap')!;
     if (dock) {
       activeIcon.append(nightIcon(this.weaponIcon, dock.id));
-      if (dock.next !== dock.id) right.append(nightIcon(this.weaponIcon, dock.next));
-      if (dock.prev !== dock.next) left.append(nightIcon(this.weaponIcon, dock.prev));
+      if (dock.next !== dock.id) {
+        const next = nightIcon(this.weaponIcon, dock.next);
+        right.append(next);
+        left.append(dock.prev === dock.next ? next.cloneNode(true) : nightIcon(this.weaponIcon, dock.prev));
+        for (const [button, dir] of [[left,-1],[right,1]] as const) {
+          button.addEventListener('mousedown', e => e.preventDefault());
+          button.addEventListener('click', () => {
+            if (!this.isBlocked() && !(dock.id === 'grenade' && p.aiming)) dock.scroll(dir);
+          });
+        }
+      }
     } else {
       left.append(this.weaponIcon(SLOT_TO_WEAPON[prevSlot]));
       activeIcon.append(this.weaponIcon(w.id));
@@ -748,9 +781,6 @@ export class HudController {
       this.sound.toggleMute();
       this.forceHudRefresh();
     });
-    this.hudRoot.querySelector('#btn-quick-food')?.addEventListener('click', () => {
-      if (!this.isBlocked() && fn?.eat()) this.forceHudRefresh();
-    });
     this.hudRoot.querySelector('#btn-quick-grenade')?.addEventListener('click', () => {
       this.world.throwGrenade();
       this.forceHudRefresh();
@@ -761,7 +791,7 @@ export class HudController {
     });
 
     // Allow scroll wheel directly over the weapon dock too!
-    this.hudRoot.querySelector('#active-weapon-dock')?.addEventListener(
+    this.hudRoot.querySelector(dock ? '.weapon-carousel-stage' : '#active-weapon-dock')?.addEventListener(
       'wheel',
       (e) => {
         const we = e as WheelEvent;
@@ -1432,7 +1462,11 @@ export class HudController {
       </div>
     `;
     this.bindModalClose();
-    this.modalRoot.querySelector('#btn-pause-resume')?.addEventListener('click', () => this.closeModal());
+    const resume = this.modalRoot.querySelector<HTMLButtonElement>('#btn-pause-resume');
+    resume?.addEventListener('click', () => this.closeModal());
+    if (this.autoPaused) resume?.addEventListener('keydown', event => {
+      if (event.repeat && ['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.preventDefault();
+    });
     if (night) {
       const buttons = [...this.modalRoot.querySelectorAll<HTMLButtonElement>('.modal-body button')];
       buttons[0].focus({ preventScroll: true });
@@ -1460,7 +1494,7 @@ export class HudController {
         return;
       }
       this.world.saveToSlot(1);
-      this.closeModal();
+      if (!this.autoPaused) this.closeModal();
     });
     this.modalRoot.querySelector('#btn-pause-title')?.addEventListener('click', () => {
       this.closeModal();
@@ -1475,7 +1509,7 @@ export class HudController {
   private bindModalClose(): void {
     this.modalRoot.querySelector('#btn-modal-close')?.addEventListener('click', () => this.closeModal());
     this.modalRoot.querySelector('.modal-backdrop')?.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) this.closeModal();
+      if (e.target === e.currentTarget && !(this.autoPaused && this.activeModal === 'pause')) this.closeModal();
     });
   }
 }

@@ -4,6 +4,7 @@ import type { CoverBox } from '../data/cover';
 import { CONFIG } from '../data/config';
 import { SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
 import type { NightObject, NightState, NightZone } from './contracts';
+import { closedEdges } from './closedEdges';
 
 type CombatWorld = GameWorld & {
   night: NightState;
@@ -19,6 +20,7 @@ export const AMMO_NAMES: Record<AmmoId, string> = { ammo_45: '手枪弹', ammo_9
 export const NIGHT_WEAPONS: Record<WeaponId, WeaponDef> = {
   ...WEAPON_DEFS,
   axe: { ...WEAPON_DEFS.axe, name: '手斧' },
+  crowbar: { ...WEAPON_DEFS.crowbar, name: '撬棍' },
   pistol: { ...WEAPON_DEFS.pistol, name: '手枪', description: '使用手枪弹，单发射击。右键切换瞄准，等待准星收紧。',
     spreadMax: 0.21, spreadMin: 0.014, shrinkRate: 0.32 },
   mp5: { ...WEAPON_DEFS.mp5, name: '步枪', description: '使用步枪弹，按住左键连射。短点射更准。',
@@ -30,9 +32,46 @@ export const FISTS: WeaponDef = {
   cooldown: 0.34, icon: '', description: '贴近后出拳。可打破木障。',
 };
 export const PUNCH_CONTACT = 0.33;
+export type NightGear = WeaponId | 'grenade';
+type Slot = PlayerState['weaponSlot'];
+const slots = [1,2,3,4] as const;
+const weapon = (id:unknown): id is WeaponId =>
+  typeof id === 'string' && Object.prototype.hasOwnProperty.call(NIGHT_WEAPONS,id);
+
+function owned(w:CombatWorld,id:unknown): id is NightGear {
+  return id === 'grenade' ? w.inventory.getCount('grenade') > 0 : weapon(id) && w.night.weapons.includes(id);
+}
+
+export function gearSlots(w:CombatWorld): readonly (NightGear|null)[] {
+  const saved = w.night.gearSlots;
+  return slots.map(slot => {
+    const id = saved === undefined ? SLOT_TO_WEAPON[slot] : Array.isArray(saved) ? saved[slot-1] : null;
+    return owned(w,id) && (!saved || saved.indexOf(id)===slot-1) ? id : null;
+  });
+}
+
+export function equippedGear(w:CombatWorld): NightGear|null {
+  if (w.player.unarmed || !slots.includes(w.player.weaponSlot)) return null;
+  const index = w.player.weaponSlot-1;
+  const saved = w.night.gearSlots;
+  if (!Array.isArray(saved)) return gearSlots(w)[index] ?? null;
+  const id = saved[index];
+  return owned(w,id) && saved.indexOf(id) === index ? id : null;
+}
+
+export function restoreGear(w:CombatWorld) {
+  const n = w.night, p = w.player;
+  n.weapons = [...new Set(n.weapons.filter(weapon))];
+  n.gearSlots = [...gearSlots(w)];
+  const held = equippedGear(w);
+  if (!slots.includes(p.weaponSlot)) p.weaponSlot = 1;
+  p.unarmed = !held;
+  p.hands = {main:handWeapon(w,'main'),off:handWeapon(w,'off')};
+}
+
 export function equippedId(world: CombatWorld): WeaponId | null {
-  const id = SLOT_TO_WEAPON[world.player.weaponSlot];
-  return !world.player.unarmed && world.night.weapons.includes(id) ? id : null;
+  const id = equippedGear(world);
+  return id === 'grenade' ? null : id;
 }
 
 export function handWeapon(world: CombatWorld, hand: Hand): WeaponId | null {
@@ -53,57 +92,73 @@ export function nightTrigger(p: PlayerState, input: InputSnapshot, automatic: bo
   return bursts.has(p);
 }
 
-function select(world: CombatWorld, id: WeaponId | null, slot = id ? NIGHT_WEAPONS[id].slot : 1 as const) {
+function select(world: CombatWorld, slot:Slot, id:NightGear|null, previous=equippedGear(world)) {
   const p = world.player;
   const prevSlot = p.weaponSlot;
-  if (equippedId(world) === id && prevSlot === slot && !!p.unarmed === !id) return;
+  if (previous === id && prevSlot === slot && !!p.unarmed === !id) return;
   bursts.delete(p);
   world.cancelReload();
   p.weaponSlot = slot;
   p.unarmed = !id;
-  if (!id || NIGHT_WEAPONS[id].type !== 'ranged') p.aiming = false;
+  const gun = id && id !== 'grenade' && NIGHT_WEAPONS[id].type === 'ranged';
+  if (!gun || !previous || previous === 'grenade' || NIGHT_WEAPONS[previous].type !== 'ranged') p.aiming = false;
   p.meleeAnimTimer = 0;
   p.actionPose = p.recoilWeapon = undefined;
-  p.crosshairSpread = id ? NIGHT_WEAPONS[id].spreadMax ?? 0 : 0;
+  p.crosshairSpread = id && id !== 'grenade' ? NIGHT_WEAPONS[id].spreadMax ?? 0 : 0;
   world.emit('sfx', { name: 'weapon_switch', volume: 0.55 });
   world.emit('weapon_switched', { slot, prevSlot, dir: slot > prevSlot ? 1 : -1 });
 }
 
+function blocked(w:CombatWorld) {
+  return w.player.dead || w.falling || ('sleeping' in w && !!w.sleeping) || w.transitionState !== 'none';
+}
+
+export function assignGear(w:CombatWorld, slot:Slot, id:NightGear|null):boolean {
+  if (blocked(w) || !slots.includes(slot) || (id !== null && !owned(w,id))) return false;
+  const previous = equippedGear(w);
+  const next = [...gearSlots(w)];
+  const from = id === null ? -1 : next.indexOf(id);
+  if (from >= 0) next[from] = next[slot-1];
+  next[slot-1] = id;
+  w.night.gearSlots = next;
+  if (id || slot === w.player.weaponSlot) select(w,slot,id,previous);
+  return true;
+}
+
+export function cycleGear(w:CombatWorld, delta:number):void {
+  if (!delta || blocked(w)) return;
+  const bound = gearSlots(w);
+  const cycle = [null,...bound.filter(id=>id!==null)];
+  const i = cycle.indexOf(equippedGear(w));
+  const id = cycle[(i + Math.sign(delta) + cycle.length) % cycle.length];
+  select(w,id ? slots[bound.indexOf(id)] : w.player.weaponSlot,id);
+}
+
 export function assignHand(world: CombatWorld, hand: Hand, id: WeaponId | null): boolean {
-  if (world.player.dead || world.falling) return false;
-  if (id && !world.night.weapons.includes(id)) return false;
+  if (!equipWeapon(world,id)) return false;
   const hands = world.player.hands ??= { main: null, off: null };
   const other = hand === 'main' ? 'off' : 'main';
   if (id && hands[other] === id) hands[other] = hands[hand];
   hands[hand] = id;
-  select(world, id);
   return true;
 }
 
 export function equipWeapon(world: CombatWorld, id: WeaponId | null): boolean {
-  if (world.player.dead || world.falling) return false;
-  if (!id) { select(world, null); return true; }
-  const preferred = NIGHT_WEAPONS[id].type === 'ranged' ? 'main' : 'off';
-  const other = preferred === 'main' ? 'off' : 'main';
-  const a = handWeapon(world, preferred), b = handWeapon(world, other);
-  if (a && b && id !== a && id !== b) {
-    if (!world.night.weapons.includes(id)) return false;
-    select(world, id);
-    return true;
-  }
-  return assignHand(world, b === id || (a && a !== id && !b) ? other : preferred, id);
+  if (blocked(world)) return false;
+  if (!id) { select(world,world.player.weaponSlot,null); return true; }
+  if (!owned(world,id)) return false;
+  const bound = gearSlots(world);
+  const preferred = NIGHT_WEAPONS[id].slot;
+  const target = slots.find(s=>bound[s-1]===id) ??
+    (!bound[preferred-1] ? preferred : slots.find(s=>!bound[s-1]));
+  return !!target && assignGear(world,target,id);
 }
 
 export function switchNightWeapon(world: CombatWorld, input: InputSnapshot) {
-  if (world.player.dead || world.falling) return;
+  if (blocked(world)) return;
   const slot = input.weaponSlotJustPressed;
-  if (slot) {
-    if (!equipWeapon(world, SLOT_TO_WEAPON[slot])) select(world, null, slot);
-  } else if (input.weaponWheelDelta) {
-    const cycle = [null, ...world.night.weapons];
-    const i = cycle.indexOf(equippedId(world));
-    equipWeapon(world, cycle[(i + Math.sign(input.weaponWheelDelta) + cycle.length) % cycle.length]);
-  }
+  if (slot && slots.includes(slot)) select(world,slot,gearSlots(world)[slot-1]);
+  else if (input.weaponWheelDelta) cycleGear(world,input.weaponWheelDelta);
 }
 
 export function pileBox(o: NightObject) {
@@ -138,6 +193,7 @@ export function slideOnTimber(p: PlayerState, box: CoverBox, zMin:number, dt:num
 export function combatCover(world: CombatWorld, boxes: readonly CoverBox[], melee = false): readonly CoverBox[] {
   const zone = world.getZone() as NightZone;
   const result: (CoverBox & { nightBarrier?: true })[] = [...boxes];
+  for (const edge of closedEdges(zone)) result.push(edge.box);
   for (const o of zone.objects) {
     if (o.kind === 'log_pile' || o.kind === 'chop_pile') {
       if (o.kind === 'chop_pile' && world.night.flags[o.id]) continue;
