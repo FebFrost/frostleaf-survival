@@ -5,6 +5,7 @@ import { coverForZone } from '../data/cover';
 import type { NightPoint, NightState, NightZone } from './contracts';
 import type { NightSnapshot } from './journal';
 import { roomKey } from './roomView';
+import { pileBox } from './combat';
 
 export function roomHint(zone: NightZone, zones: Record<string,NightZone>, n: NightState, p: PlayerState) {
   if (!roomKey(zone) || zone.objects.some(o => o.kind === 'home')) return;
@@ -74,7 +75,14 @@ export function migrateRooms(data: NightSnapshot, zones: Record<string,NightZone
 
   const room = zones[data.zoneId];
   const p = data.player;
-  if (room.id === 'fn_control') {
+  if (room.id === 'fn_timber') {
+    const blocked = room.objects.some(o => (o.kind === 'log_pile' ||
+      (o.kind === 'chop_pile' && !data.night.flags[o.id])) &&
+      p.alt < (o.height ?? 0) && coverUnderfoot(pileBox(o),p.x,p.z,CONFIG.PLAYER_WIDTH/2));
+    if (!blocked) return;
+    // The centre aisle clears both the log stack and every seeded front platform.
+    Object.assign(p,{z:room.floorY,alt:0});
+  } else if (room.id === 'fn_control') {
     const point = controlLanding(room,p,data,zones);
     if (!point) return;
     Object.assign(p,point);

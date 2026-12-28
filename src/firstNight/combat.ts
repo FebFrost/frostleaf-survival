@@ -1,6 +1,7 @@
 import type { AmmoId, PlayerState, ProjectileEntity, WeaponDef, WeaponId } from '../core/types';
 import type { GameWorld, InputSnapshot } from '../core/world';
 import type { CoverBox } from '../data/cover';
+import { CONFIG } from '../data/config';
 import { SLOT_TO_WEAPON, WEAPON_DEFS } from '../data/items';
 import type { NightObject, NightState, NightZone } from './contracts';
 
@@ -105,10 +106,48 @@ export function switchNightWeapon(world: CombatWorld, input: InputSnapshot) {
   }
 }
 
-export function combatCover(world: CombatWorld, boxes: readonly CoverBox[]): readonly CoverBox[] {
+export function pileBox(o: NightObject) {
+  const half = (o.width ?? 0)/2, depth = (o.depth ?? 0)/2;
+  return {id:o.id, xMin:o.x-half, xMax:o.x+half, zMin:o.z-depth, zMax:o.z+depth,
+    bottom:0, top:o.height ?? 0, solid:true, roundedTimber:true};
+}
+
+export function withinChopReach(p:PlayerState, o:NightObject) {
+  return Math.abs(p.x-o.x) <= (o.width ?? 0)/2 + NIGHT_WEAPONS.axe.range &&
+    Math.abs(p.z-o.z) <= CONFIG.MELEE_Z_RANGE_AXE && p.alt < (o.height ?? 0);
+}
+
+// Rounded logs shed a descending footprint toward the nearest open edge.
+// Keep the feet airborne while sliding so the stack cannot serve as a jump pad.
+export function slideOnTimber(p: PlayerState, box: CoverBox, zMin:number, dt:number) {
+  const r = CONFIG.PLAYER_WIDTH/2, d = r*CONFIG.Z_SPEED_RATIO;
+  const left = box.xMin-r, right = box.xMax+r, back = box.zMin-d, front = box.zMax+d;
+  const dx = (p.x-left < right-p.x ? left : right)-p.x;
+  const dz = (back >= zMin && p.z-back < front-p.z ? back : front)-p.z;
+  if (Math.abs(dx) < Math.abs(dz)) {
+    p.x += Math.sign(dx)*Math.min(Math.abs(dx),320*dt);
+    p.vx = Math.sign(dx)*55;
+  } else {
+    p.z += Math.sign(dz)*Math.min(Math.abs(dz),200*dt);
+    p.vz = Math.sign(dz)*35;
+  }
+  p.alt = box.top;
+  p.vAlt = p.coyoteTimer = p.jumpBufferTimer = 0;
+}
+
+export function combatCover(world: CombatWorld, boxes: readonly CoverBox[], melee = false): readonly CoverBox[] {
   const zone = world.getZone() as NightZone;
   const result: (CoverBox & { nightBarrier?: true })[] = [...boxes];
   for (const o of zone.objects) {
+    if (o.kind === 'log_pile' || o.kind === 'chop_pile') {
+      if (o.kind === 'chop_pile' && world.night.flags[o.id]) continue;
+      const box = pileBox(o);
+      // Only the equipped axe's melee sweep sees HP. Bullets and blasts see solid timber.
+      if (melee && o.kind === 'chop_pile' && equippedId(world) === 'axe' && withinChopReach(world.player,o))
+        result.push({...box,nightBarrier:true,maxHp:o.hp});
+      else result.push(box);
+      continue;
+    }
     if ((o.kind !== 'barrier' && o.kind !== 'shutter') || world.night.flags[o.id] || result.some(b => b.id === o.id)) continue;
     const shutter = o.kind === 'shutter';
     const half = (o.width ?? (shutter ? 62 : 32)) / 2;

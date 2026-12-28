@@ -4,8 +4,10 @@ import { trailSign } from './trailSign';
 import { edgeSign } from './edgeSign';
 import { hearthArt } from './hearthArt';
 import { timber } from './hallBarrier';
+import { timberArt } from './timberArt';
 import { roomStair, woodenStair } from './woodenStair';
 import { breaker, shutter, worksDoor, workshopEntry } from './worksScenery';
+import { SceneDepth, type DepthLayers } from '../engine/foregroundCover';
 import { nightSprite } from './sceneArt';
 import { drawIce } from './ice';
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
@@ -260,38 +262,27 @@ function post(root: Container, o: NightObject, zone: NightZone, tex: Art) {
   }
 }
 
-interface Layers {
-  ground: Container; depth: Container; lights: LightDef[]; effects: StillLifeEffects;
-  tex: Art; scale: (z: number) => number; order: (x: number, z: number, alt: number) => number;
+interface Layers extends DepthLayers {
+  ground: Container; lights: LightDef[]; effects: StillLifeEffects;
+  tex: Art;
   zoneById: (id: string) => NightZone | undefined;
 }
 
 // Roots belong to world layers. The renderer keeps all camera transforms,
 // depth sorting, lighting and shared texture ownership.
 export class NightScenery {
+  private readonly sceneDepth: SceneDepth;
   private roots: Container[] = [];
   private ticks: Tick[] = [];
   handlesExit(ex: NightZone['exits'][number]) {
     return roomStair(this.zone, ex) || worksDoor(ex) || ex.kind === 'edge' || ex.kind === 'hatch' || (ex.kind === 'door' && (this.zone.zoneType === 'outdoor' || !!ex.requires?.length));
   }
   constructor(readonly zone: NightZone, l: Layers) {
+    this.sceneDepth = new SceneDepth(l, zone.zMin);
+    const place = this.sceneDepth.place;
 
     const floor = l.ground.addChild(new Container());
     this.roots.push(floor);
-    if (zone.id === 'fn_timber') {
-      // Part of the backdrop, behind every walkable lane and the axe platform.
-      const pile = nightSprite(floor, 'log_pile', 264, 88);
-      pile.anchor.set(.5, .9844);
-      pile.position.set(1350, 510);
-    }
-    const place = (x: number, z: number, alt = 0) => {
-      const root = l.depth.addChild(new Container());
-      this.roots.push(root);
-      root.position.set(x, z - alt);
-      root.zIndex = l.order(x, z, alt);
-      root.scale.set(l.scale(z));
-      return root;
-    };
     const light = (x: number, y: number, radius: number, color: number, intensity: number) => {
       const source: LightDef = { x, y, radius, color, intensity };
       l.lights.push(source);
@@ -373,7 +364,40 @@ export class NightScenery {
         this.ticks.push(controlCable(floor, path, control.id));
       }
     }
+    // Restored bundles are already in zone.objects. Route them through the
+    // same pile as live drops so neither path duplicates the glint or light.
+    const drops = new Set(zone.objects.filter(o => o.kind === 'chop_pile').map(o => o.id + '_wood'));
     for (const o of zone.objects) {
+      if (drops.has(o.id)) continue;
+      if (o.kind === 'log_pile' || o.kind === 'chop_pile') {
+        const pile = place(o.x, o.z, o.alt, { scale: 1 });
+        const strike = timberArt(pile, o);
+        if (strike) {
+          this.ticks.push(strike);
+          const id = o.id + '_wood';
+          const source = light(o.x, pile.y - 25, 86, 0xffda93, 0);
+          const bundle = pile.addChild(new Container());
+          let draw: Tick | undefined;
+          this.ticks.push((s, t, dt) => {
+            if (!draw && s.flags[o.id] && !s.flags[id]) {
+              const loot = zone.objects.find(item => item.id === id && item.kind === 'loot');
+              if (loot) draw = supplies(bundle, loot, l.tex);
+            }
+            bundle.visible = !!draw && !!s.flags[o.id] && !s.flags[id];
+            source.intensity = bundle.visible ? .5 : 0;
+            if (bundle.visible) draw?.(s, t, dt);
+          });
+        }
+        continue;
+      }
+      if (o.kind === 'shutter') {
+        const postX = o.x - (o.width ?? 62) / 2;
+        const back = place(o.x, zone.zMax, o.alt, { plane: 'back', scale: 1 });
+        const front = place(postX, zone.zMax, o.alt, { plane: 'front', scale: 1 });
+        this.ticks.push(shutter(back, front, floor, zone, o, l.tex,
+          light(postX + 10, front.y - (o.height ?? 250) + 30, 115, red, .8)));
+        continue;
+      }
       const root = place(o.x, o.z, o.alt);
       const y = root.y;
       if (o.kind === 'switch' && o.id === 'fn_works_power') {
@@ -381,10 +405,6 @@ export class NightScenery {
         continue;
       }
       switch (o.kind) {
-        case 'shutter':
-          this.ticks.push(shutter(root, floor, zone, o, l.tex,
-            light(o.x - (o.width ?? 62) / 2 + 10, zone.zMax - (o.height ?? 250) + 30, 115, red, .8)));
-          break;
         case 'target_near': case 'target_far':
           root.scale.set(1);
           this.ticks.push(target(root, o, floor, zone));
@@ -425,6 +445,8 @@ export class NightScenery {
     for (const tick of this.ticks) tick(state, t, dt);
   }
   destroy() {
+    this.sceneDepth.destroy();
     for (const root of this.roots) root.destroy({ children: true });
+    this.roots.length = this.ticks.length = 0;
   }
 }

@@ -16,18 +16,18 @@ vi.mock('../src/firstNight/sceneArt', () => ({
   },
 }));
 
-function scene(id: string) {
-  const w = new FirstNightWorld(new MemoryStorage());
-  w.startNew(1217);
+function scene(id: string, world?: FirstNightWorld) {
+  const w = world ?? new FirstNightWorld(new MemoryStorage());
+  if (!world) w.startNew(1217);
   const zone = w.getZone(id);
   const depth = new Container(), ground = new Container(), lights: LightDef[] = [];
   const scenery = new NightScenery(zone, {
     depth, ground, lights, effects: new StillLifeEffects(), tex: () => Texture.WHITE,
-    scale: () => 1, order: (_, z) => z, zoneById: key => w.zones[key],
+    scale: () => id === 'fn_timber' ? .91 : 1, order: (_, z) => z, zoneById: key => w.zones[key],
   });
   const draw = () => scenery.update(w.night, 1, 1/60);
   draw();
-  return { zone, depth, ground, lights, scenery, draw, flags: w.night.flags };
+  return { w, zone, depth, ground, lights, scenery, draw, flags: w.night.flags };
 }
 
 it.each([
@@ -51,10 +51,12 @@ it.each([
   }
 });
 
-it('keeps wood pickups in front of the lumber backdrop and hides each separately', () => {
+it('sorts piles at their feet without perspective shrinking and keeps the three loose bundles independent', () => {
   const { zone, depth, ground, draw, flags } = scene('fn_timber');
-  const logs = ground.getChildByLabel('log_pile', true) as Sprite;
-  expect([logs.x, logs.y, logs.width, logs.height]).toEqual([1350, 510, 264, 88]);
+  expect(ground.getChildByLabel('log_pile', true)).toBeNull();
+  const logs = depth.getChildByLabel('log_pile', true) as Sprite;
+  const foot = logs.parent!.parent!;
+  expect([foot.x, foot.y, foot.zIndex, foot.scale.x, logs.width, logs.height]).toEqual([1350, 510, 510, 1, 264, 88]);
   const bundles = depth.getChildrenByLabel('firewood', true) as Sprite[];
   expect(bundles).toHaveLength(3);
   const first = bundles[0];
@@ -63,6 +65,52 @@ it('keeps wood pickups in front of the lumber backdrop and hides each separately
   draw();
   expect(bundles.map(b => b.parent!.visible)).toEqual([false, true, true]);
   expect(logs.visible).toBe(true);
+});
+
+it.each([290, 1810])('shows one fresh drop at %i through break, scene rebuild and collection', x => {
+  const id = 'fn_timber_chop_' + x;
+  const { w, depth, lights, draw, scenery } = scene('fn_timber');
+  w.enterZoneImmediate('fn_timber', x - 70, 520);
+  w.night.weapons.push('axe');
+  w.player.weaponSlot = 1;
+  w.player.unarmed = false;
+  const stack = (depth.getChildrenByLabel('chop_pile', true) as Sprite[])
+    .find(sp => sp.parent!.parent!.x === x)!;
+  const foot = stack.parent!.parent!;
+  expect([foot.y, foot.zIndex, foot.scale.x, stack.width, stack.height, stack.anchor.y])
+    .toEqual([520, 520, 1, 96, 50, .9901]);
+  const glow = lights.find(l => l.x === x && l.radius === 86)!;
+  expect(glow.intensity).toBe(0);
+  w.hitObject(id, 1);
+  draw();
+  expect(stack.parent!.visible).toBe(true);
+  expect(stack.tint).not.toBe(0xffffff);
+  expect(foot.getChildrenByLabel('broken_plank', true).some(c => c.visible)).toBe(true);
+  expect(foot.getChildByLabel('firewood', true)).toBeNull();
+  w.hitObject(id, 1);
+  draw();
+  expect(stack.parent!.visible).toBe(false);
+  expect(foot.getChildrenByLabel('firewood', true)).toHaveLength(1);
+  expect(glow.intensity).toBeGreaterThan(0);
+  scenery.destroy();
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame('manual')).toBe(true);
+  const next = scene('fn_timber', w);
+  const bundles = next.depth.getChildrenByLabel('firewood', true);
+  expect(bundles).toHaveLength(4);
+  expect(next.depth.getChildrenByLabel('broken_plank', true).some(c => c.visible)).toBe(false);
+  w.enterZoneImmediate('fn_timber', x, 520);
+  expect(w.getActiveInteractPrompt()?.id).toBe(id + '_wood');
+  expect(w.tryInteract()).toBe(true);
+  next.draw();
+  expect(bundles.filter(b => b.parent!.visible)).toHaveLength(3);
+  expect(next.lights.find(l => l.x === x && l.radius === 86)?.intensity).toBe(0);
+  next.scenery.destroy();
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame('manual')).toBe(true);
+  const collected = scene('fn_timber', w);
+  expect(collected.depth.getChildrenByLabel('firewood', true)).toHaveLength(3);
+  expect(collected.depth.getChildrenByLabel('chop_pile', true).filter(sp => sp.parent!.visible)).toHaveLength(1);
 });
 
 it('marks an occupied cabin with a lock and no shelter crest', () => {

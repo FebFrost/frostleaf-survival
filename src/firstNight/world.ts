@@ -9,7 +9,7 @@ import { NIGHT_MANUAL_SLOTS, TUTORIAL_ID, type NightManualSlot, type NightObject
 import { coldSpeed, createSurvival, eatFood, FOOD_HEAL, stepRecovery, stepSurvival } from './survival';
 import { createTutorial, tutorialHint, tutorialRefill } from './tutorial';
 import { createSnow, randomSnowSeed } from './snow';
-import { combatCover, equipWeapon, NIGHT_WEAPONS } from './combat';
+import { combatCover, equippedId, equipWeapon, NIGHT_WEAPONS, withinChopReach } from './combat';
 import { NightJournal, type NightSnapshot } from './journal';
 import { canUseRoomStairs, migrateRooms, roomHint } from './roomTransition';
 import { acknowledgeItem, markNewItem } from './unreadItems';
@@ -55,7 +55,7 @@ export class FirstNightWorld extends GameWorld {
     this.startNew();
   }
 
-  override activeCover() { return combatCover(this, super.activeCover()); }
+  override activeCover(melee = false) { return combatCover(this, super.activeCover(), melee); }
   override useQuickHeal() { return this.canAct && super.useQuickHeal(); }
   override activateInventorySlot(index:number) { return this.canAct && super.activateInventorySlot(index); }
   override throwGrenade(moveZ = 0) { return this.canAct && super.throwGrenade(moveZ); }
@@ -138,6 +138,9 @@ export class FirstNightWorld extends GameWorld {
       return this.night.wood ? keyHints('[E] 点燃壁炉') : '去屋外拾取木材';
     }
     if (this.night.survival.temperature <= 33) return '极寒 · 找火堆或进屋';
+    if (z.id === 'fn_timber' && z.objects.some(o => o.kind === 'chop_pile' &&
+        !this.night.flags[o.id] && this.player.onGround && withinChopReach(this.player,o)))
+      return equippedId(this) === 'axe' ? '靠近木堆挥斧劈柴' : '装备手斧可劈柴';
     if (z.id === 'fn_camp' && !this.night.flags.hunter_invited)
       return keyHints(this.night.home ? '[M] 查看家的方向' : '寻找空屋 · [M] 查看地图');
     if (z.id === 'fn_works' || z.id === 'fn_works_control') return '';
@@ -294,15 +297,30 @@ export class FirstNightWorld extends GameWorld {
     return true;
   }
 
+  private addTimberDrop(zone:NightZone, pile:NightObject) {
+    const id = pile.id+'_wood';
+    if (this.night.flags[id] || zone.objects.some(o=>o.id===id)) return;
+    zone.objects.push({id,kind:'loot',label:'木材 ×2',x:pile.x,z:pile.z,items:[{id:'wood',count:2}]});
+  }
+
   hitObject(id:string, damage:number) {
     if (!this.canAct) return;
     const o = this.getZone().objects.find(obj => obj.id === id);
     const n = this.night;
-    if (!o || !['barrier','target_near','target_far'].includes(o.kind) || n.flags[id]
+    if (!o || !['barrier','target_near','target_far','chop_pile'].includes(o.kind) || n.flags[id]
       || !this.allowed(o.requires) || !Number.isFinite(damage) || damage <= 0) return;
+    if (o.kind === 'chop_pile') {
+      if (equippedId(this) !== 'axe' || !withinChopReach(this.player,o)) return;
+      damage = 1;
+      this.saveDue = true;
+    }
     n.damage[id] = (n.damage[id] ?? 0) + damage;
     if (n.damage[id] >= (o.hp ?? 1)) {
       n.flags[id] = true;
+      if (o.kind === 'chop_pile') {
+        this.addTimberDrop(this.getZone(),o);
+        return;
+      }
       this.toast(o.kind === 'barrier' ? '木障已破' : '命中 · ' + o.label);
     }
   }
@@ -549,6 +567,9 @@ export class FirstNightWorld extends GameWorld {
     this.resetMap(map);
     this.time = data.time;
     this.night = data.night;
+    const yard = this.zones.fn_timber;
+    for (const o of yard.objects)
+      if (o.kind === 'chop_pile' && this.night.flags[o.id]) this.addTimberDrop(yard,o);
     restoreWorks(this.night);
     // Older saves may use coordinates now occupied by a pit. Never respawn inside one.
     const safe = (id:string, point:NightPoint) => {

@@ -201,13 +201,11 @@ export function breaker(root: Container, tex: Tex, light: LightDef): Tick {
 // View along the lane: the far jamb is on the far-right corner of the
 // collision footprint, the near one on the near-left. Each rib stays at
 // full pitch until it winds into the roller box at the top.
-export function shutter(root: Container, floor: Container, zone: NightZone, o: NightObject, tex: Tex, light: LightDef): Tick {
+export function shutter(root: Container, front: Container, floor: Container, zone: NightZone, o: NightObject, tex: Tex, light: LightDef): Tick {
   const h = o.height ?? 250, w = o.width ?? 62, span = zone.zMax - zone.zMin;
-  const footY = zone.zMax - (o.alt ?? 0);
-  root.position.set(o.x, footY);
-  root.scale.set(1);
-  root.zIndex = zone.zMin - 1;
-  const floorTrack = floor.addChild(new Container());
+  root.label = o.id + ':back';
+  front.label = o.id + ':front';
+  const floorTrack = floor.addChild(new Container({ label: o.id + ':track' }));
   floorTrack.position.copyFrom(root.position);
   const shade = g(floorTrack);
   shade.poly([-w * .7, 3, w * .8, 3, w * .95, -span, -w * .56, -span]).fill({ color: black, alpha: .55 });
@@ -226,8 +224,8 @@ export function shutter(root: Container, floor: Container, zone: NightZone, o: N
   const threshold = diagonal(floorTrack, 0);
   sheet(threshold, tex(stripe), 0, -6, w, 9);
   const stop = lamp(threshold, w / 2, -1, w - 6);
-  function pillar(x: number, y: number) {
-    const post = root.addChild(new Container());
+  function pillar(parent: Container, x: number, y: number) {
+    const post = parent.addChild(new Container({ label: 'pillar' }));
     post.position.set(x, y);
     const frame = g(post);
     frame.rect(-9, -h, 18, h).fill(black);
@@ -242,8 +240,9 @@ export function shutter(root: Container, floor: Container, zone: NightZone, o: N
     rib.rect(-14, -4, 28, 5).fill(0x181a21);
     return post;
   }
-  pillar(w / 2, -span);
+  pillar(root, w / 2, -span);
   const panel = diagonal(root, 0);
+  panel.label = 'curtain';
   const pitch = 14, clearance = h - 32;
   const ribs = Array.from({ length: Math.ceil(clearance / pitch) }, (_, i) => {
     const strip = panel.addChild(new Container());
@@ -261,8 +260,12 @@ export function shutter(root: Container, floor: Container, zone: NightZone, o: N
   rubber.rect(0, -4, w, 4).fill(black).rect(0, -6, w, 2).fill(0xfab852);
   // Safety arm across the lane. It stays latched until the shutter has
   // cleared the actor, then folds against the front post in the last second.
-  const safety = root.addChild(new Container());
-  safety.position.set(-w / 2, -66);
+  // The two sockets project to the same hinge. Leave the cross-lane arm
+  // with the shutter until it folds into the near jamb.
+  const rearSocket = root.addChild(new Container());
+  rearSocket.x = -w / 2;
+  const safety = rearSocket.addChild(new Container({ label: 'safety' }));
+  safety.position.set(0, -66);
   const length = Math.hypot(span, w);
   const paint = g(safety);
   paint.rect(0, -6, length, 12).fill(black).rect(0, -4, length, 8).fill(0xfdc14a);
@@ -293,13 +296,15 @@ export function shutter(root: Container, floor: Container, zone: NightZone, o: N
     bands.rect(x, y, 17, 3).fill(0x191e26).rect(x, y - 1, 17, 1).fill(0x8396a0);
     bolts(bands, x + 9, y + 1);
   }
-  const near = pillar(-w / 2, 0);
+  const near = pillar(front, 0, 0);
   const motor = g(near);
   motor.rect(-14, -h - 10, 49, 53).fill(black);
   sheet(near, tex(steel), -12, -h - 8, 45, 49);
   plate(near, 11, -h + 9, 'A-01');
   const lens = lamp(near, 10, -h + 30, 35);
   const tail = lamp(near, 0, -55, 12);
+  lens.label = 'signal';
+  tail.label = 'tail';
   const cable = g(near);
   cable.rect(8, -h + 45, 4, h - 103).fill(black).rect(9, -h + 45, 1, h - 103).fill(0xa99776);
   const interlock = g(near);
@@ -313,6 +318,8 @@ export function shutter(root: Container, floor: Container, zone: NightZone, o: N
     const progress = open ? 1 : s.flags.fn_works_power ? Math.min(1, Math.max(0, 1 - left / WORKS_SECONDS)) : 0;
     const rise = (clearance + 20) * progress;
     const release = !s.flags.fn_works_power ? 0 : Math.max(0, Math.min(.96, 1 - left));
+    const socket = release > 0 ? front : rearSocket;
+    if (safety.parent !== socket) socket.addChildAt(safety, 0);
     safety.rotation = latchedAngle + (-Math.PI / 2 - latchedAngle) * release;
     safety.visible = !open;
     for (let i = 0; i < ribs.length; i++) {

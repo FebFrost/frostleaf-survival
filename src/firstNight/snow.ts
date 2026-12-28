@@ -177,6 +177,11 @@ function landscape(zone: NightZone, theme: Theme, roll: Roll, extraHome: boolean
       deck(forest,1,1300+offset,front-72);
       loot(zone,960,back+40,'手斧','axe',1,152);
       zone.background = './assets/firstNight/lumberyard.png';
+      zone.objects.push({id:'fn_timber_logs',kind:'log_pile',label:'原木堆',x:1350,z:510,width:264,height:88,depth:72});
+      // A felled pile spawns a separate loot object with id pile.id + '_wood'.
+      for (const x of [290,1810]) zone.objects.push({
+        id:'fn_timber_chop_'+x,kind:'chop_pile',label:'可劈木堆',x,z:520,width:96,height:50,depth:32,hp:2,
+      });
       for (const x of [580,1090,1660]) loot(zone,x,f+38,'木材','wood');
       bush(1170);
       break;

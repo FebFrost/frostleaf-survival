@@ -341,6 +341,7 @@ export class HD2DRenderer {
   private groundContainer = new Container(); // Ground plane, AO seams, platform shadows, floorboards
   private depthContainer = new Container(); // Unified Z-sorted layer (props, platforms, player, monsters, loot, drops)
   private worldFxGraphics = new Graphics();
+  private foregroundContainer = new Container();
   private weatherGraphics = new Graphics();
   private floatingTextContainer = new Container();
 
@@ -398,6 +399,13 @@ export class HD2DRenderer {
   private shakeDuration = 0.1;
   private animClock = 0;
 
+  private mountWorldLayers() {
+    this.depthContainer.sortableChildren = true;
+    this.foregroundContainer.sortableChildren = true;
+    this.worldContainer.addChild(this.groundContainer, this.depthContainer, this.worldFxGraphics,
+      this.foregroundContainer, this.floatingTextContainer);
+  }
+
   async init(mount: HTMLElement): Promise<HTMLCanvasElement> {
     TextureStyle.defaultOptions.scaleMode = 'nearest';
     this.app = new Application();
@@ -448,11 +456,7 @@ export class HD2DRenderer {
     this.bgContainer.addChild(this.bgTiling);
     this.bgContainer.addChild(this.skyOverlay);
 
-    this.depthContainer.sortableChildren = true;
-    this.worldContainer.addChild(this.groundContainer);
-    this.worldContainer.addChild(this.depthContainer);
-    this.worldContainer.addChild(this.worldFxGraphics);
-    this.worldContainer.addChild(this.floatingTextContainer);
+    this.mountWorldLayers();
 
     // Player root (added inside depthContainer on every zone build)
     this.playerSprite = new Sprite(this.tex('fl_base_idle_0'));
@@ -911,7 +915,7 @@ export class HD2DRenderer {
     // 5. Exits & Doors
     if (first) {
       this.nightScenery = new NightScenery(first.getZone(), {
-        ground: this.groundContainer, depth: this.depthContainer,
+        ground: this.groundContainer, depth: this.depthContainer, foreground: this.foregroundContainer, cover: this.cover,
         lights: this.sceneLights, effects: this.stillLifeEffects,
         tex: key => this.tex(key), scale: z => world.getDepthScale(z, zone),
         order: (x,z,alt) => this.computeEntityZIndex(zone,x,z,alt,-1),
@@ -1091,6 +1095,14 @@ export class HD2DRenderer {
     }
 
     // Re-attach persistent entity roots into depthContainer
+    // Only worlds with hard foreground need the progress ring above it.
+    // Both parents inherit the same camera; the player adds its foot offset.
+    this.reloadRing.clear();
+    if (this.foregroundContainer.children.length) this.floatingTextContainer.addChildAt(this.reloadRing, 0);
+    else if (this.reloadRing.parent !== this.playerRoot) {
+      this.playerRoot.addChild(this.reloadRing);
+      this.reloadRing.position.set(0, 0);
+    }
     this.depthContainer.addChild(this.playerRoot);
     this.depthContainer.addChild(this.supplyBeaconRoot);
     this.stillLifeEffects.attach('supply_beacon', this.supplyBeaconSprite);
@@ -1431,6 +1443,7 @@ export class HD2DRenderer {
 
     const first = 'night' in world ? world as FirstNightWorld : undefined;
     const pit = first?.fallPit;
+    this.reloadRing.clear();
     this.playerRoot.visible = !(pit && p.dead);
     if (!this.playerRoot.visible) return;
     if (!pit && this.playerSprite.mask) {
@@ -1450,7 +1463,6 @@ export class HD2DRenderer {
     this.playerRoot.zIndex = this.computeEntityZIndex(zone, p.x, p.z, p.alt, 1);
     if (pit && first) {
       this.playerShadow.clear();
-      this.reloadRing.clear();
       const fall = pitProjection(pit, p.x, p.z, first.fallDepth, !!first.getZone().tutorial);
       const { left, right, rim, bottom } = fall;
       this.pitMask.clear().rect(-128, -192, 256, 192 + rim);
@@ -1559,8 +1571,8 @@ export class HD2DRenderer {
       .fill({ color: 0x05080f, alpha: 0.48 * Math.max(0.45, 1 - heightAboveSupport / 260) });
 
     // Overhead Reload Progress Ring (Scheme III: stark white ring on charcoal track, with safe moveTo!)
-    this.reloadRing.clear();
     if (p.reloading && !p.dead) {
+      if (this.reloadRing.parent === this.floatingTextContainer) this.reloadRing.position.set(p.x, p.z);
       const prog = Math.min(1, p.reloadTimer / p.reloadDuration);
       const rx = 0;
       const ry = -p.alt - 108 * dScale;

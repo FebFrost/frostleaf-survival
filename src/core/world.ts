@@ -1,5 +1,5 @@
 import { markNewItem } from '../firstNight/unreadItems';
-import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, switchNightWeapon, traceDisk } from '../firstNight/combat';
+import { AMMO_NAMES, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, slideOnTimber, switchNightWeapon, traceDisk } from '../firstNight/combat';
 import { CONFIG, VIEWPORT } from '../data/config';
 import { roomKey, roomView } from '../firstNight/roomView';
 import { coverForZone, type CoverBox } from '../data/cover';
@@ -346,7 +346,7 @@ export class GameWorld {
     return this.getRuntime().coverHp[id] ?? coverForZone(this.getZone()).find(b => b.id === id)?.maxHp;
   }
 
-  activeCover(): readonly CoverBox[] {
+  activeCover(_melee = false): readonly CoverBox[] {
     const hp = this.getRuntime().coverHp;
     return coverForZone(this.getZone()).filter(b => hp[b.id] !== 0);
   }
@@ -851,7 +851,9 @@ export class GameWorld {
       let bestPlatH = -1;
       for (const box of cover) {
         if (!box.solid || box.platformPart || box.top > startAlt || box.top < p.alt || box.top <= bestPlatH) continue;
-        if (coverUnderfoot(box, p.x, p.z, radius)) bestPlatH = box.top;
+        if (!coverUnderfoot(box, p.x, p.z, radius)) continue;
+        if ('roundedTimber' in box) slideOnTimber(p,box,zone.zMin,dt);
+        else bestPlatH = box.top;
       }
       for (const plat of zone.platforms) {
         if (p.dropThroughTimer > 0) break;
@@ -1017,7 +1019,7 @@ export class GameWorld {
     const rt = this.getRuntime();
     const zRange = fist ? 18 : w.id === 'axe' ? CONFIG.MELEE_Z_RANGE_AXE : CONFIG.MELEE_Z_RANGE_CROWBAR;
     // Snapshot blockers for the whole swing, including the blow that breaks a prop.
-    const cover = this.activeCover();
+    const cover = this.activeCover(true);
     const obstacle = meleeCover(cover, p, w.range, zRange);
     let hitAny = false;
     if (obstacle) {
