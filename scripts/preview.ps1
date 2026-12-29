@@ -54,7 +54,9 @@ if (!$server) {
     if (!$server) { throw 'Vite did not start within 20 seconds. Check pnpm dev output.' }
 }
 $page = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 5
-if ($page.Content -notmatch '/@vite/client' -or $page.Content -notmatch 'FROSTLEAF') {
+if ($page.Content -notmatch '/__frostleaf_updates/client\.js\?revision=' -or $page.Content -notmatch 'FROSTLEAF') {
     throw 'Unexpected response from preview.'
 }
+$updates = Invoke-RestMethod -Uri "${url}__frostleaf_updates/revision" -TimeoutSec 5
+if (!$updates.revision) { throw 'Preview revision unavailable.' }
 "Preview running (PID $($server.Id)) $($url)dev-links.html"

@@ -1,8 +1,13 @@
 import { defineConfig } from 'vite';
+import { previewUpdates } from './scripts/preview-updates/server.mjs';
 
 export default defineConfig({
   base: './',
+  plugins: [previewUpdates()],
   server: {
+    // Old clients reload after a successful vite-ping upgrade, even without HMR.
+    hmr: false,
+    ws: false,
     port: 5173,
     strictPort: false,
     watch: {
