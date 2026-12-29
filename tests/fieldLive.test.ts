@@ -1,0 +1,141 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {fieldRight,healthSilhouette,iconCSS,objectiveCard,pausePanel,toastItem} from '../src/ui/field/fragments';
+import {temperatureGauge, temperaturePosition} from '../src/firstNight/hudExtras';
+import {mountLive} from '../src/uiLab/live';
+
+afterEach(()=>vi.unstubAllGlobals());
+
+// Node-only sink for the production markup and the preview's single shadow tree.
+function fixture() {
+  const append = vi.fn();
+  const buttons = Array.from({length:4},()=>({classList:{add:vi.fn()}}));
+  const value={textContent:''};
+  const gauge={querySelector:()=>value,classList:{toggle:vi.fn(),contains:()=>false},setAttribute:vi.fn(),
+    style:{setProperty:vi.fn(),getPropertyValue:()=>''}};
+  const shadow = {innerHTML:'',querySelector:(key:string)=>key==='#hud-root'?{querySelector:()=>gauge}:{append},querySelectorAll:()=>buttons};
+  const host = {shadowRoot:null as null|typeof shadow,attachShadow:vi.fn(()=>{
+    host.shadowRoot = shadow;
+    return shadow;
+  })};
+  vi.stubGlobal('document',{createElement:()=>({})});
+  vi.stubGlobal('localStorage',{getItem:vi.fn(),setItem:vi.fn()});
+  return {host:host as unknown as HTMLElement,shadow,buttons,append,gauge,value,
+    markup:()=>shadow.innerHTML.split('</style>').at(-1)!};
+}
+
+it('shares gameplay fragments across skins and stages without mounting a game or reading storage',()=>{
+  const {host,markup,append}=fixture();
+  for (const skin of ['A','C','E','base'] as const) {
+    for (const scene of [0,1,2]) {
+      mountLive(host,skin,scene,'all',0);
+      const html=markup();
+      expect(html.includes('data-field-skin=')).toBe(skin!=='base');
+      expect(html).toContain('inert aria-hidden="true"');
+      expect(html).toContain(objectiveCard('活到次日清晨','距天亮 10时35分'));
+      expect(html).toContain(healthSilhouette(86,100,86,95,1,false));
+      expect(html).toContain('id="hud-minimap-btn"');
+      expect(html).toContain('data-mark="home"');
+      expect(html).toContain('data-base-icon');
+      expect(html).toContain('data-field-icon');
+      expect(html).not.toMatch(/<iframe|id="title-root"|bag-shell|onclick=/);
+    }
+  }
+  expect(append).toHaveBeenCalledTimes(12);
+  expect(host.attachShadow).toHaveBeenCalledTimes(1);
+  expect(localStorage.getItem).not.toHaveBeenCalled();
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
+
+it.each(['all','left','right','toast'])('matches each long notification location and raised attic layout in %s',focus=>{
+  const {host,markup,append,shadow}=fixture();
+  for (const [scene,name] of ['树林','霜叶村屋','末班货台'].entries()) {
+    append.mockClear();
+    mountLive(host,'C',scene,focus,2);
+    expect(markup()).toContain('class="zone-title chroma-hud">'+name+'</div>');
+    expect(markup().includes('hud-top-right stair-hud')).toBe(scene===1);
+    expect(markup()).not.toContain('data-mark="home"');
+    expect(append).toHaveBeenCalledTimes(3);
+    expect(append.mock.calls[0][0].textContent).toBe('进入区域 · '+name);
+    expect(shadow.innerHTML).not.toMatch(/#toast-root\s*\{\s*visibility:hidden/);
+  }
+});
+
+it('uses highway art for the route clue and the yard art at dusk',()=>{
+  const {host,markup,append}=fixture();
+  mountLive(host,'E',0,'all',3);
+  expect(markup()).toContain('荒废雪原公路');
+  expect(markup()).toContain('bg_highway.png');
+  expect(markup()).toContain('ground_highway.png');
+  expect(markup()).not.toMatch(/woods.png|night-thermo|data-mark=/);
+  expect(append.mock.calls[0][0].textContent).toContain('西侧路灯');
+  mountLive(host,'E',2,'all',3);
+  expect(markup()).toContain('bg_white_yard.png');
+  expect(markup()).toContain('>白线编组场</div>');
+});
+
+it('uses the real temperature gauge, frost state, trend and cursor',()=>{
+  const {host,markup,value,gauge}=fixture();
+  mountLive(host,'A',0,'all',1);
+  expect(markup()).toContain(temperatureGauge());
+  expect(value.textContent).toBe('32.8°C ↓↓');
+  expect(gauge.classList.toggle).toHaveBeenCalledWith('freezing',true);
+  expect(gauge.style.setProperty).toHaveBeenCalledWith('--cursor',temperaturePosition(32.8).toFixed(2)+'%');
+  mountLive(host,'C',1,'all',0);
+  expect(value.textContent).toBe('36.8°C ↑');
+});
+
+it('pairs each upper icon once with mutually exclusive base and skin display rules',()=>{
+  const {host,markup}=fixture();
+  for (const skin of ['base','A','C','E'] as const) {
+    mountLive(host,skin,0,'all',0);
+    expect(markup().match(/<svg data-base-icon /g)).toHaveLength(7);
+    expect(markup().match(/<svg data-field-icon /g)).toHaveLength(7);
+    const display={base:true,field:true};
+    for (const [,selector,id,show] of iconCSS.matchAll(/^([^\n]*?)#hud-root \[data-(base|field)-icon\][^\n{]*\{ display:(\S+)/gm)) {
+      if (!selector || selector.includes('data-field-skin="'+skin+'"')) display[id as keyof typeof display]=show!=='none';
+    }
+    expect(display).toEqual({base:skin==='base',field:skin!=='base'});
+  }
+});
+
+it('keeps danger, long notifications and indoor samples distinct',()=>{
+  const {host,markup,append}=fixture();
+  mountLive(host,'A',0,'left',1);
+  expect(markup()).toContain('饥饿');
+  expect(markup()).toContain('is-critical');
+  append.mockClear();
+  mountLive(host,'C',2,'toast',2);
+  expect(append).toHaveBeenCalledTimes(3);
+  expect(append.mock.calls[1][0].className).toBe('toast-item');
+  expect(toastItem('<strong>')).toEqual({className:'toast-item',textContent:'<strong>'});
+  mountLive(host,'E',1,'right',3);
+  expect(markup()).toContain('守林人木屋');
+  mountLive(host,'E',2,'left',3);
+  expect(markup()).toContain('白线 01 · 没有车头的末班车');
+});
+
+it('uses both actual pause variants and preserves the four button ids and feedback order',()=>{
+  const {host,markup,buttons}=fixture();
+  expect(pausePanel(false)).toContain('快速存档（槽位 #1）');
+  expect(pausePanel(false)).not.toContain('journey-pause');
+  for (const [i,key] of ['resume','settings','save','title'].entries()) {
+    mountLive(host,'E',0,'pause',i);
+    expect(markup()).toContain(pausePanel(true));
+    expect(markup()).toContain('id="btn-pause-'+key+'"');
+    expect(buttons[i].classList.add).toHaveBeenCalledTimes(1);
+  }
+});
+
+it('retains the real key labels, clothing availability and prototype debug control',()=>{
+  const data={zone:{name:'树林',threatLevel:1},day:2,clock:'07:30',clockIcon:'sun' as const,
+    mapSvg:'',fn:true,stairs:true,hasCoat:false,coat:false,activeCoat:false,muted:true,
+    keys:{outfit:'P',map:'J',bag:'U'}};
+  const hud=fieldRight(data);
+  expect(hud).not.toContain('btn-hud-outfit');
+  expect(hud).toContain('背包与存档 [U]');
+  expect(hud).toContain('世界地图 [J]');
+  expect(hud).toContain('stair-hud');
+  const classic=fieldRight({...data,fn:false});
+  expect(classic).toContain('切换皮肤 [P]');
+  expect(classic).toContain('调试与传送面板 [F1]');
+});

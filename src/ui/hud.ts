@@ -1,4 +1,9 @@
 import { hasNightSave, nightSaveInfo, openNight, testSeed } from '../firstNight/menuLink';
+import { mountFieldSkin } from './field/theme';
+import {
+  ICONS, iconCSS, fieldPair, fieldLeft, fieldRight, miniTile, healthSilhouette,
+  objectiveCard, questNotification, RING_CIRCUMFERENCE, pausePanel, toastItem,
+} from './field/fragments';
 import { openTitleLoads, prototypeInfo } from './titleLoads';
 import './titlePack.css';
 import type { FirstNightWorld } from '../firstNight/world';
@@ -9,13 +14,12 @@ import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DE
 import { QUEST_DEFS } from '../data/quests';
 import { ZONE_DEFS, ZONE_LIST } from '../data/zones';
 import { nightAtlas, nightMapBody } from '../firstNight/uiMap';
-import { mapMark } from '../firstNight/mapMarks';
 import { miniGate, WorksGuide } from '../firstNight/worksGuide';
 import type { GameEvent, MonsterKind } from '../core/types';
 import type { GameWorld } from '../core/world';
 import type { SoundEngine } from '../engine/audio';
 import { preloadWeaponIcons } from './weaponIcons';
-import { dawnCountdown, nightDock, nightIcon, nightObjective, survivalNotice, temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
+import { dawnCountdown, nightDock, nightIcon, survivalNotice, temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
 import { ItemFeed } from '../firstNight/itemFeed';
 import { AMMO_NAMES } from '../firstNight/combat';
 import { mountBag } from './bag';
@@ -44,25 +48,6 @@ interface ActiveQuestNotification {
   duration: number;
   pinnedByHover: boolean;
 }
-
-// Custom stylized tactical SVG icons (ZERO Emojis!)
-const ICONS = {
-  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.2 8 10.3 4.6-1.1 8-5.2 8-10.3V5.5L12 2z"/><path d="M12 6.5v11" stroke-opacity="0.5"/></svg>`,
-  bag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 7h12l1.5 13h-15L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><path d="M9 12h6"/></svg>`,
-  map: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14M15 6v14"/></svg>`,
-  soundOn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 9.5h4.5L14 5v14l-5.5-4.5H4v-5z"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/><path d="M20 6a8.5 8.5 0 0 1 0 12"/></svg>`,
-  soundOff: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 9.5h4.5L14 5v14l-5.5-4.5H4v-5z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`,
-  debug: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9l3 3-3 3M12.5 15h4.5"/></svg>`,
-  quest: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 3h12v18l-6-3.5L6 21V3z"/><path d="M9.5 8.5h5M9.5 12h3.5"/></svg>`,
-  sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>`,
-  moon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`,
-  indoor: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21H3V10.5z"/><path d="M9.5 21v-6h5v6"/></svg>`,
-  coat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 4l4 2.5L16 4l4 3-2 4.5-2-1V20H8v-9.5l-2 1L4 7l4-3z"/><path d="M12 6.5V20" stroke-opacity="0.55"/></svg>`,
-  closeX: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
-};
-
-const RING_RADIUS = 8;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export class HudController {
   readonly firstNight: FirstNightWorld | null;
@@ -119,6 +104,13 @@ export class HudController {
 
   constructor(world: GameWorld, sound: SoundEngine) {
     this.world = world;
+    mountFieldSkin();
+    if (document.head && !document.getElementById('field-icon-css')) {
+      const style = document.createElement('style');
+      style.id = 'field-icon-css';
+      style.textContent = iconCSS;
+      document.head.appendChild(style);
+    }
     this.firstNight = 'night' in world ? world as FirstNightWorld : null;
     this.sound = sound;
     this.hudRoot = document.getElementById('hud-root')!;
@@ -461,9 +453,7 @@ export class HudController {
     if (!text || this.titleOpen) return;
     const last = this.toastRoot.lastElementChild;
     if (last && last.textContent === text) return;
-    const el = document.createElement('div');
-    el.className = 'toast-item';
-    el.textContent = text;
+    const el = toastItem(text);
     this.toastRoot.appendChild(el);
     while (this.toastRoot.children.length > 4) {
       this.toastRoot.removeChild(this.toastRoot.firstChild!);
@@ -670,33 +660,17 @@ export class HudController {
     // Left quest widget: either 10s circular-ring toast OR collapsed unread-badge entry button
     let questSectionHtml = '';
     if (fn) {
-      questSectionHtml = nightObjective(fn);
+      questSectionHtml = objectiveCard(fn.objective, dawnCountdown(fn));
     } else if (this.activeQuestNotif) {
       const qDef = QUEST_DEFS.find((q) => q.id === this.activeQuestNotif!.questId);
       const frac = Math.max(0, 1 - this.activeQuestNotif.elapsed / this.activeQuestNotif.duration);
       const dashOffset = RING_CIRCUMFERENCE * (1 - frac);
-      const ringOrX = this.activeQuestNotif.pinnedByHover
-        ? ICONS.closeX
-        : `<svg class="quest-ring-svg" viewBox="0 0 22 22">
-             <circle class="quest-ring-track" cx="11" cy="11" r="${RING_RADIUS}" />
-             <circle id="quest-ring-arc" class="quest-ring-arc" cx="11" cy="11" r="${RING_RADIUS}"
-               stroke-dasharray="${RING_CIRCUMFERENCE}" stroke-dashoffset="${dashOffset}" />
-           </svg>`;
-      questSectionHtml = `
-        <div class="quest-toast-card" id="quest-toast-card">
-          <div class="quest-toast-top">
-            <span class="quest-toast-label">// NEW MISSION</span>
-            <button class="quest-ring-btn" id="btn-quest-dismiss" title="关闭并标记已读">${ringOrX}</button>
-          </div>
-          <div class="quest-toast-title chroma-hud">${qDef?.title ?? '新任务'}</div>
-          <div class="quest-toast-sub">${qDef?.location ?? ''}</div>
-        </div>
-      `;
+      questSectionHtml = questNotification(qDef, this.activeQuestNotif.pinnedByHover, dashOffset);
     } else {
       const unread = this.unreadQuestIds.size;
       questSectionHtml = `
         <button class="quest-entry-pill" id="btn-quest-entry" title="查看任务日志">
-          ${ICONS.quest}
+          ${fieldPair('quest')}
           <span class="unread-badge ${unread > 0 ? 'has-unread' : 'none'}">
             <span class="unread-dot"></span>${unread}
           </span>
@@ -740,7 +714,7 @@ export class HudController {
       `;
     }
 
-    const clockIcon = zone.zoneType === 'indoor' ? ICONS.indoor : night ? ICONS.moon : ICONS.sun;
+    const clockIcon = zone.zoneType === 'indoor' ? 'indoor' : night ? 'moon' : 'sun';
     const mapSvg = this.buildMiniMapSvg();
     this.hudRoot.classList.toggle('night-hud', !!fn);
     const switching = ghostsVis && (!fn || this.displayedPop !== this.weaponPopCounter);
@@ -750,74 +724,15 @@ export class HudController {
     this.displayedPop = this.weaponPopCounter;
 
     this.hudRoot.innerHTML = `
-      <div class="hud-top-left">
-        <div class="status-frame-fused">
-          <div class="status-left-cell">
-            <div class="portrait-box">
-              <img src="./assets/ui/frostleaf_portrait.png" alt="Frostleaf" />
-              <div class="xp-micro-rail"><div class="xp-micro-fill" style="width:${xpPct}%"></div></div>
-            </div>
-            <div class="left-meta-row">
-              <span class="lv-tag">Lv.${p.level}</span>
-              <span class="armor-icon-stat" title="护甲减伤 ${dr}%">${ICONS.shield}${dr}%</span>
-            </div>
-          </div>
-        </div>
-        ${fn ? `<div class="night-condition">${notice}</div>` : ''}
-        ${questSectionHtml}
-        ${guide}
-      </div>
-
-      <div class="hud-bottom-left ${hpPct > 0 && hpPct <= 25 ? 'is-critical' : ''} ${hpPct >= 99.5 ? 'is-full' : ''} ${this.hpHitTimer > 0 ? 'is-hit' : ''}"
-           aria-label="生命值 ${Math.ceil(hpVal)} / ${Math.round(maxHpVal)}"
-           style="--hp-sil-mask: url('./assets/ui/frostleaf_hp_silhouette.png'); --hp-pct: ${hpPct.toFixed(2)}%; --trail-pct: ${trailPct.toFixed(2)}%; --edge-vis: ${hpEdgeVis};">
-        <div class="hp-sil-box">
-          <div class="hp-sil-mask">
-            <div class="hp-sil-trail"></div>
-            <div class="hp-sil-fill"></div>
-          </div>
-        </div>
-        <div class="hp-sil-readout">
-          <div class="hp-sil-cur">${Math.ceil(hpVal)}</div>
-          <div class="hp-sil-divider"></div>
-          <div class="hp-sil-max-row">
-            <span class="hp-sil-max-prefix">/</span>
-            <span class="hp-sil-max-val">${Math.round(maxHpVal)}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="hud-top-right${fn?.getZone().exits.some(e => e.kind === 'stairs_up' && (e.alt ?? 0) > 0) ? ' stair-hud' : ''}">
-        <div class="zone-card">
-          <div class="zone-title chroma-hud">${zone.name}</div>
-          <div class="zone-meta">
-            <span class="threat-badge threat-${zone.threatLevel}">
-              ${zone.threatLevel === 0 ? 'SAFE' : `L${zone.threatLevel}`}
-            </span>
-            <span class="clock-inline">${clockIcon}D${this.world.dayCount} // ${fn ? `<span class="night-clock">${clock}</span>` : clock}</span>
-          </div>
-        </div>
-        <div class="minimap-box" id="hud-minimap-btn" title="世界地图 [${keyLabel('KeyM')}]">
-          ${mapSvg}
-        </div>
-        <div class="hud-quick-btns">
-          ${!fn || fn.night.hasCoat ? `<button class="icon-key-btn ${this.world.getActiveSkin() === 'coat' ? 'active-skin' : ''}" id="btn-hud-outfit" title="${fn ? fn.night.coat ? '脱下防寒衣' : '穿上防寒衣' : '切换皮肤'} [${keyLabel('KeyV')}]（当前：${this.world.getActiveSkin() === 'coat' ? '红黑外套' : '原始无袖'}）">
-            <span class="keycap">${keyLabel('KeyV')}</span>${ICONS.coat}
-          </button>` : ''}
-          <button class="icon-key-btn" id="btn-hud-inv" title="背包与存档 [${keyLabel('KeyI')}]">
-            <span class="keycap">${keyLabel('KeyI')}</span>${ICONS.bag}
-          </button>
-          <button class="icon-key-btn" id="btn-hud-map" title="世界地图 [${keyLabel('KeyM')}]">
-            <span class="keycap">${keyLabel('KeyM')}</span>${ICONS.map}
-          </button>
-          <button class="icon-key-btn ${this.sound.muted ? 'muted' : ''}" id="btn-hud-mute" title="${this.sound.muted ? '取消静音' : '静音切换'}">
-            ${this.sound.muted ? ICONS.soundOff : ICONS.soundOn}
-          </button>
-          <button class="icon-key-btn" id="btn-hud-f1" title="${fn ? '旅程信息' : '调试与传送面板'} [F1]">
-            <span class="keycap">F1</span>${ICONS.debug}
-          </button>
-        </div>
-      </div>
+      ${fieldLeft(p.level, xpPct, dr, fn ? notice : null, questSectionHtml, guide)}
+      ${healthSilhouette(hpVal, maxHpVal, hpPct, trailPct, hpEdgeVis, this.hpHitTimer > 0)}
+      ${fieldRight({
+        zone, day:this.world.dayCount, clock, clockIcon, mapSvg, fn:!!fn,
+        stairs:!!fn && zone.exits.some(e => e.kind === 'stairs_up' && (e.alt ?? 0) > 0),
+        hasCoat:!!fn?.night.hasCoat, coat:!!fn?.night.coat,
+        activeCoat:this.world.getActiveSkin() === 'coat', muted:this.sound.muted,
+        keys:{outfit:keyLabel('KeyV'),bag:keyLabel('KeyI'),map:keyLabel('KeyM')},
+      })}
 
       ${fn ? '<div class="night-dock-layer">' : ''}
       <div class="hud-bottom-compact">
@@ -975,14 +890,9 @@ export class HudController {
       const isCur = z.id === (atlas?.here.id ?? this.world.currentZoneId);
       const visited = this.world.zoneRuntimes[z.id]?.visited;
       const hasDrop = this.world.supplyDrop.active && this.world.supplyDrop.zoneId === z.id;
-      const fill = isCur ? '#ffffff' : hasDrop ? '#58e39a' : visited ? 'rgba(235,240,248,0.42)' : 'rgba(255,255,255,0.12)';
-      const rect = `<rect x="${nx - 9}" y="${ny - 4.5}" width="18" height="9" rx="1" fill="${fill}" stroke="${isCur ? '#ff4754' : 'rgba(255,255,255,0.34)'}" stroke-width="${isCur ? 1.8 : 0.9}" />`;
-      if (!atlas) return rect;
-      const home = atlas.base?.id === z.id;
-      const mark = mapMark(z.id, home, nx, ny);
-      const tile = mark ? `<rect x="${nx - 10}" y="${ny - 6.5}" width="20" height="13" rx="1"
-        fill="#101217" stroke="${isCur ? '#ff4754' : visited ? '#aaa' : '#555'}" stroke-width="${isCur ? 1.8 : 0.9}" />` : rect;
-      return `<g><title>${home ? '家 · ' : ''}${isCur ? atlas.current.name : z.name}</title>${tile}${mark}</g>`;
+      return miniTile(nx, ny, isCur, !!visited, hasDrop, atlas ? {
+        id:z.id, home:atlas.base?.id === z.id, name:isCur ? atlas.current.name : z.name,
+      } : undefined);
     }).join('');
 
     const gate = siding && this.firstNight ? miniGate(this.firstNight.night, cx+siding.x*dx,cy+siding.y*dy) : '';
@@ -1574,22 +1484,7 @@ export class HudController {
 
   private renderPauseModal(): void {
     const night = this.firstNight;
-    this.modalRoot.innerHTML = `
-      <div class="modal-backdrop${night ? ' journey-pause' : ''}">
-        <div class="modal-box narrow">
-          <div class="modal-header">
-            <div class="modal-title">游戏暂停</div>
-            <button class="modal-close" id="btn-modal-close">继续 [Esc]</button>
-          </div>
-          <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
-            <button class="tac-btn primary" id="btn-pause-resume"><span>继续探索</span><span>→</span></button>
-            <button class="tac-btn" id="btn-pause-settings"><span>游戏设置</span><span>SETTINGS</span></button>
-            <button class="tac-btn" id="btn-pause-save"><span>${night ? '存档管理' : '快速存档（槽位 #1）'}</span><span>SAVE</span></button>
-            <button class="tac-btn" id="btn-pause-title"><span>返回标题界面</span><span>MENU</span></button>
-          </div>
-        </div>
-      </div>
-    `;
+    this.modalRoot.innerHTML = pausePanel(!!night);
     this.bindModalClose();
     const resume = this.modalRoot.querySelector<HTMLButtonElement>('#btn-pause-resume');
     resume?.addEventListener('click', () => this.closeModal());

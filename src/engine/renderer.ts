@@ -1,3 +1,4 @@
+import { FieldPlate } from './fieldPlates';
 import { drawThrowGuide, grenadeGrips, holdGrenade, type Grip } from './heldGrenade';
 import { equippedGear, nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
 import { RELAY_TOWER } from '../data/relayTower';
@@ -370,11 +371,13 @@ export class HD2DRenderer {
   private crosshairGraphics = new Graphics();
   private promptContainer = new Container();
   private promptBg = new Graphics();
+  private promptFrame = new FieldPlate(this.promptBg);
   private promptTitle!: Text;
   private promptSub!: Text;
   private curtainGraphics = new Graphics();
   private causePlate = new Container();
   private causeBg = new Graphics();
+  private causeFrame = new FieldPlate(this.causeBg);
   private causeText!: Text;
 
   // Entity pools
@@ -2182,14 +2185,7 @@ export class HD2DRenderer {
         this.promptContainer.position.set(Math.round(right - bw / 2), Math.round(VIEWPORT.HEIGHT * .28));
       } else this.promptContainer.position.set(sx, sy);
 
-      this.promptBg.clear();
-      this.promptBg
-        .rect(-bw / 2, -bh, bw, bh)
-        .fill({ color: 0x0a0c10, alpha: 0.86 })
-        .rect(-bw / 2, -bh, 3, bh)
-        .fill({ color: 0xe6323e, alpha: 0.96 })
-        .rect(-bw / 2, -1, bw, 1)
-        .fill({ color: 0xffffff, alpha: 0.25 });
+      this.promptFrame.draw(bw, this.promptTitle, this.promptSub);
       this.promptTitle.position.set(-this.promptTitle.width / 2, -bh + 5);
       this.promptSub.position.set(-this.promptSub.width / 2, -bh + 22);
     } else {
@@ -2244,10 +2240,7 @@ export class HD2DRenderer {
       const y = pit ? Math.min(p.z - 84, pit.zMin - 14) : p.y - 115;
       plate.position.set(Math.round(Math.max(half + 8, Math.min(VIEWPORT.WIDTH - half - 8, (x - camX) * zoom))),
         Math.round(Math.max(64, Math.min(VIEWPORT.HEIGHT - 120, (y - camY) * zoom))));
-      this.causeBg.clear().rect(-half, -19, half * 2, 38).fill(0x10131a)
-        .rect(-half, -19, 4, 38).fill(0xe6323e)
-        .rect(-half, 18, half * 2, 1).fill(0xa64b56)
-        .poly([-6, 19, 6, 19, 0, 25]).fill(0xe6323e);
+      this.causeFrame.draw(half * 2, this.causeText);
     }
   }
 }

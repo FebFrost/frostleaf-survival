@@ -1,164 +1,127 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { adopt, applyAll, catalog, cropFor, fonts, hudIds, restore, scenes, storageKey, styles, summary } from '../src/uiLab/catalog';
-import { renderScene } from '../src/uiLab/scenes';
-import { preview } from '../src/uiLab/preview';
+import { areas, more, skins, start, states } from '../src/uiLab/catalog';
+import { paint } from '../src/uiLab/preview';
+import { temperaturePosition } from '../src/firstNight/hudExtras';
 
 afterEach(()=>vi.unstubAllGlobals());
 
-it('keeps only valid, independent style and font choices in lab storage',()=>{
-  const picks=applyAll({style:2,font:0});
-  adopt(picks,2,{style:2,font:1});
-  adopt(picks,3,{style:2,font:0});
-  const saved=restore(JSON.stringify({picks,font:1}));
-  expect(saved.picks[1]).toEqual({style:2,font:0});
-  expect(saved.picks[2]).toEqual({style:2,font:1});
-  expect(saved.picks[3]).toBeUndefined();
-  expect(summary(saved.picks)).toContain('02 Esc 暂停菜单　C 短波电台 / 宋体');
-  expect(restore('{bad')).toEqual({picks:{},font:0});
-  expect(restore('{"picks":{"1":{"style":5,"font":0},"2":{"style":1,"font":3},"17":{"style":0,"font":0}}}').picks).toEqual({});
+it('maps the active links and safely retires unrelated legacy links',()=>{
+  const initial={area:'all',skin:'E',state:0,scene:0};
+  for(const query of ['','?mode=hud','?type=1&style=A','?type=13','?style=B&type=2',
+    '?type=7&style=D','?font=2&type=4','?style=A&style=C','?type=__proto__'])
+    expect(start(query)).toEqual(initial);
+  for(const [type,area] of [[2,'pause'],[4,'left'],[6,'left'],[7,'right'],[10,'toast']])
+    expect(start('?type='+type+'&style=C&state=3')).toEqual({...initial,area,skin:'C',state:3});
+  expect(start('?mode=hud&style=A')).toEqual({...initial,skin:'A'});
+  expect(start('?type=12&state=5').state).toBe(5);
+  expect(start('?type=16&state=7').state).toBe(0);
+  expect(start('?scene=1&state=2')).toEqual({...initial,scene:1,state:2});
+  expect(start('?type=7&scene=2&state=3')).toEqual({...initial,area:'right',scene:2,state:3});
+  for(const bad of ['-1','3','01','1e0','1.0','1&scene=2',''])
+    expect(start('?scene='+bad+'&state=2')).toEqual({...initial,state:2});
 });
 
-function validate(svg:string) {
-  const ids=Array.from(svg.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
-  const defs=new Set(ids);
-  expect(defs.size).toBe(ids.length);
-  const missing=Array.from(svg.matchAll(/(?:url\(#|href="#)([\w-]+)/g),m=>m[1]).filter(id=>!defs.has(id));
-  expect(missing).toEqual([]);
-  expect(svg).not.toMatch(/NaN|undefined|Infinity|foreignObject|<script\b/);
+function container(skin:string) {
+  const stack:unknown[]=[];
+  const active:number[]=[];
+  const value={textContent:''}, attrs=new Map<string,string>(), style=new Map<string,string>();
+  const flags=new Set<string>();
+  const gauge={
+    querySelector:(key:string)=>key==='.thermo-value'?value:null,
+    classList:{contains:(k:string)=>flags.has(k),toggle:(k:string,on:boolean)=>on?flags.add(k):flags.delete(k)},
+    setAttribute:(k:string,v:string)=>attrs.set(k,v),
+    style:{getPropertyValue:(k:string)=>style.get(k)??'',setProperty:(k:string,v:string)=>style.set(k,v)},
+  };
+  const hud={querySelector:(key:string)=>key==='.night-thermo'?gauge:null};
+  const shadow={innerHTML:'',querySelector:(key:string)=>key==='#hud-root'?hud:{append:(el:unknown)=>stack.push(el)},
+    querySelectorAll:()=>[0,1,2,3].map(i=>({classList:{add:()=>active.push(i)}}))};
+  const host={dataset:{preview:skin},innerHTML:'',attachShadow:()=>shadow};
+  return {host,shadow,active,stack,value,attrs,style,flags};
 }
-it('assembles all 350 views, with independent prefixes and scene-specific crops',()=>{
-  expect(catalog).toHaveLength(16);
-  expect(fonts).toHaveLength(3);
-  expect(styles).toHaveLength(5);
-  expect(scenes).toHaveLength(4);
-  let total=0;
-  for (const {id,states} of catalog) {
-    expect(states).toHaveLength(id===10?5:id===12?6:id===16?7:4);
-    for (let state=0;state<states.length;state++) {
-      const strip=styles.map(([code],style)=>preview({id,style,state,scene:state%4,font:style%3},'Test'+code,true)).join('');
-      total+=styles.length;
-      validate(strip);
-      expect(strip.includes('<g font-family="') && !/<g font-family="[^"]+"><\/g>/.test(strip),id+'/'+state).toBe(true);
-      expect(strip.split('viewBox="'+(cropFor(id,state)??'0 0 1280 720')+'"').length).toBeGreaterThanOrEqual(6);
-      for(const [font] of fonts) expect(strip).toContain(font);
+
+it('mounts the actual five live areas in independent shadow roots for all scenes, states and baseline',()=>{
+  vi.stubGlobal('document',{createElement:()=>({})});
+  for(const [area] of areas) for(const skin of ['base',...skins] as const)
+    for(const scene of [0,1,2]) for(const state of [0,1,2,3]){
+      const {host,shadow,active,stack,value,attrs,style,flags}=container(skin);
+      paint(host as unknown as HTMLElement,{area,skin,state,scene});
+      const frame=shadow.innerHTML.split('</style>').pop()!;
+      expect(frame.includes('id="game-stage"')).toBe(true);
+      expect(frame.includes('data-focus="'+area+'"')).toBe(true);
+      expect(frame.includes('data-field-skin="'+skin+'"')).toBe(skin!=='base');
+      expect(frame.includes('hp-sil-mask')).toBe(true);
+      if(skin==='base') expect(frame.includes('data-field-skin=')).toBe(false);
+      const rail=area!=='pause' && state===3 && scene!==1;
+      const cold=area!=='pause' && state===1;
+      const temp=cold?32.8:scene===1?36.8:36.2;
+      expect(frame.includes('night-thermo')).toBe(!rail);
+      expect(attrs.get('aria-valuenow')).toBe(rail?undefined:String(temp));
+      expect(style.get('--cursor')).toBe(rail?undefined:temperaturePosition(temp).toFixed(2)+'%');
+      expect(flags.has('freezing')).toBe(cold);
+      expect(value.textContent).toBe(rail?'':temp+'°C '+(cold?'↓↓':scene===1?'↑':'↓'));
+      if(area==='pause') expect(active).toEqual([state]);
+      else expect(stack.length).toBeGreaterThan(0);
+      expect(host.innerHTML).toBe('');
     }
-  }
-  expect(total).toBe(350);
 });
-it('uses the item and state in the backdrop and reserves the full screen for aim and damage',()=>{
-  for(const [id,state] of [[10,0],[10,4],[11,1],[11,3],[12,4],[12,5]]) {
-    const svg=preview({id,state,scene:0,style:0,font:0},'Shot',true);
-    expect(svg.includes(renderScene(0,'ShotG',id,state))).toBe(true);
-    if(id===12) expect(svg).toContain('viewBox="0 0 1280 720"');
-    if(id===10&&state===4) expect(svg).toContain('viewBox="330 0 620 180"');
+it('retains secondary drawings only for the three current finishes',()=>{
+  expect(skins).toEqual(['A','C','E']);
+  for(const [area] of more) for(const skin of skins) for(const state of states(area).keys()) {
+    const {host}=container(skin);
+    paint(host as unknown as HTMLElement,{area,skin,state,scene:0});
+    expect(host.innerHTML.startsWith('<svg')).toBe(true);
+    expect(host.innerHTML).not.toMatch(/NaN|undefined|FL (Sans|Serif|Kai)|foreignObject/);
   }
-});
-it('composes the six HUD layers with each saved font and a full-sized backdrop',()=>{
-  const picks=applyAll({style:1,font:1});
-  picks[7]={style:2,font:2};
-  const svg=preview({id:5,state:2,scene:2,style:0,font:0},'Mixed',true,picks);
-  validate(svg);
-  expect(svg.includes(renderScene(2,'MixedG',0,0))).toBe(true);
-  expect(svg).toContain('viewBox="0 0 1280 720"');
-  for(const id of hudIds) expect(svg).toContain('MixedU'+id+'X');
-  expect(svg).toContain('FL Kai');
-  expect(svg).toContain('FL Serif');
 });
 
-it('operates the actual picker with in-memory click, keyboard, dialog and isolated storage substitutes',async()=>{
-  const writes=new Map<string,string>();
-  const handlers:Record<string,(e:unknown)=>void>={};
-  const root={innerHTML:'',querySelector:()=>null};
+it('never writes from preview, compare or zoom and only applies explicit actions via the field key',async()=>{
+  const data=new Map([['frostleaf.ui-lab.3.1.v1','old picks'],['frostleaf.first-night.v1.manual','player save']]);
+  const setItem=vi.fn((k:string,v:string)=>data.set(k,v));
+  const removeItem=vi.fn((k:string)=>data.delete(k));
+  vi.stubGlobal('localStorage',{getItem:(k:string)=>data.get(k)??null,setItem,removeItem});
+  vi.stubGlobal('location',{search:'?style=C&scene=1&state=2'});
+  vi.stubGlobal('window',{addEventListener(){},setTimeout:()=>0});
+  const buttons:Record<string,(e:unknown)=>void>={};
   const pan={clientHeight:400,clientWidth:640,scrollLeft:0,scrollTop:0,scrollHeight:400,scrollWidth:640};
-  const sheet={innerHTML:'',open:false,dataset:{},querySelector:()=>pan,showModal(){this.open=true;},close(){this.open=false;},
-    replaceChildren(){this.innerHTML='';},addEventListener(){}};
-  vi.stubGlobal('localStorage',{getItem:(k:string)=>writes.get(k)??null,setItem:(k:string,v:string)=>writes.set(k,v)});
-  vi.stubGlobal('document',{querySelector:(q:string)=>q==='#lab'?root:q==='#sheet'?sheet:{},
-    addEventListener:(k:string,fn:(e:unknown)=>void)=>{handlers[k]=fn;}});
+  function surface() {
+    return {innerHTML:'',open:false,showModal(){this.open=true;},close(){this.open=false;},
+      replaceChildren(){this.innerHTML='';},addEventListener(){},
+      querySelector:(s:string)=>s==='.pan'?pan:null,
+      querySelectorAll(){return [...this.innerHTML.matchAll(/data-preview="([^"]+)"/g)].map(m=>container(m[1]).host);}};
+  }
+  const root=surface(),large=surface(),notice={textContent:''};
+  vi.stubGlobal('document',{querySelector:(s:string)=>s==='#lab'?root:s==='#large'?large:notice,
+    createElement:()=>({}),addEventListener:(k:string,f:(e:unknown)=>void)=>{buttons[k]=f;}});
   await import('../src/uiLab/main');
-  const click=(doIt:string)=>handlers.click({target:{closest:()=>({dataset:{do:doIt}})}});
-  const key=(code:string)=>handlers.keydown({code,preventDefault(){}});
-  expect(root.innerHTML.match(/class="mini"/g)).toHaveLength(5);
-  click('hud');
-  expect(root.innerHTML.includes(renderScene(0,'StageMainG',0,0))).toBe(true);
-  expect(root.innerHTML.includes('data-do="adopt"')).toBe(false);
-  click('adopt');expect(writes.size).toBe(0);
-  click('hud');
-  expect(root.innerHTML.includes(renderScene(3,'StageMainG',1,0))).toBe(true);
-  click('guide');
-  for(const entry of catalog) expect(sheet.innerHTML).toContain(entry.states.join(' / '));
-  click('go:10');click('crop');key('Digit5');
-  expect(root.innerHTML.match(/viewBox="330 0 620 180"/g)).toHaveLength(6);
-  click('go:12');click('compare');key('Digit6');click('zoom');
-  expect(sheet.innerHTML).toContain('战斗危险 · 瞄准');
-  expect((sheet.innerHTML+root.innerHTML).includes('data-do="crop"')).toBe(false);
-  key('Digit7');expect(sheet.innerHTML).toContain('战斗危险 · 瞄准');
-  click('close');click('go:16');key('Digit7');
-  expect(root.innerHTML).toContain('1–7 状态');
-  expect(root.innerHTML).toContain('data-do="state:6" aria-pressed="true"');
-  click('go:8');click('style:3');click('font:2');click('adopt');
-  expect(restore(writes.get(storageKey)!).picks[8]).toEqual({style:3,font:2});
-  click('compare');click('pin');key('ArrowRight');key('Digit4');
-  expect(root.innerHTML).toContain('参考　D  炉火工坊');
-  expect(root.innerHTML).toContain('当前　E  白线测绘');
-  const before=writes.get(storageKey);
-  click('hud');
-  const mine=root.innerHTML;
-  expect(mine.match(/data-do="mix:/g)).toHaveLength(6);
-  expect(mine).toContain('已选 · D  炉火工坊 · 楷体');
-  for(let style=0;style<5;style++) {
-    click('mix:'+style);
-    const expected=preview({id:8,state:3,style,font:2,scene:0},'StageMain',false,{});
-    expect(root.innerHTML.includes(expected)).toBe(true);
-    expect(root.innerHTML.match(/<small>预览 · /g)).toHaveLength(6);
-    expect(root.innerHTML.includes('data-do="adopt"')).toBe(false);
+  const click=(action:string)=>buttons.click({target:{closest:()=>({dataset:{action}})}});
+  expect(root.innerHTML).toContain('first-night.html?ui=C');
+  expect(root.innerHTML).toContain('data-action="scene:1" aria-pressed="true"');
+  expect(root.innerHTML).toContain('data-action="state:2" aria-pressed="true"');
+  click('state:3');
+  for(const scene of [1,0,2,1]) {
+    click('scene:'+scene);
+    expect(root.innerHTML).toContain('data-action="scene:'+scene+'" aria-pressed="true"');
+    expect(root.innerHTML).toMatch(new RegExp('data-action="state:3" aria-pressed="true"[^>]*>'+(scene===1?'室内安家':'白线任务')));
   }
-  click('mix:mine');
-  expect(root.innerHTML===mine).toBe(true);
-  click('mix:1');click('zoom');click('plus');
-  expect(sheet.innerHTML).toContain('整套预览 · B  霜面棱镜');
-  validate(root.innerHTML+sheet.innerHTML);
-  expect(sheet.innerHTML).toContain('125%');
-  click('close');click('hud');
-  expect(root.innerHTML).toContain('E  白线测绘 · 楷体');
-  expect(writes.get(storageKey)).toBe(before);
-  click('all');click('confirm');
-  expect(Object.keys(restore(writes.get(storageKey)!).picks)).toHaveLength(16);
-  click('undo');click('summary');
-  expect(sheet.innerHTML).toContain('08 武器弹药　D 炉火工坊 / 楷体');
-  expect([...writes.keys()]).toEqual([storageKey]);
-});
-
-it('opens only valid preview links without writing selections or game settings',async()=>{
-  const saved=JSON.stringify({picks:{2:{style:3,font:1}},font:0});
-  const setItem=vi.fn();
-  vi.stubGlobal('localStorage',{getItem:(key:string)=>key===storageKey?saved:null,setItem});
-  const root={innerHTML:''};
-  vi.stubGlobal('document',{querySelector:(q:string)=>q==='#lab'?root:{addEventListener(){}},addEventListener(){}});
-  async function open(search:string) {
-    vi.resetModules();
-    vi.stubGlobal('location',{search});
-    await import('../src/uiLab/main');
-    expect(setItem).not.toHaveBeenCalled();
-    return root.innerHTML;
-  }
-  const defaults=await open('');
-  expect((await open('?type=2')).includes('02</small> Esc 暂停菜单')).toBe(true);
-  const custom=await open('?type=2&style=B&font=2');
-  expect(custom.includes('B  霜面棱镜 · 楷体')).toBe(true);
-  expect(custom.includes('本类已选　D  炉火工坊 · 宋体')).toBe(true);
-  const damage=await open('?type=12&state=4');
-  expect(damage.includes('data-do="state:4" aria-pressed="true"')).toBe(true);
-  expect(damage.includes('data-do="crop"')).toBe(false);
-  expect((await open('?type=13')).includes('13</small> Tab 背包与四槽')).toBe(true);
-  const mine=await open('?mode=hud');
-  expect(mine.includes(renderScene(0,'StageMainG',0,0))).toBe(true);
-  expect(mine.includes('data-do="mix:mine" aria-pressed="true"')).toBe(true);
-  const full=await open('?mode=hud&style=E');
-  expect(full.includes('data-do="mix:4" aria-pressed="true"')).toBe(true);
-  expect(full.includes(preview({id:1,style:4,font:0,state:0,scene:0},'StageMain',false,{}))).toBe(true);
-  expect((await open('?mode=hud&style=F'))===mine).toBe(true);
-  expect(await open('?type=2&state=4&style=b&font=3')).toBe(await open('?type=2'));
-  for(const query of ['?type=17&mode=HUD&font=-1','?type=02&font=1.0&style=BB','?type=13&type=2&state=1e0','?type=0&state=-1'])
-    expect((await open(query))===defaults).toBe(true);
+  expect(root.innerHTML).not.toMatch(/标题|背包|字体选择|霜面棱镜|炉火工坊/);
+  click('area:pause');click('state:2');click('scene:2');click('skin:A');click('compare');
+  expect(root.innerHTML).toContain('data-preview="base"');
+  click('expand');click('plus');
+  expect(large.innerHTML).toContain('125%');
+  expect(large.innerHTML.match(/data-preview=/g)).toHaveLength(2);
+  click('close');click('area:15');click('apply');
+  expect(root.innerHTML).toContain('辅助示意图');
+  expect(root.innerHTML).not.toContain('data-action="apply"');
+  expect(setItem).not.toHaveBeenCalled();
+  expect(removeItem).not.toHaveBeenCalled();
+  click('area:all');click('skin:E');click('apply');
+  expect(setItem).toHaveBeenCalledExactlyOnceWith('frostleaf.field-skin.v1','E');
+  expect(root.innerHTML).toContain('已应用 · E');
+  setItem.mockImplementationOnce(()=>{throw new Error('storage denied');});
+  click('skin:C');click('apply');
+  expect(notice.textContent).toContain('未能保存');
+  expect(root.innerHTML).toContain('游戏当前　<strong>E · 白线测绘');
+  click('restore');
+  expect(removeItem).toHaveBeenCalledExactlyOnceWith('frostleaf.field-skin.v1');
+  expect([...data.values()]).toEqual(['old picks','player save']);
 });

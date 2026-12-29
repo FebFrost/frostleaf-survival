@@ -1,0 +1,327 @@
+:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+  color: var(--fs-text);
+  & > .modal-header, & footer { border-color: var(--fs-edge); }
+  & :is(.modal-header,.modal-title,.fn-room,.line-dialogue h2,.line-dialogue p,.rail-map div .here) {
+    color: var(--fs-text);
+  }
+  & :is(.modal-body > strong,.line-dialogue aside,.line-choices em,.rail-map header b,.fn-location strong) {
+    color: var(--fs-key);
+  }
+  & :is(.line-band,.line-choices span,footer span,.rail-map p,.rail-map header span,.rail-map div span) {
+    color: var(--fs-note);
+  }
+  & :is(.recipe-row,.map-node-card,.rail-map) {
+    background: var(--fs-tile);
+    border-color: var(--fs-edge);
+    border-radius: var(--fs-radius);
+  }
+  & .rail-map { border-left-color: var(--fs-key); }
+  & .rail-map .here i { background: var(--fs-key); border-color: var(--fs-face); }
+  & .fn-atlas, & .fn-atlas .world-map-grid .map-node-card { color: var(--fs-note); }
+  & .fn-atlas .world-map-grid .visited:not(.current) {
+    background: var(--fs-control);
+    color: var(--fs-text);
+  }
+  & .map-node-card.current, & .fn-atlas .world-map-grid .current {
+    color: var(--fs-text);
+    background: var(--fs-selected);
+    border-color: var(--fs-key);
+  }
+  & .fn-location > span:not(.threat-badge) { color: var(--fs-good); }
+  & .cost-ok { color: var(--fs-accent); }
+  & .cost-bad { color: var(--fs-bad); }
+
+  /* The classic HUD emits inline colors for descriptions, mission states
+     and clue strips. Preserve the success and reward distinctions. */
+  & :is(.modal-body > p[style],.map-node-card strong[style],.recipe-row [style*="#eef5ff"]) {
+    color: var(--fs-text) !important;
+  }
+  & :is(.modal-body > div[style*="color:"],.recipe-row [style*="#9eb5ce"],
+        .recipe-row [style*="#a8bed8"],.recipe-row [style*="#b6c4d0"],.map-node-card div[style*="color:"]) {
+    color: var(--fs-note) !important;
+  }
+  & :is(.modal-header [style*="#ffbe55"],.recipe-row [style*="#ffbe55"],
+        .recipe-row [style*="#f5c445"],.modal-body > div[style*="#f5c445"]) {
+    color: var(--fs-accent) !important;
+  }
+  & :is(.recipe-row,.map-node-card) [style*="#4ee69d"] { color: var(--fs-good) !important; }
+  & .map-node-card.current strong[style], & .modal-body > div[style*="#e6323e"] {
+    color: var(--fs-key) !important;
+  }
+  & .modal-body > div[style*="#e6323e"] {
+    background: var(--fs-selected) !important;
+    border-left-color: var(--fs-key) !important;
+  }
+  & :is(.passcode-input,.modal-close,.mini-btn,.tac-btn,.line-choices button) {
+    color: var(--fs-text);
+    background: var(--fs-control);
+    border-color: var(--fs-edge);
+    border-radius: var(--fs-radius);
+  }
+  & .passcode-input { border-bottom-color: var(--fs-key); }
+  & .passcode-input::placeholder { color: var(--fs-note); }
+  & .tac-btn.primary {
+    color: var(--fs-face);
+    background: var(--fs-key);
+    border-color: var(--fs-key);
+  }
+  & .tac-btn:disabled { opacity: .63; }
+  & :is(.modal-close,.mini-btn,.tac-btn,.line-choices button):hover:not(:disabled),
+  & .line-choices button[aria-pressed="true"] {
+    border-color: var(--fs-key);
+    background: var(--fs-selected);
+    color: var(--fs-key);
+    box-shadow: inset 3px 0 var(--fs-key);
+  }
+  & :is(.passcode-input,button):focus-visible {
+    outline: 2px solid var(--fs-key);
+    outline-offset: 2px;
+  }
+  @media (max-width: 760px), (max-height: 550px) {
+    /* Keep the original header width for the balance, close key and long map label. */
+    & > .modal-header .modal-title::before, & > .modal-header::before { content: none; }
+  }
+}
+
+/* Gameplay dialogs only. Both generations of inventory and pause share the
+   modal root. Keep the opt-in, exclusion and direct-child checks together. */
+[data-field-skin="A"] #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+  --fs-text: #2e241b;
+  --fs-note: #50402c;
+  --fs-key: #812e16;
+  --fs-accent: #71330c;
+  --fs-good: #155233;
+  --fs-bad: #971128;
+  --fs-edge: #67442696;
+  --fs-tile: #fff2d742;
+  --fs-selected: #ffe9bb91;
+  --fs-control: #f6e1ba9c;
+  --fs-face: #fff4d7;
+  --fs-radius: 1px;
+  background:
+    linear-gradient(92deg,transparent 48.7%,#522e162b 49.75%,#fff6d967 50%,transparent 51%),
+    linear-gradient(174deg,transparent 64%,#794c2329 65%,#fff9de50 65.5%,transparent 67%),
+    url('/ui-skins/paper.png') center / 100% 100% #dfc9a3;
+  border-color: #c8ad7f;
+  box-shadow: 0 2px #997849, 2px 5px #c9ac7e, 3px 7px #56412e,
+              0 20px 38px #06080ca6, inset 0 0 13px #6c421c66;
+  border-radius: 3px 12px 2px 6px;
+  & > .modal-header {
+    background:
+      radial-gradient(circle at 6px 50%,#352414 2px,#f8e3c1 3px,transparent 4px) left center / 13px 17px repeat-y,
+      linear-gradient(115deg,#f5e5bd55,#93602f19);
+    border-bottom: 2px dashed var(--fs-edge);
+    box-shadow: 0 1px #fff1cc91;
+  }
+  & .modal-title { color: var(--fs-key); }
+  & .modal-close {
+    background: #ffedc446;
+    border: 1px dashed var(--fs-key);
+    box-shadow: inset 0 0 0 2px #f5dca570, 1px 2px #6f432736;
+  }
+  & .modal-body {
+    background:
+      linear-gradient(to right,transparent 8px,#874b343d 8px 9px,transparent 9px),
+      repeating-linear-gradient(transparent 0 24px,#5b4e3612 24px 25px),#fff1d637;
+  }
+  & :is(.recipe-row,.rail-map,.map-node-card,.line-choices button) {
+    border-style: dashed;
+    box-shadow: 1px 2px #573c2529;
+  }
+  & .threat-badge:not(:empty) {
+    background: #302d26;
+    border-radius: 2px;
+  }
+  & .fn-atlas .works-route { background: #332e27de; }
+  & .fn-atlas { --route-ink: #614323a6; }
+  & .rail-map div span:not(:last-child)::before { background: #66513d; }
+}
+
+[data-field-skin="C"] #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+  --fs-text: #fff4d1;
+  --fs-note: #dae0c4;
+  --fs-key: #ffd484;
+  --fs-accent: #ffcf72;
+  --fs-good: #a4efad;
+  --fs-bad: #ff937d;
+  --fs-edge: #aeb39b80;
+  --fs-tile: #0c120fc2;
+  --fs-selected: #493819db;
+  --fs-control: #252e20da;
+  --fs-face: #241d10;
+  --fs-radius: 5px;
+  background:
+    linear-gradient(174deg,#c0cba10e,transparent 30%,#12160a14),
+    url('/ui-skins/radio.png') center / cover #303622;
+  border-color: #989e82 #171c12 #171c12 #80886c;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 3px #080d07a8, inset 0 0 0 4px #cbcdb44a, 0 6px #14170f, 0 22px 42px #080904ae;
+  & > .modal-header {
+    --fs-screw: radial-gradient(circle, #545947 0 2px, #c2bda6 2.5px, #757765 4px, #111709 4.5px, transparent 5px);
+    position: relative;
+    background:
+      repeating-linear-gradient(90deg,#e7c58396 0 1px,transparent 1px 6px) bottom center / 92% 4px no-repeat,
+      linear-gradient(#f7efcf13,#0a0e0747);
+    box-shadow: 0 2px #15190e;
+  }
+  & .modal-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--fs-screw) left 4px center / 12px 12px no-repeat,
+                var(--fs-screw) right 4px center / 12px 12px no-repeat;
+  }
+  & .modal-title { color: var(--fs-key); text-shadow: 0 0 7px #efb24151, 0 1px 1px #080c07; }
+  & .modal-title::before {
+    content: "";
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    margin-right: .55em;
+    vertical-align: -.19em;
+    border-radius: 50%;
+    background:
+      conic-gradient(from 28deg, #ffe2a4 13deg, transparent 14deg) center / 70% 70% no-repeat,
+      radial-gradient(circle at center, #43473a 27%, #252719 39%, transparent 42%),
+      repeating-conic-gradient(#c2b88f 0 5deg,#494f43 6deg 18deg);
+    box-shadow: 0 0 0 2px #171c11, 0 2px 0 2px #898775;
+  }
+  & .modal-body {
+    background: radial-gradient(#0c0f0638 .7px,transparent 1px) 0 0 / 4px 4px;
+  }
+  & :is(.recipe-row,.rail-map,.map-node-card,.line-choices button,.passcode-input) {
+    box-shadow: inset 0 2px 3px #050905df, 0 1px #dddcc343;
+  }
+  & :is(.mini-btn,.modal-close,.tac-btn) { box-shadow: 0 2px #121608, inset 0 1px #fff9cb4d; }
+  & .fn-atlas { --route-ink: #ddc78da6; }
+}
+
+[data-field-skin="E"] #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+  --fs-text: #f2fcff;
+  --fs-note: #bfd4dd;
+  --fs-key: #a9efdd;
+  --fs-accent: #ffdb96;
+  --fs-good: #8dedbd;
+  --fs-bad: #ff9398;
+  --fs-edge: #c8edf669;
+  --fs-tile: #10253299;
+  --fs-selected: #275358de;
+  --fs-control: #223f4cbb;
+  --fs-face: #0d2d33;
+  --fs-radius: 13px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='300' viewBox='0 0 480 300'%3E%3Cg fill='none' stroke='%23b8e9ec' stroke-opacity='.13' stroke-width='1'%3E%3Cpath d='M0 24C90 24 112 -16 156 33S232 133 294 49S399 24 480 24'/%3E%3Cpath d='M0 52C90 52 112 13 156 59S232 151 294 73S399 52 480 52'/%3E%3Cpath d='M0 80C90 80 112 42 156 85S232 169 294 97S399 80 480 80'/%3E%3Cpath d='M0 108C90 108 112 71 156 111S232 187 294 121S399 108 480 108'/%3E%3Cpath d='M0 136C90 136 112 100 156 137S232 205 294 145S399 136 480 136'/%3E%3Cpath d='M0 164C90 164 112 129 156 163S232 223 294 169S399 164 480 164'/%3E%3Cpath d='M0 192C90 192 112 158 156 189S232 241 294 193S399 192 480 192'/%3E%3Cpath d='M0 220C90 220 112 187 156 215S232 259 294 217S399 220 480 220'/%3E%3Cpath d='M0 248C90 248 112 216 156 241S232 277 294 241S399 248 480 248'/%3E%3Cpath d='M0 276C90 276 112 245 156 267S232 295 294 265S399 276 480 276'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(127deg,#253d4af5,#11252ff5 63%,#193340f7);
+  border-radius: 22px;
+  border-color: #c5e0eaa3;
+  box-shadow: inset 0 0 0 4px #142a32b0, inset 0 0 0 5px #c0e0ea38, 0 20px 40px #06111ba6;
+  & > .modal-header {
+    background:
+      repeating-linear-gradient(90deg,#dff6ff87 0 1px,transparent 1px 30px) bottom / 90% 7px no-repeat,
+      repeating-linear-gradient(90deg,#dff6ff66 0 1px,transparent 1px 6px) bottom / 90% 3px no-repeat,
+      linear-gradient(100deg,#ceeaff16,#c3eff806);
+  }
+  & .modal-title { text-shadow: 0 1px 3px #132430; }
+  & .modal-title::before {
+    content: "";
+    display: inline-block;
+    width: .8em;
+    height: .8em;
+    margin-right: .65em;
+    border-radius: 50%;
+    vertical-align: -.04em;
+    background: radial-gradient(circle, var(--fs-key) 24%, transparent 28%);
+    box-shadow: 0 0 0 1px var(--fs-key), 0 0 0 4px #9ac5c526;
+  }
+  & .modal-body { background: transparent; }
+  & .fn-atlas { --route-ink: #aee9ddcc; }
+  & .rail-map i { border-radius: 50%; }
+  & .fn-atlas .map-node-card.current { box-shadow: inset 0 0 0 3px #12252d, inset 0 0 0 4px #bbebdd6b; }
+}
+
+/* Only the backing plate beneath the temperature gauge is themed. Its
+   warning, cursor, thresholds, colors and live value stay in hudExtras. */
+[data-field-skin="A"] #hud-root .hud-bottom-compact {
+  --fs-hot: #7c3014;
+  --fs-rail: #36281d;
+  --fs-muted: #403425;
+  --fs-dark: #30291f;
+  --fs-light: #f7e7c8;
+  --fs-empty: #4d35284a;
+
+  & :is(.active-weapon-dock,.micro-pill) {
+    background: linear-gradient(109deg,transparent 58%,#72472540 59%,#fff1cfab 60%,transparent 61%),
+      url('/ui-skins/paper.png') center / cover #e0c8a0;
+    border-color: #735637;
+    border-bottom-style: dashed;
+    box-shadow: 1px 2px #c9b386, 1px 3px 5px #10120db0;
+  }
+  & .active-weapon-dock {
+    background: linear-gradient(90deg,#332f26ee 0 49px,transparent 49px),
+      radial-gradient(circle at 50px 50%,#372d1e 2px,transparent 2.5px) left / 100% 9px repeat-y,
+      url('/ui-skins/paper.png') center / cover #e2ccad;
+  }
+  & .night-thermo::before {
+    background: linear-gradient(#241f19cc,#29211de6),url('/ui-skins/paper.png') center / cover #514333;
+    border-bottom: 1px dashed #e7c997;
+    border-radius: 2px;
+  }
+}
+[data-field-skin="C"] #hud-root .hud-bottom-compact {
+  --fs-hot: #ffce76;
+  --fs-rail: #fff0bb;
+  --fs-muted: #e8e6cb;
+  --fs-dark: #151b11;
+  --fs-light: #ffda8f;
+  --fs-empty: #d7dbaf42;
+
+  & :is(.active-weapon-dock,.micro-pill), & .night-thermo::before {
+    background: linear-gradient(#11180836,#0a0c05a6), url('/ui-skins/radio.png') center / cover #39402b;
+    box-shadow: inset 0 0 0 1px #a1a584a1, inset 0 0 0 3px #141906b0, 0 2px 4px #070b0699;
+    border-color: #232715;
+    border-radius: 6px;
+  }
+  & .ammo-pip:not(.empty) { box-shadow: 0 0 3px #ffc25782; }
+}
+[data-field-skin="E"] #hud-root .hud-bottom-compact {
+  --fs-hot: #aaf2df;
+  --fs-rail: #f3ffff;
+  --fs-muted: #daeff9;
+  --fs-dark: #112b34;
+  --fs-light: #bcf5e9;
+  --fs-empty: #cce9f044;
+
+  & :is(.active-weapon-dock,.micro-pill), & .night-thermo::before {
+    background:
+      repeating-radial-gradient(ellipse at 18% 117%,transparent 0 9px,#bbf8fe1f 10px,transparent 11px 15px),
+      linear-gradient(110deg,#264552f7,#10222fef);
+    border-color: #bddce5a6;
+    border-radius: 15px;
+    box-shadow: 0 2px 4px #07192566, inset 0 0 0 1px #dcf6ff4a;
+  }
+  & .ammo-pip { border-radius: 2px; }
+}
+:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root .hud-bottom-compact {
+  & :is(.ammo-mag,.night-stock,.night-ammo,.micro-pill .c) {
+    color: var(--fs-rail);
+    text-shadow: none;
+  }
+  & :is(.ammo-res,.micro-pill .k) { color: var(--fs-muted); }
+  & .active-slot-num:not(:empty) {
+    color: var(--fs-light);
+    background: var(--fs-dark);
+    text-shadow: none;
+  }
+  & .ammo-pip { background: var(--fs-hot); }
+  & .ammo-pip.empty { background: var(--fs-empty); }
+  & .active-weapon-meta > .chroma-hud {
+    color: var(--fs-rail) !important;
+    text-shadow: none;
+  }
+  & .active-weapon-meta [style*="#ff4754"] { color: var(--fs-hot) !important; }
+  & .micro-pill:hover { outline: 2px solid var(--fs-hot); }
+}
+[data-field-skin="A"] #hud-root .hud-bottom-compact .ammo-top-line [style*="#f5c445"] {
+  color: #77350b !important;
+}
