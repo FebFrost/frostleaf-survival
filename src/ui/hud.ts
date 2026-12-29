@@ -96,6 +96,12 @@ export class HudController {
   private displayedPop = 0;
   private lastNotice = '';
 
+  // Bottom-left silhouette HP trail & hit-feedback state
+  private lastObservedHp: number | null = null;
+  private hpTrail = 100;
+  private hpTrailHold = 0;
+  private hpHitTimer = 0;
+
   private hudTickAcc = 0;
   private lastHudHash = '';
   private lastNightLock: 'falling' | 'dead' | null = null;
@@ -232,6 +238,7 @@ export class HudController {
       this.sound.play('ui_click', 0.5);
       this.unreadQuestIds.clear();
       this.activeQuestNotif = null;
+      this.resetHpFeedback();
       this.world.resetNewGame();
       if (rail) {
         this.world.drainEvents();
@@ -261,6 +268,7 @@ export class HudController {
       this.sound.play('ui_click', 0.5);
       this.unreadQuestIds.clear();
       this.activeQuestNotif = null;
+      this.resetHpFeedback();
       this.world.loadFromSlot(latestSave.slot);
       this.titleOpen = false;
       this.renderTitleScreen();
@@ -291,12 +299,77 @@ export class HudController {
     this.sound.play('ui_click', 0.5);
     this.unreadQuestIds.clear();
     this.activeQuestNotif = null;
+    this.resetHpFeedback();
     this.weaponGhostTimer = 0;
     this.toastRoot.replaceChildren();
     this.titleOpen = false;
     this.renderTitleScreen();
     this.closeModal();
     this.onStartGame?.();
+  }
+
+  private resetHpFeedback(): void {
+    this.lastObservedHp = null;
+    this.hpTrail = this.world.player.hp;
+    this.hpTrailHold = 0;
+    this.hpHitTimer = 0;
+  }
+
+  private syncHpFeedback(dt: number): void {
+    const p = this.world.player;
+    const hp = Math.max(0, p.hp);
+    const maxHp = Math.max(1, p.maxHp);
+
+    if (this.lastObservedHp === null) {
+      this.lastObservedHp = hp;
+      this.hpTrail = hp;
+      this.hpTrailHold = 0;
+      this.hpHitTimer = 0;
+    } else if (hp < this.lastObservedHp) {
+      this.hpTrail = Math.max(this.hpTrail, this.lastObservedHp);
+      this.hpTrailHold = 0.22;
+      this.hpHitTimer = 0.24;
+      this.lastObservedHp = hp;
+    } else if (hp > this.lastObservedHp) {
+      this.hpTrail = Math.max(hp, this.hpTrail);
+      if (this.hpTrail < hp) this.hpTrail = hp;
+      this.lastObservedHp = hp;
+    }
+
+    if (this.hpHitTimer > 0) {
+      this.hpHitTimer = Math.max(0, this.hpHitTimer - dt);
+    }
+    if (this.hpTrail > hp) {
+      if (this.hpTrailHold > 0) {
+        this.hpTrailHold = Math.max(0, this.hpTrailHold - dt);
+      } else {
+        this.hpTrail = Math.max(hp, this.hpTrail - maxHp * 0.55 * dt);
+      }
+    } else {
+      this.hpTrail = hp;
+    }
+
+    const hpEl = this.hudRoot.querySelector<HTMLElement>('.hud-bottom-left');
+    if (!hpEl) return;
+    const hpPct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+    const trailPct = Math.max(hpPct, Math.min(100, (this.hpTrail / maxHp) * 100));
+    const edgeVis = hpPct > 1 && hpPct < 99 ? 1 : 0;
+    hpEl.style.setProperty('--hp-pct', `${hpPct.toFixed(2)}%`);
+    hpEl.style.setProperty('--trail-pct', `${trailPct.toFixed(2)}%`);
+    hpEl.style.setProperty('--edge-vis', String(edgeVis));
+    hpEl.classList.toggle('is-critical', hpPct > 0 && hpPct <= 25);
+    hpEl.classList.toggle('is-full', hpPct >= 99.5);
+    hpEl.classList.toggle('is-hit', this.hpHitTimer > 0);
+    const curEl = hpEl.querySelector('.hp-sil-cur');
+    if (curEl) {
+      const txt = String(Math.ceil(hp));
+      if (curEl.textContent !== txt) curEl.textContent = txt;
+    }
+    const maxEl = hpEl.querySelector('.hp-sil-max-val');
+    if (maxEl) {
+      const txt = String(Math.round(maxHp));
+      if (maxEl.textContent !== txt) maxEl.textContent = txt;
+    }
   }
 
   private triggerQuestNotification(questId: string): void {
@@ -459,6 +532,9 @@ export class HudController {
       }
     }
 
+    // 2.5 Smoothly animate bottom-left silhouette HP drain trail & hit feedback
+    this.syncHpFeedback(dt);
+
     // 3. Throttled HUD diff refresh
     this.hudTickAcc += dt;
     // Update input targets on the first frame of a fall or respawn.
@@ -546,7 +622,15 @@ export class HudController {
     this.lastNightLock = this.nightLock;
     this.lastNotice = notice;
 
-    const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    const hpVal = Math.max(0, p.hp);
+    const maxHpVal = Math.max(1, p.maxHp);
+    if (this.lastObservedHp === null) {
+      this.lastObservedHp = hpVal;
+      this.hpTrail = hpVal;
+    }
+    const hpPct = Math.max(0, Math.min(100, (hpVal / maxHpVal) * 100));
+    const trailPct = Math.max(hpPct, Math.min(100, (this.hpTrail / maxHpVal) * 100));
+    const hpEdgeVis = hpPct > 1 && hpPct < 99 ? 1 : 0;
     const xpPct = Math.max(0, Math.min(100, (p.xp / this.world.getXpForNextLevel()) * 100));
 
     // Left quest widget: either 10s circular-ring toast OR collapsed unread-badge entry button
@@ -644,18 +728,29 @@ export class HudController {
               <span class="armor-icon-stat" title="护甲减伤 ${dr}%">${ICONS.shield}${dr}%</span>
             </div>
           </div>
-          <div class="hp-vertical-chamber ${hpPct < 35 ? 'low' : ''}">
-            <div class="hp-vertical-fill" style="height:${hpPct}%"></div>
-            <div class="hp-vertical-ticks"></div>
-            <div class="hp-vertical-readout">
-              <span class="hp-val-big chroma-hud">${p.hp}</span>
-              <span class="hp-val-max">/ ${p.maxHp}</span>
-            </div>
-          </div>
         </div>
         ${fn ? `<div class="night-condition">${notice}</div>` : ''}
         ${questSectionHtml}
         ${guide}
+      </div>
+
+      <div class="hud-bottom-left ${hpPct > 0 && hpPct <= 25 ? 'is-critical' : ''} ${hpPct >= 99.5 ? 'is-full' : ''} ${this.hpHitTimer > 0 ? 'is-hit' : ''}"
+           aria-label="生命值 ${Math.ceil(hpVal)} / ${Math.round(maxHpVal)}"
+           style="--hp-sil-mask: url('./assets/ui/frostleaf_hp_silhouette.png'); --hp-pct: ${hpPct.toFixed(2)}%; --trail-pct: ${trailPct.toFixed(2)}%; --edge-vis: ${hpEdgeVis};">
+        <div class="hp-sil-box">
+          <div class="hp-sil-mask">
+            <div class="hp-sil-trail"></div>
+            <div class="hp-sil-fill"></div>
+          </div>
+        </div>
+        <div class="hp-sil-readout">
+          <div class="hp-sil-cur">${Math.ceil(hpVal)}</div>
+          <div class="hp-sil-divider"></div>
+          <div class="hp-sil-max-row">
+            <span class="hp-sil-max-prefix">/</span>
+            <span class="hp-sil-max-val">${Math.round(maxHpVal)}</span>
+          </div>
+        </div>
       </div>
 
       <div class="hud-top-right${fn?.getZone().exits.some(e => e.kind === 'stairs_up' && (e.alt ?? 0) > 0) ? ' stair-hud' : ''}">

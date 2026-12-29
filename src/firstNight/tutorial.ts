@@ -124,7 +124,7 @@ export function tutorialHint(w: FirstNightWorld): string {
   switch (w.currentZoneId) {
     case TUTORIAL_ID:
       if (p.dead || w.fallPit) return '';
-      if (p.x < 270 && !f.fn_boards) return movementKeys() + ' 移动 · 留意左上生命值 · 向右走';
+      if (p.x < 270 && !f.fn_boards) return movementKeys() + ' 移动 · 留意左下生命值 · 向右走';
       if (!f.fn_boards) return '→ 贴近木障，指向木板点左键出拳';
       if (p.x < chasm.x + chasm.width) return '坠落致命 · 向右按住 ' + sprint + '，到边缘按 ' + jump;
       if (!f.fn_meds) return interact(meds.x, '拿急救包 · Tab 背包治疗');
