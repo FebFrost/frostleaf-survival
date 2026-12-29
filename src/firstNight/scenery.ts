@@ -9,6 +9,7 @@ import { timberArt } from './timberArt';
 import { roomStair, woodenStair } from './woodenStair';
 import { breaker, shutter, worksDoor, workshopEntry } from './worksScenery';
 import { SceneDepth, type DepthLayers } from '../engine/foregroundCover';
+import { propFootZ } from '../engine/propLayout';
 import { nightSprite } from './sceneArt';
 import { drawIce } from './ice';
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
@@ -70,7 +71,7 @@ function shaft(root: Container, pit: NightPit, tex: Art) {
   for (let i = 0; i < 3; i++) chevron(edge, x - 68 + 14 * i, (zMin + zMax) / 2, gold);
 }
 
-function supplies(root: Container, o: NightObject, tex: Art): Tick {
+function supplies(root: Container, o: NightObject, tex: Art, sparkle = true): Tick {
   const items = o.items ?? [];
   foot(root, items.length * 24 + 13);
   const pile = root.addChild(new Container()); pile.y = 10;
@@ -93,7 +94,9 @@ function supplies(root: Container, o: NightObject, tex: Art): Tick {
       art(pile, t, x, -6, t.width * k, t.height * k);
     }
   });
+  if (!sparkle) return s => { root.visible = !s.flags[o.id]; };
   const glint = pen(root);
+  glint.label = 'loot-glint';
   glint.rect(-1, -7, 2, 15).fill(ice).rect(-6, -1, 12, 2).fill(gold).rect(-2, -2, 4, 4).fill(0xffffff);
   const minHeight = items.some(item => ['mp5', 'axe', 'crowbar'].includes(item.id)) ? 75
     : items.some(item => item.id === 'coat') ? 64 : 46;
@@ -108,11 +111,12 @@ function supplies(root: Container, o: NightObject, tex: Art): Tick {
 function shelterGlint(root: Container, zone: NightZone, bed: boolean, glow: LightDef): Tick {
   const star = pen(root);
   star.label = bed ? 'bed-glint' : 'home-glint';
-  star.position.set((glow.x - root.x) / root.scale.x, (glow.y - root.y) / root.scale.y);
-  star.circle(0, 0, 12).fill({ color: gold, alpha: .12 })
-    .circle(0, 0, 7).fill({ color: gold, alpha: .32 })
-    .poly([0,-9, 2,-2, 8,0, 2,2, 0,9, -2,2, -8,0, -2,-2]).fill(0xfff7ce)
-    .circle(0, 0, 2.5).fill(0xffffff);
+  star.circle(0, 0, 15).fill({ color: gold, alpha: .14 })
+    .circle(0, 0, 10).fill({ color: gold, alpha: .34 })
+    .poly([0,-13, 3,-4, 12,0, 3,4, 0,13, -3,4, -12,0, -3,-4])
+    .fill(gold).stroke({color:0x452409,width:2,join:'round'})
+    .poly([0,-9, 2,-2, 8,0, 2,2, 0,9, -2,2, -8,0, -2,-2]).fill(0xfffbdf)
+    .circle(0, 0, 3).fill(0xffffff);
   return (s, t) => {
     star.visible = zone.id !== 'fn_camp_room' || !!s.flags.hunter_invited;
     if (!star.visible) {
@@ -121,8 +125,8 @@ function shelterGlint(root: Container, zone: NightZone, bed: boolean, glow: Ligh
     }
     const active = (s.home?.zoneId === zone.id) === bed;
     const pulse = .5 + .5 * Math.sin(t * 3.2);
-    star.alpha = active ? .64 + .34 * pulse : .26 + .15 * pulse;
-    star.scale.set(active ? .82 + .24 * pulse : .55 + .1 * pulse);
+    star.alpha = active ? .88 + .12 * pulse : .70 + .14 * pulse;
+    star.scale.set(active ? .94 + .12 * pulse : .74 + .10 * pulse);
     glow.intensity = active ? .32 + .22 * pulse : 0;
   };
 }
@@ -430,8 +434,23 @@ export class NightScenery {
     // Restored bundles are already in zone.objects. Route them through the
     // same pile as live drops so neither path duplicates the glint or light.
     const drops = new Set(zone.objects.filter(o => o.kind === 'chop_pile').map(o => o.id + '_wood'));
+    // Only the hint belongs above actors. Keep furniture and devices in foot order.
+    const marker = (bed: boolean, x: number, y: number, scale: number) => {
+      const front = place(x, y, 0, { plane: 'front', scale });
+      this.ticks.push(shelterGlint(front, zone, bed, light(x, y, bed ? 70 : 58, gold, 0)));
+    };
     for (const o of zone.objects) {
       if (drops.has(o.id)) continue;
+      if (o.kind === 'bed') {
+        const bed = zone.props.find(p => p.type === 'bed');
+        if (bed) {
+          // prop_bed (256 x 79): pillow centre (43,16), foot anchor (128,77).
+          const z = propFootZ(zone, bed), scale = l.scale(z);
+          marker(true, bed.x + (bed.flip ? 1 : -1) * 85 / 256 * bed.width * scale,
+            z - (bed.alt ?? 0) - 61 / 79 * bed.height * scale, scale);
+        }
+        continue;
+      }
       if (o.kind === 'log_pile' || o.kind === 'chop_pile') {
         const pile = place(o.x, o.z, o.alt, { scale: 1 });
         const strike = timberArt(pile, o);
@@ -478,22 +497,15 @@ export class NightScenery {
           break;
         case 'loot': {
           const source = light(o.x, y - 25, 86, 0xffda93, .5);
-          this.ticks.push(s => { source.intensity = s.flags[o.id] ? 0 : .5; }, supplies(root, o, l.tex));
+          // The bedside ration's floating cross looks like a third objective by the HP mask.
+          const bedside = o.id === zone.id + '_cache_840' && zone.objects.some(item => item.kind === 'bed');
+          this.ticks.push(s => { source.intensity = s.flags[o.id] ? 0 : .5; }, supplies(root, o, l.tex, !bedside));
           break;
         }
         case 'sign':
           if (!trailSign(root, o, zone)) post(root, o, zone, l.tex);
           if (!zone.tutorial) light(root.x, root.y - 65, 84, gold, .46).nightOnly = true;
           break;
-        case 'bed': {
-          // The prop owns the mattress sprite. The walkable point is in front of it.
-          const bed = zone.props.find(p => p.type === 'bed');
-          if (bed?.z !== undefined) {
-            const glow = light(bed.x, bed.z - 36 * l.scale(bed.z), 70, gold, 0);
-            this.ticks.push(shelterGlint(root, zone, true, glow));
-          }
-          break;
-        }
         case 'hearth':
           this.ticks.push(hearthArt(root, o, light(o.x, root.y - 52 * root.scale.y, 235, 0xff933a, 0)));
           break;
@@ -507,8 +519,7 @@ export class NightScenery {
         default: {
           const source = light(o.x, y - 74, 101, green, .6);
           if (o.kind === 'home') {
-            this.ticks.push(shelterGlint(root, zone, false,
-              light(o.x + 18 * root.scale.x, y - 89 * root.scale.y, 58, gold, 0)));
+            marker(false, root.x, y - 110 * root.scale.y, root.scale.y);
           }
           this.ticks.push(device(root, o, zone), s => {
             source.color = (o.kind === 'home' ? s.home?.zoneId === zone.id : s.flags[o.id]) ? green : o.kind === 'switch' ? red : o.kind === 'home' ? gold : 0x58efff;

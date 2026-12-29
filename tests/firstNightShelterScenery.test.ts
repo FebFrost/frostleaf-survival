@@ -1,16 +1,19 @@
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Sprite, Texture, TextureSource, TilingSprite } from 'pixi.js';
 import { expect, it, vi } from 'vitest';
 import type { LightDef } from '../src/core/types';
 import { MemoryStorage } from '../src/core/save';
 import { StillLifeEffects } from '../src/engine/stillLifeEffects';
+import { HD2DRenderer } from '../src/engine/renderer';
 import { FirstNightWorld } from '../src/firstNight/world';
 import { assignGear } from '../src/firstNight/combat';
 import { NightScenery } from '../src/firstNight/scenery';
 
 vi.mock('../src/firstNight/sceneArt', () => ({
+  sceneArt: () => ({}),
   nightSprite(root: Container, label: string, width: number, height: number) {
     const sp = root.addChild(new Sprite(Texture.WHITE));
     sp.label = label;
+    sp.anchor.set(.5, 1);
     sp.width = width;
     sp.height = height;
     return sp;
@@ -35,36 +38,86 @@ it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s pulses bo
   const { w, zone, depth, lights, scenery, draw } = scene(id);
   const terminal = depth.getChildByLabel('home-glint', true)!;
   const bed = depth.getChildByLabel('bed-glint', true)!;
-  const lamp = (x: number) => lights.find(l => l.x === x)!;
+  const lamp = (radius: number) => lights.find(l => l.radius === radius)!;
   expect(zone.props.filter(p => p.type === 'bed')).toHaveLength(1);
   expect(depth.getChildrenByLabel('terminal', true)).toHaveLength(1);
   expect(bed.parent!.children).toEqual([bed]);
-  expect([bed.parent!.x + bed.x, bed.parent!.y + bed.y]).toEqual([152, 482]);
+  expect(bed.parent!.x).toBeCloseTo(152 - 85 / 256 * 238);
+  expect(bed.parent!.y).toBeCloseTo(518 - 61 / 79 * 78);
   expect([terminal.visible, bed.visible]).toEqual([true, true]);
   expect(terminal.alpha).toBeGreaterThan(bed.alpha);
-  expect(lamp(324).intensity).toBeGreaterThan(0);
-  expect(lamp(152).intensity).toBe(0);
+  expect(lamp(58).intensity).toBeGreaterThan(0);
+  expect(lamp(70).intensity).toBe(0);
   const initial = terminal.alpha, weak = bed.alpha;
   scenery.update(w.night, 1.5, 1/60);
   expect(terminal.alpha).toBeLessThan(initial);
   expect(bed.alpha).toBeLessThan(weak);
-  expect(bed.alpha).toBeGreaterThan(0);
+  expect(bed.alpha).toBeGreaterThanOrEqual(.70);
+  expect(bed.scale.x).toBeGreaterThanOrEqual(.74);
   w.night.home = { zoneId:id, x:306, z:527 };
   draw();
   expect([terminal.visible, bed.visible]).toEqual([true, true]);
   expect(terminal.alpha).toBeLessThan(bed.alpha);
-  expect(lamp(324).intensity).toBe(0);
-  expect(lamp(152).intensity).toBeGreaterThan(0);
+  expect(lamp(58).intensity).toBe(0);
+  expect(lamp(70).intensity).toBeGreaterThan(0);
   const lit = bed.alpha, dim = terminal.alpha;
   scenery.update(w.night, 1.5, 1/60);
   expect(bed.alpha).toBeLessThan(lit);
   expect(terminal.alpha).toBeLessThan(dim);
-  expect(terminal.alpha).toBeGreaterThan(0);
+  expect(terminal.alpha).toBeGreaterThanOrEqual(.70);
   w.night.home.zoneId = 'another_room';
   draw();
   expect(terminal.alpha).toBeGreaterThan(bed.alpha);
   scenery.destroy();
   expect(depth.children).toHaveLength(0);
+});
+
+it('projects the pillow and top lamp above the real sorted furniture and player, below floating text', () => {
+  const w = new FirstNightWorld(new MemoryStorage());
+  w.startNew(1217);
+  const id = 'fn_snow_start_room';
+  w.enterZoneImmediate(id, 80, 554);
+  const r = new HD2DRenderer();
+  r['mountWorldLayers']();
+  const world = r['worldContainer'], depth = r['depthContainer'], front = r['foregroundContainer'];
+  const actor = r['playerRoot'];
+  r['playerSprite'] = actor.addChild(new Sprite(Texture.WHITE));
+  r['supplyBeaconSprite'] = r['supplyBeaconRoot'].addChild(new Sprite(Texture.WHITE));
+  r['bgTiling'] = new TilingSprite({ texture: Texture.WHITE });
+  const texture = new Texture({ source: new TextureSource({ width:256, height:79 }) });
+  r['textures'].set('prop_bed', texture);
+  r['rebuildZoneVisuals'](w);
+  r['nightScenery']!.update(w.night, Math.PI / 6.4, 1/60);
+  const bed = front.getChildByLabel('bed-glint', true)!;
+  const lamp = front.getChildByLabel('home-glint', true)!;
+  const mattress = depth.children.flatMap(node => node.children)
+    .find(node => node instanceof Sprite && node.texture === texture) as Sprite;
+  const pillow = mattress.toGlobal({x:43-128, y:16-77});
+  expect(bed.getGlobalPosition().x).toBeCloseTo(pillow.x);
+  expect(bed.getGlobalPosition().y).toBeCloseTo(pillow.y);
+  const device = depth.getChildByLabel('terminal', true)!;
+  expect(lamp.getGlobalPosition().x).toBeCloseTo(device.getGlobalPosition().x);
+  expect(lamp.getBounds().maxY).toBeLessThan(device.getBounds().minY);
+  expect(lamp.getBounds().minY).toBeGreaterThan(527 - 118);
+  for (const x of [80,306]) {
+    w.enterZoneImmediate(id,x,554);
+    r['renderPlayer'](w);
+    depth.sortChildren();
+    expect(depth.getChildIndex(actor)).toBeGreaterThan(depth.getChildIndex(mattress.parent!));
+    expect(world.getChildIndex(front)).toBeGreaterThan(world.getChildIndex(depth));
+    expect(world.getChildIndex(front)).toBeLessThan(world.getChildIndex(r['floatingTextContainer']));
+  }
+  const food = depth.getChildByLabel('ration', true)!.parent!;
+  expect([food.x,food.y,food.visible]).toEqual([76,573,true]);
+  expect(food.getChildByLabel('loot-glint')).toBeNull();
+  w.night.flags[id+'_cache_840'] = true;
+  r['nightScenery']!.update(w.night, 1, 1/60);
+  expect(food.visible).toBe(false);
+  expect(front.children).toHaveLength(2);
+  w.enterZoneImmediate('fn_clinic_room',440,560);
+  r['rebuildZoneVisuals'](w);
+  expect(front.children).toHaveLength(0);
+  expect(depth.getChildrenByLabel('loot-glint',true)).toHaveLength(2);
 });
 
 it.each(['fn_clinic_room','fn_camp_room','fn_snow_start_room_loft','fn_village_house'])('%s has no shelter markers', id => {
