@@ -27,11 +27,19 @@
         </figcaption>
       </figure>
 
+      <figure class="figure">
+        <img src="./img/hud_hp_silhouette.png" alt="左下角霜叶剪影血条 HUD（#05 JK-05 冰裂斜切血面）实机效果" />
+        <figcaption class="figure-cap">
+          <span>最新实机 HUD（e10862f）：左下角 JK-05 全身持斧剪影血条（白空红满 + 冰裂斜切液面 + 右侧大号斜体纯白数值），左上角同步精简为紧凑立绘与护甲徽标</span>
+          <span>点击查看大图</span>
+        </figcaption>
+      </figure>
+
       <div class="gallery-2">
         <figure class="figure">
-          <img src="./img/hud_gameplay.png" alt="实机 HUD 与双皮肤切换状态" />
+          <img src="./img/hud_gameplay.png" alt="早期 Scheme III HUD 与双皮肤切换状态" />
           <figcaption class="figure-cap">
-            <span>实机 HUD：左上融合竖向血槽、折叠任务未读红点、右上赤红高亮 [V] 换装键、底部紧凑武器浮条</span>
+            <span>历史对照（v2.3）：左上融合竖向血槽、折叠任务未读红点、右上赤红高亮 [V] 换装键、底部紧凑武器浮条</span>
           </figcaption>
         </figure>
         <figure class="figure">
@@ -48,9 +56,9 @@
           <div class="card-title">视觉基底：告别青蓝框 <span class="badge red">Scheme III</span></div>
           <p>参考《Homefront》《Outlast》等硬核末世 UI 的边缘与对比度处理：去除了泛滥的蓝色边框和厚重阴影卡片，改用纯炭黑基底、极细 1px 白线、赤红左侧焦点刻度与轻微青/红 RGB 色散。</p>
         </div>
-        <div class="card">
-          <div class="card-title">左上状态框：融合竖向血槽 <span class="badge">HUD-TL</span></div>
-          <p>隐藏原先冗余的手电状态标签；护甲减伤改为极简盾牌 SVG + 百分比；整个状态框<strong>右半区直接融合为竖向血槽</strong>（附低血量脉冲警示），左半区保留霜叶立绘、等级与底边经验细条。</p>
+        <div class="card crimson-top">
+          <div class="card-title">左下血量：JK-05 剪影冰裂血条 <span class="badge red">HUD-BL</span></div>
+          <p>经多模型 11 方案选型采纳 <code>#05 JK-05</code> 全身持斧剪影：<strong>白为空、红为满</strong>由下至上斜切填充，带外轮廓暗影确保亮雪/暗室高对比，右侧配大号纯白动态数值与下置上限，内置延迟伤条、受击微震与低血心跳红晕；左上角同步精简为立绘、等级与盾牌减伤图标。</p>
         </div>
         <div class="card">
           <div class="card-title">底部武器栏：紧凑滚轮切换 <span class="badge">HUD-BOT</span></div>
@@ -74,12 +82,12 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>界面区域</th><th>早期重制版（v2.0）</th><th>当前 Scheme III（v2.3）</th></tr>
+            <tr><th>界面区域</th><th>早期重制版（v2.0）</th><th>当前 Scheme III（最新）</th></tr>
           </thead>
           <tbody>
             <tr><td><strong>色彩与边框</strong></td><td>深蓝透明底 + 青蓝色边框 + 渐变发光</td><td>深炭底 + 1px 纯白细线 + 单一信号赤红 <code>#e6323e</code> + 微光学色散</td></tr>
             <tr><td><strong>底部武器栏</strong></td><td>4 格大武器槽 + 底部整行按键说明，遮挡角色脚部</td><td>单武器紧凑浮条，严控于 <code>zMax</code> 前景暗区，滚轮丝滑切换</td></tr>
-            <tr><td><strong>血量与状态</strong></td><td>横向血条 + 手电文字徽标 + 护甲文字条</td><td>右半区融合竖向血槽 + 隐藏手电标签 + 盾牌 SVG 减伤图标</td></tr>
+            <tr><td><strong>血量与状态</strong></td><td>横向血条 + 手电文字徽标 + 护甲文字条</td><td><strong>左下角 JK-05 霜叶剪影血条（白空红满 + 冰裂斜切 + 大号白值）</strong> + 左上精简立绘/盾牌 SVG 减伤</td></tr>
             <tr><td><strong>任务追踪</strong></td><td>常驻左侧面板占屏</td><td>新任务 10s 圆环自动收起，悬停转 <code>×</code>，平时折叠为未读角标按钮</td></tr>
             <tr><td><strong>图标规范</strong></td><td>混用系统 Emoji 与文字按钮</td><td>全套统一风格手写矢量 SVG 图标（含外套/背包/地图/音量/昼夜）</td></tr>
           </tbody>

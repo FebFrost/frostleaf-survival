@@ -1,6 +1,6 @@
 # Frostleaf Survival 重制进度与变更总览（REMAKE_PROGRESS）
 
-> 更新日期：2026-12-27
+> 更新日期：2026-12-29
 > 重制仓库：`F:\AntiGravityWorkingDirectory\frostleaf-survival`（公开远端：https://github.com/FebFrost/frostleaf-survival）  
 > 技术栈：**TypeScript 5.8 + Vite 6 + PixiJS v8 (WebGL) + Vitest 3 + Web Audio API**
 
@@ -78,6 +78,16 @@
   - 修复近战挥斧弧线未 `moveTo` 导致斜线连至左上角的历史渲染 Bug（[GitHub Issue #1](https://github.com/FebFrost/frostleaf-survival/issues/1)）。
 - **验证**：`pnpm test` 扩展至 **12/12** 全部通过，`pnpm build` 0 错误，隔离沙盒浏览器完成 4 场景 2.5D 视觉走查与二次精修复核。
 
+### `e10862f` — 左下角霜叶剪影血条 HUD（`#05 JK-05` + 冰裂斜切血面）
+- **多模型剪影选型与资产落地**：横评 Gemini Nano Banana API、本地 JankuNoobAI v777、HassakuXL v2.2、WAI-Illustrious v140、游戏实机序列帧与纯矢量 SVG 共 11 套候选方案，最终采纳 **`#05 JK-05`（JankuNoobAI + Frostleaf LoRA 全身持长柄斧霜叶剪影）** 并落地 512×512 纯白 Alpha 遮罩 [public/assets/ui/frostleaf_hp_silhouette.png](./public/assets/ui/frostleaf_hp_silhouette.png)。
+- **左下角冰裂斜切血条与动效**（`src/ui/hud.ts`、`src/ui/styles.css`）：
+  - 以**纯白为空血、绯红由下至上填充为满血**，搭配冰裂斜切液面（满血自动去斜角，避免顶部缺口）与暗色外轮廓投影，在极亮雪地与黑暗掩体下均清晰可读；
+  - 右侧配备大号斜体纯白当前血量与斜杠下置最大血量（`1.00x`），并在 `update(dt)` 中实现 60 FPS 延迟掉血伤条、受击微震与 ≤25% 濒死心跳红晕。
+- **左上角精简与第一夜适配**（`src/firstNight/hudExtras.css`、`src/firstNight/tutorial.ts`）：
+  - 移除左上角旧竖向血槽，左上角缩减为紧凑立绘 + 等级 + 护甲盾牌；
+  - 补充第一夜容器查询窄屏缩放规则避免与底部温度计/武器栏重叠，并同步更新第一夜初始教程提示文案为「留意左下生命值」。
+- **验证**：`npm run build`（`tsc && vite build`）0 错误，`npm test` 全部 **85 个测试文件 / 1093 项用例**通过，沙盒浏览器实机核验原型模式（含实战受击掉血）与第一夜模式均 0 报错、无遮挡。
+
 ---
 
 ## 3. 当前功能与资产完成度矩阵
@@ -98,7 +108,7 @@
 | 探索世界（10 个差异生态区域） | ✅ 已完成 | 9 张独立 HD-2D 背景 + 9 张定制 2.5D 透视无缝地面、差异化纵深跨度（108–192px）、3D 跳台、密码箱、松动地板、空投信标 |
 | 昼夜系统与动态光照 | ✅ 已完成 | 10 秒/游戏分钟（室内暂停）、体积光晕、手电筒光锥、闪烁灯光、天气粒子 |
 | 背包 / 护甲 / 制作台 / 商人 / 任务 / 存档 | ✅ 已完成 | 16 格背包、4 格护甲（上限 65%）、原子事务、三轴掉落拾取、18 槽位本地存档（含 z/alt）+ 自动存档 |
-| HUD 与交互体验 | ✅ 已完成 | Scheme III 光学色散黑白红风格、融合竖向血槽、10 秒圆环任务提示、紧凑滚轮武器栏、纯 SVG 图标按钮 |
+| HUD 与交互体验 | ✅ 已完成 | Scheme III 光学色散黑白红风格、左下角 JK-05 剪影冰裂斜切血条、左上精简状态卡、10 秒圆环任务提示、紧凑滚轮武器栏、纯 SVG 图标按钮 |
 | 音效与背景音乐 | ✅ 已完成 | `foley-v2` 高清音效 + `winter-signal.flac` + 程序音频与 4 种生态/昼夜自适应 Web Audio BGM |
 | 自动化单元测试（Vitest） | ✅ 已完成 | 机制回归覆盖核心模拟、三轴碰撞、怪物高度、武器图标和挥击绘图范围 |
 | 零干扰浏览器实机视觉验收 | ✅ 已完成 | 多轮沙盒浏览器端到端验收（含 2.5D 4 场景双轮走查），0 控制台错误、0 网络资源失败 |
@@ -109,7 +119,7 @@
 ## 4. 资源与测试盘点
 
 - **角色动画**：主角双皮肤 164 帧，四类生物 80 帧，共 244 帧。霜牙沿用 H2 底图，按位移调整步态。详见[人物序列帧基线](CHARACTER_SPRITE_BASELINE.md)。
-- **场景与音频**：`public/assets` 下有 9 张地面、14 张背景与地砖、41 张道具贴图、14 张 UI 图标与头像、7 个 FLAC 和 75 个 WAV。六张静物替换和三组动态效果详见[静物基线](STILL_LIFE_PROPS_BASELINE.md)。
+- **场景与音频**：`public/assets` 下有 9 张地面、14 张背景与地砖、41 张道具贴图、15 张 UI 图标/头像/血条剪影、7 个 FLAC 和 75 个 WAV。六张静物替换和三组动态效果详见[静物基线](STILL_LIFE_PROPS_BASELINE.md)。
 - **验证命令**：
   ```powershell
   pnpm test    # Vitest 全部测试
