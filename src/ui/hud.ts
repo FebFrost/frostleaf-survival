@@ -1,4 +1,5 @@
-import { hasNightSave, openNight, testSeed } from '../firstNight/menuLink';
+import { hasNightSave, nightSaveInfo, openNight, testSeed } from '../firstNight/menuLink';
+import { openTitleLoads, prototypeInfo } from './titleLoads';
 import './titlePack.css';
 import type { FirstNightWorld } from '../firstNight/world';
 import { NIGHT_SLOTS, type NightSlot } from '../firstNight/contracts';
@@ -124,8 +125,7 @@ export class HudController {
     this.modalRoot = document.getElementById('modal-root')!;
     this.toastRoot = document.getElementById('toast-root')!;
     this.titleRoot = document.getElementById('title-root')!;
-    // A gesture on the artwork lets the player hear the title before starting.
-    this.titleRoot.addEventListener('click', () => this.sound.unlock());
+    this.sound.startTitleAudio();
     this.renderTitleScreen();
     this.notifyBlocking();
   }
@@ -145,7 +145,8 @@ export class HudController {
       this.titleRoot.innerHTML = '';
       return;
     }
-    const latestSave = this.firstNight ? null : this.world.saveManager.latestSlot();
+    const latest = this.firstNight ? null : this.world.saveManager.latestSlot();
+    const latestSave = latest && prototypeInfo(this.world.saveManager, latest.slot);
     const canResumeNight = this.firstNight
       ? NIGHT_SLOTS.some(slot => this.firstNight!.saveInfo(slot))
       : hasNightSave();
@@ -176,6 +177,9 @@ export class HudController {
             <button class="title-nav-item red-hover" id="${this.firstNight ? 'btn-continue-save' : 'btn-continue-night'}" ${canResumeNight ? '' : 'disabled'}>
               <span class="nav-arrow">▸</span><span>${canResumeNight ? '继续第一夜' : '继续上次存档（暂无）'}</span>
             </button>` : ''}
+            <button class="title-nav-item red-hover" id="btn-title-load">
+              <span class="nav-arrow">▸</span><span>读取存档</span>
+            </button>
             ${this.firstNight ? `
             <button class="title-nav-item red-hover" id="btn-prototype-menu">
               <span class="nav-arrow">▸</span><span>原型旅程与白线</span>
@@ -208,11 +212,7 @@ export class HudController {
             </div>
             <div class="rss-ticker">// SIGNAL LIVE // TEMP -24°C // BLIZZARD ADVISORY // HD-2D V2.2 //</div>
           </div>
-          <div class="title-prompts-right">
-            <span><span class="k-pill">CLICK</span>${this.sound.muted ? '已静音，可在设置中开启' : '点击背景开启声音'}</span>
-            <span><span class="k-pill">WHEEL</span>切换武器</span>
-            <span><span class="k-pill">F1</span>${this.firstNight ? '旅程信息' : '快速调试'}</span>
-          </div>
+          <div class="title-prompts-right" hidden inert aria-hidden="true"></div>
         </div>
       </div>
     `;
@@ -261,21 +261,52 @@ export class HudController {
     this.titleRoot.querySelector('#btn-continue-night')?.addEventListener('click', () => openNight('continue'));
     this.titleRoot.querySelector('#btn-white-line')?.addEventListener('click', () => start(true));
 
-    this.titleRoot.querySelector('#btn-continue-save')?.addEventListener('click', () => {
-      if (this.firstNight) { this.loadNightSave(); return; }
-      if (!latestSave) return;
-      this.sound.unlock();
-      this.sound.play('ui_click', 0.5);
-      this.unreadQuestIds.clear();
-      this.activeQuestNotif = null;
-      this.resetHpFeedback();
-      this.world.loadFromSlot(latestSave.slot);
-      this.titleOpen = false;
-      this.renderTitleScreen();
-      this.notifyBlocking();
-      this.forceHudRefresh();
-      this.onStartGame?.();
+    const read = this.titleRoot.querySelector<HTMLButtonElement>('#btn-title-load');
+    read?.addEventListener('click', () => {
+      const night = this.firstNight;
+      openTitleLoads({
+        nightInfo: slot => night ? night.saveInfo(slot) : nightSaveInfo(slot),
+        loadNight: slot => {
+          if (night) return this.loadNightSave(slot);
+          openNight(slot);
+          return true;
+        },
+        prototype: night ? undefined : {
+          manager: this.world.saveManager, load: slot => this.loadPrototypeSave(slot),
+        },
+      }, read);
     });
+    this.titleRoot.querySelector('#btn-continue-save')?.addEventListener('click', () => {
+      if (this.firstNight) this.loadNightSave();
+      else if (latest && !this.loadPrototypeSave(latest.slot)) this.titleError('无法读取原型存档');
+    });
+  }
+
+  private titleError(message:string): void {
+    if (document.querySelector('.title-loads[open]')) return;
+    const error = this.titleRoot.querySelector('.title-load-error') ?? document.createElement('div');
+    error.className = 'title-load-error';
+    error.setAttribute('role', 'status');
+    error.textContent = message;
+    this.titleRoot.firstElementChild?.append(error);
+  }
+
+  private loadPrototypeSave(slot:number): boolean {
+    if (this.firstNight || !prototypeInfo(this.world.saveManager, slot)) return false;
+    try {
+      if (!this.world.loadFromSlot(slot)) return false;
+    } catch { return false; }
+    this.sound.unlock();
+    this.sound.play('ui_click', 0.5);
+    this.unreadQuestIds.clear();
+    this.activeQuestNotif = null;
+    this.resetHpFeedback();
+    this.titleOpen = false;
+    this.renderTitleScreen();
+    this.notifyBlocking();
+    this.forceHudRefresh();
+    this.onStartGame?.();
+    return true;
   }
 
   startNight(): void {
@@ -285,8 +316,11 @@ export class HudController {
   }
 
   loadNightSave(slot?: NightSlot): boolean {
-    if (!this.firstNight?.continueGame(slot)) {
-      this.pushToast('无法读取第一夜存档');
+    let loaded = false;
+    try { loaded = !!this.firstNight?.continueGame(slot); } catch { /* damaged save */ }
+    if (!loaded) {
+      if (this.titleOpen) this.titleError('无法读取第一夜存档');
+      else this.pushToast('无法读取第一夜存档');
       return false;
     }
     this.enterNight();

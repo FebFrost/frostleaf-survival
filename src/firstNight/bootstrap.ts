@@ -9,13 +9,11 @@ import { HudController } from '../ui/hud';
 import { nightEffects } from './effects';
 import { FirstNightWorld } from './world';
 import { equippedGear, gearSlots } from './combat';
+import { consumeNightAction } from './menuLink';
 
 async function bootstrap() {
   settings.backpackOnly = true;
-  const action = location.hash;
-  if (action === '#new' || action === '#continue') {
-    history.replaceState(history.state, '', location.pathname + location.search);
-  }
+  const action = consumeNightAction();
   const params = new URLSearchParams(location.search);
   const trial = (import.meta as ImportMeta & { env: { DEV: boolean } }).env.DEV &&
     ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) &&
@@ -47,8 +45,8 @@ async function bootstrap() {
     trial.prepare(world);
     hud.loadNightSave('manual');
     world.drainEvents();
-  } else if (trial || action === '#new') hud.startNight();
-  else if (action === '#continue') hud.loadNightSave();
+  } else if (trial || action === 'new') hud.startNight();
+  else if (action) hud.loadNightSave(action === 'continue' ? undefined : action);
   const flushPause = bindAutoPause(input, hud, () => !locked());
   // A full navigation can require the next input to unlock Web Audio.
   for (const event of ['keydown','pointerdown']) window.addEventListener(event, () => sound.unlock(), {once:true});

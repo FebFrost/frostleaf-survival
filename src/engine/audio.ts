@@ -140,7 +140,46 @@ export class SoundEngine {
     }
   }
 
+  private titleStarted = false;
+  private resuming?: Promise<void>;
+
+  // Both entry points pass the actual title state to updateSceneAudio, including
+  // direct loads into a save. Never queue a separate title track here.
+  startTitleAudio(): void {
+    if (this.titleStarted) return;
+    this.titleStarted = true;
+    this.unlock();
+    if (this.ctx?.state === 'running') return;
+    window.addEventListener('keydown', this.onFirstInput, { capture: true });
+    window.addEventListener('pointerdown', this.onFirstInput, { capture: true });
+    window.addEventListener('pointerup', this.onFirstInput, { capture: true });
+  }
+
+  private clearFirstInput(): void {
+    window.removeEventListener('keydown', this.onFirstInput, { capture: true });
+    window.removeEventListener('pointerdown', this.onFirstInput, { capture: true });
+    window.removeEventListener('pointerup', this.onFirstInput, { capture: true });
+  }
+
+  private readonly onFirstInput = (event: Event): void => {
+    if ('key' in event && event.key === 'Escape') return;
+    // Touch/pen activation is granted on release, mouse activation on press.
+    if ('pointerType' in event && (event.pointerType === 'mouse') !== (event.type === 'pointerdown')) return;
+    this.clearFirstInput();
+    // Autoplay denial can leave resume() pending until an activation.
+    this.resuming = undefined;
+    this.unlock();
+  };
+
   unlock(): void {
+    try {
+      this.ensureAudio();
+    } catch {
+      // Some hosts deny construction or throw synchronously on resume.
+    }
+  }
+
+  private ensureAudio(): void {
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -155,10 +194,16 @@ export class SoundEngine {
       this.startAmbientWind();
       this.initBgmBus();
       void this.preloadAll();
-      void this.startScore();
+      void this.startScore().catch(() => { this.scoreState = 'classic'; });
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+    if (this.ctx.state === 'suspended' && !this.resuming) {
+      const attempt = this.resuming = this.ctx.resume();
+      const settled = () => {
+        if (this.resuming !== attempt) return;
+        this.resuming = undefined;
+        if (this.ctx?.state === 'running') this.clearFirstInput();
+      };
+      void attempt.then(settled, settled);
     }
   }
 
@@ -335,6 +380,7 @@ export class SoundEngine {
     this.roomSend?.gain.setTargetAtTime(zoneType === 'indoor' && !this.muted ? 0.14 : 0, now, 0.08);
 
     if (this.scenes) {
+      if (this.ctx.state !== 'running') return;
       this.scenes.update(title, isSafe, biome, nightFactor, this.muted, now < this.duckUntil);
       return;
     }

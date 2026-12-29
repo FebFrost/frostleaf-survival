@@ -42,7 +42,8 @@ vi.mock('../src/ui/hud',async importOriginal=>{
 });
 
 afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks();});
-it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss and requires explicit resume',async mode=>{
+it.each([['prototype',false],['night',false],['night',true]] as const)(
+  '%s pauses only when hidden and requires explicit resume (initially hidden=%s)',async (mode,hidden)=>{
   vi.resetModules();
   rig.canvas=Object.assign(new EventTarget(), {getBoundingClientRect:()=>({left:0,top:120,width:640,height:360})});
   const win=Object.assign(new EventTarget(),{localStorage:new MemoryStorage()});
@@ -59,7 +60,7 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
     },
     querySelectorAll:()=>[resume],querySelector:(id:string)=>
     id==='#btn-pause-resume'?resume:id==='.modal-backdrop'?backdrop:id==='#btn-pause-settings'?settings:null};
-  const doc=Object.assign(new EventTarget(),{hidden:mode!=='unfocused',hasFocus:vi.fn(()=>mode!=='unfocused'),querySelector:()=>null,
+  const doc=Object.assign(new EventTarget(),{hidden,hasFocus:vi.fn(()=>false),querySelector:()=>null,
     getElementById:(id:string)=>id==='game-stage'?stage:id==='modal-root'?modal:{}});
   vi.stubGlobal('window',win);
   vi.stubGlobal('document',doc);
@@ -79,7 +80,8 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
   const activates=(code:string,repeat:boolean)=>resume.dispatchEvent(
     Object.assign(new Event('keydown',{cancelable:true}),{code,repeat}));
   const lost=()=>emit(win,'blur');
-  if(mode!=='prototype'){
+  const visibility=(hidden:boolean)=>{doc.hidden=hidden;emit(doc,'visibilitychange');};
+  if(hidden){
     const survival=(world as FirstNightWorld).night.survival;
     const hunger=survival.hunger;
     expect(hud.activeModal).toBe('pause');
@@ -96,19 +98,26 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
       expect(activates(code,false)).toBe(true);
     }
     key('Escape');
-  } else {
+  } else if(mode==='prototype') {
     lost();
+    visibility(true);
     frame();
     expect(hud.activeModal).toBeNull();
-    doc.hidden=false;
+    visibility(false);
     hud.titleOpen=false;
     hud.onUiBlockingChanged?.(false);
   }
   frame();
-  expect(doc.hasFocus).toHaveBeenCalledTimes(1);
+  expect(doc.hasFocus).not.toHaveBeenCalled();
+  expect(hud.activeModal).toBeNull();
   expect(step).toHaveBeenCalledTimes(1);
-  if(mode==='unfocused') return;
   const idle=step.mock.calls[0][1];
+  emit(canvas,'mousedown',{button:2,clientX:350,clientY:220});
+  emit(stage,'mouseleave',{relatedTarget:doc,clientX:350,clientY:119});
+  emit(win,'mouseup',{button:2});
+  frame();
+  expect(step.mock.calls.at(-1)![1]).toMatchObject({rightClickJustPressed:true,rightHeld:false});
+  expect(hud.activeModal).toBeNull();
   emit(canvas,'mouseleave',{relatedTarget:resume});
   emit(canvas,'mouseout',{relatedTarget:resume});
   emit(stage,'mouseleave',{relatedTarget:new EventTarget(),clientX:320,clientY:250});
@@ -120,16 +129,33 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
   emit(canvas,'mousedown',{button:0,clientX:300,clientY:240});
   frame();
   expect(step.mock.calls.at(-1)![1]).toMatchObject({leftHeld:true,leftClickJustPressed:true});
-  for(const lose of [()=>emit(stage,'mouseleave',{relatedTarget:doc,clientX:30,clientY:220}),
-    ()=>emit(stage,'mouseleave',{relatedTarget:doc,clientX:400,clientY:480}),
-    ()=>emit(doc,'mouseleave'),lost,
-    ()=>emit(win,'pagehide'),()=>{doc.hidden=true;emit(doc,'visibilitychange');}]){
+  key('KeyD');
+  for(const clientY of [119,480]){
+    emit(stage,'mouseleave',{relatedTarget:doc,clientX:400,clientY});
+    emit(doc,'click',{clientX:400,clientY});
+    frame();
+    expect(hud.activeModal).toBeNull();
+    expect(step.mock.calls.at(-1)![1]).toMatchObject({moveX:1,leftHeld:true,leftClickJustPressed:false});
+  }
+  for(const lose of [()=>emit(doc,'mouseleave'),lost,()=>emit(win,'pagehide')]){
+    key('KeyD');
+    emit(canvas,'mousedown',{button:0,clientX:300,clientY:240});
+    emit(canvas,'mousedown',{button:2,clientX:300,clientY:240});
+    const calls=step.mock.calls.length;
+    lose();
+    visibility(false);
+    frame();
+    expect(hud.activeModal).toBeNull();
+    expect(step.mock.calls).toHaveLength(calls+1);
+    expect(step.mock.calls.at(-1)![1]).toEqual({...idle,aimScreen:expect.any(Object)});
+  }
+  for(const hide of [()=>visibility(true),()=>{doc.hidden=true;frame();}]){
     for(const code of ['KeyD','KeyW','ShiftLeft','Space','KeyE','KeyV','KeyR','KeyQ','KeyH','KeyF','Digit2']) key(code);
     for(const button of [0,2]) emit(canvas,'mousedown',{button,clientX:250,clientY:200});
     emit(canvas,'wheel',{deltaY:80});
     const time=world.time, calls=step.mock.calls.length;
     rig.sound.mockClear();
-    lose();
+    hide();
     expect(hud.activeModal).toBe('pause');
     expect(modal.innerHTML).toContain('btn-pause-resume');
     lost();
@@ -163,7 +189,9 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
   for(const kind of ['inventory','map','debug','dialogue','pause'] as const){
     hud.activeModal=kind;
     lost();
+    visibility(true);
     frame();
+    visibility(false);
     expect(hud.activeModal).toBe(kind);
   }
   hud.activeModal=null;
@@ -196,10 +224,10 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
       w.enterZoneImmediate('fn_ice',pit.x+10,pit.zMin+10);
       frame();
       expect(w.falling).toBe(true);
-      if(when==='falling') lost();
+      if(when==='falling') { visibility(true); visibility(false); }
       for(let i=0;i<90 && w.falling;i++) frame();
       expect(w.player.dead).toBe(true);
-      if(when==='dead') lost();
+      if(when==='dead') { visibility(true); visibility(false); }
       for(let i=0;i<300 && w.player.dead;i++) frame();
       expect(w.player.dead).toBe(false);
       // A key between RAF callbacks must still see the pause before control returns.
@@ -229,6 +257,14 @@ it.each(['prototype','night','unfocused'])('%s entry pauses on true focus loss a
     const spy=vi.spyOn(world,'step').mockImplementation(()=>{});
     Object.defineProperty(target,field,{configurable:true,writable:true,value:true});
     lost();
+    frame();
+    expect(hud.activeModal).toBeNull();
+    Object.defineProperty(target,field,{value:false});
+    frame();
+    expect(hud.activeModal).toBeNull();
+    Object.defineProperty(target,field,{value:true});
+    visibility(true);
+    visibility(false);
     frame();
     expect(hud.activeModal).toBeNull();
     Object.defineProperty(target,field,{value:false});
