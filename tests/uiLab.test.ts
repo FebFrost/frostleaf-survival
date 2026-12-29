@@ -1,3 +1,5 @@
+import { FIELD_PARTS, fieldTrial, readFieldPlan, uniformFieldPlan } from '../src/ui/field/theme';
+import { locate, project, targets } from '../src/uiLab/selection';
 import { afterEach, expect, it, vi } from 'vitest';
 import { areas, more, skins, start, states } from '../src/uiLab/catalog';
 import { paint } from '../src/uiLab/preview';
@@ -74,27 +76,44 @@ it('retains secondary drawings only for the three current finishes',()=>{
   }
 });
 
+it('routes all 25 parts and keeps shared variants on the same part',()=>{
+  for(const part of FIELD_PARTS){
+    const {area,state}=locate(part);
+    expect(states(area)[state]).toBeTruthy();
+    expect(targets(area,state)).toContain(part);
+  }
+  expect(targets('all',0)).toEqual(['status','task','toast','zone','minimap','quick']);
+  expect([0,1,2,3].map(i=>targets(10,i)[0])).toEqual(['cue','items','items','dawn']);
+  expect([0,1,2,3].map(i=>targets(14,i)[0])).toEqual(['quests','saves','saves','saves']);
+});
+
 it('never writes from preview, compare or zoom and only applies explicit actions via the field key',async()=>{
   const data=new Map([['frostleaf.ui-lab.3.1.v1','old picks'],['frostleaf.first-night.v1.manual','player save']]);
   const setItem=vi.fn((k:string,v:string)=>data.set(k,v));
   const removeItem=vi.fn((k:string)=>data.delete(k));
   vi.stubGlobal('localStorage',{getItem:(k:string)=>data.get(k)??null,setItem,removeItem});
   vi.stubGlobal('location',{search:'?style=C&scene=1&state=2'});
-  vi.stubGlobal('window',{addEventListener(){},setTimeout:()=>0});
+  let sync=()=>{};
+  let rendered:ReturnType<typeof container>[]=[];
+  vi.stubGlobal('window',{addEventListener:(event:string,fn:()=>void)=>{if(event==='storage')sync=fn;},setTimeout:()=>0});
   const buttons:Record<string,(e:unknown)=>void>={};
   const pan={clientHeight:400,clientWidth:640,scrollLeft:0,scrollTop:0,scrollHeight:400,scrollWidth:640};
   function surface() {
     return {innerHTML:'',open:false,showModal(){this.open=true;},close(){this.open=false;},
       replaceChildren(){this.innerHTML='';},addEventListener(){},
       querySelector:(s:string)=>s==='.pan'?pan:null,
-      querySelectorAll(){return [...this.innerHTML.matchAll(/data-preview="([^"]+)"/g)].map(m=>container(m[1]).host);}};
+      querySelectorAll(){rendered=[...this.innerHTML.matchAll(/data-preview="([^"]+)"/g)].map(m=>container(m[1]));return rendered.map(c=>c.host);}};
   }
   const root=surface(),large=surface(),notice={textContent:''};
   vi.stubGlobal('document',{querySelector:(s:string)=>s==='#lab'?root:s==='#large'?large:notice,
     createElement:()=>({}),addEventListener:(k:string,f:(e:unknown)=>void)=>{buttons[k]=f;}});
   await import('../src/uiLab/main');
   const click=(action:string)=>buttons.click({target:{closest:()=>({dataset:{action}})}});
-  expect(root.innerHTML).toContain('first-night.html?ui=C');
+  const base=uniformFieldPlan('base');
+  const frame=(i:number)=>rendered[i].shadow.innerHTML.split('</style>').pop()!;
+  expect(root.innerHTML).toContain('first-night.html'+fieldTrial(project(base,targets('all',0),'C')));
+  expect(frame(0)).toContain('data-field-task="C"');
+  expect(frame(0)).not.toMatch(/data-field-(weapon|temperature)=/);
   expect(root.innerHTML).toContain('data-action="scene:1" aria-pressed="true"');
   expect(root.innerHTML).toContain('data-action="state:2" aria-pressed="true"');
   click('state:3');
@@ -109,19 +128,61 @@ it('never writes from preview, compare or zoom and only applies explicit actions
   click('expand');click('plus');
   expect(large.innerHTML).toContain('125%');
   expect(large.innerHTML.match(/data-preview=/g)).toHaveLength(2);
-  click('close');click('area:15');click('apply');
+  click('close');click('compare');click('skin:base');click('area:15');
   expect(root.innerHTML).toContain('辅助示意图');
-  expect(root.innerHTML).not.toContain('data-action="apply"');
+  expect(rendered[0].host.innerHTML.startsWith('<svg')).toBe(true);
+  expect(root.innerHTML).toContain('first-night.html'+fieldTrial({...base,map:'E'}));
   expect(setItem).not.toHaveBeenCalled();
   expect(removeItem).not.toHaveBeenCalled();
-  click('area:all');click('skin:E');click('apply');
-  expect(setItem).toHaveBeenCalledExactlyOnceWith('frostleaf.field-skin.v1','E');
-  expect(root.innerHTML).toContain('已应用 · E');
+  click('adopt:A');click('area:left');click('adopt:C');
+  click('scope:task');click('adopt:E');
+  expect(readFieldPlan()).toEqual({...base,map:'A',status:'C',task:'E'});
+  click('area:right');click('scope:minimap');click('skin:A');click('compare');
+  for(const i of [0,1]){
+    expect(frame(i)).toContain('data-field-task="E"');
+    expect(frame(i)).toContain('data-field-status="C"');
+    expect(frame(i)).not.toMatch(/data-field-(quick|zone)=/);
+  }
+  expect(frame(0)).not.toContain('data-field-minimap="A"');
+  expect(frame(1)).toContain('data-field-minimap="A"');
+  click('adopt:A');click('mine');
+  expect(root.innerHTML.match(/class="part-row"/g)).toHaveLength(25);
+  for(const p of FIELD_PARTS) for(const k of skins)
+    expect(root.innerHTML).toContain('data-action="adopt:'+p+':'+k+'"');
+  for(const p of FIELD_PARTS){
+    const before=readFieldPlan();
+    for(const k of skins){
+      click('adopt:'+p+':'+k);
+      expect(readFieldPlan()).toEqual({...before,[p]:k});
+    }
+    click('reset:'+p);
+    expect(readFieldPlan()).toEqual({...before,[p]:'base'});
+    if(before[p]!=='base')click('adopt:'+p+':'+before[p]);
+  }
+  click('adopt:quick:C');click('reset:task');
+  expect(readFieldPlan()).toEqual({...base,map:'A',status:'C',minimap:'A',quick:'C'});
+  click('part:craft');click('state:6');click('adopt:E');
+  expect(readFieldPlan().travel).toBe('E');
+  vi.resetModules();
+  location.search='';
+  const writes=setItem.mock.calls.length;
+  await import('../src/uiLab/main');
+  expect(frame(0)).toContain('data-field-quick="C"');
+  expect(frame(0)).toContain('data-field-minimap="A"');
+  data.set('frostleaf.field-skin.v1','C');sync();
+  expect(frame(0)).toContain('data-field-skin="C"');
+  expect(setItem).toHaveBeenCalledTimes(writes);
   setItem.mockImplementationOnce(()=>{throw new Error('storage denied');});
-  click('skin:C');click('apply');
+  click('adopt:A');
   expect(notice.textContent).toContain('未能保存');
-  expect(root.innerHTML).toContain('游戏当前　<strong>E · 白线测绘');
-  click('restore');
+  expect(readFieldPlan()).toEqual(uniformFieldPlan('C'));
+  click('skin:E');click('apply');
+  expect(readFieldPlan()).toEqual(uniformFieldPlan('C'));
+  click('confirm');
+  expect(readFieldPlan()).toEqual(uniformFieldPlan('E'));
+  click('restore');click('cancel');
+  expect(removeItem).not.toHaveBeenCalled();
+  click('restore');click('confirm');
   expect(removeItem).toHaveBeenCalledExactlyOnceWith('frostleaf.field-skin.v1');
   expect([...data.values()]).toEqual(['old picks','player save']);
 });

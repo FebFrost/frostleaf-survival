@@ -1,5 +1,9 @@
-/* Field instruments. Tokens live on the two mounts, never on the stage or HUD root. */
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) {
+/* Palettes stay on the owning components. Unselected siblings inherit only game styles. */
+[data-field-status="A"] #hud-root .hud-top-left :is(.status-frame-fused,.night-condition),
+[data-field-task="A"] #hud-root .hud-top-left :is(.quest-toast-card,.quest-entry-pill,.line-guide),
+[data-field-zone="A"] #hud-root .hud-top-right .zone-card,
+[data-field-minimap="A"] #hud-root .hud-top-right .minimap-box,
+[data-field-quick="A"] #hud-root .hud-top-right .hud-quick-btns {
   --up-ink:#2c241c; --up-note:#793722; --up-alert:#962c1d; --up-safe:#244d3d;
   --up-plate:#ead7ac; --up-key:#f6eacb; --up-lip:#68463285;
   --up-sheet:linear-gradient(108deg,transparent 36%,#40240e26 37%,#fff8d83b 38%,transparent 40%),
@@ -7,14 +11,22 @@
   --up-frame:inset 0 0 9px #67411b40,0 2px 2px #21170c54;
   --up-corner:2px; --up-tag-x:146px;
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) {
+[data-field-status="C"] #hud-root .hud-top-left :is(.status-frame-fused,.night-condition),
+[data-field-task="C"] #hud-root .hud-top-left :is(.quest-toast-card,.quest-entry-pill,.line-guide),
+[data-field-zone="C"] #hud-root .hud-top-right .zone-card,
+[data-field-minimap="C"] #hud-root .hud-top-right .minimap-box,
+[data-field-quick="C"] #hud-root .hud-top-right .hud-quick-btns {
   --up-ink:#ffedb7; --up-note:#ffcb74; --up-alert:#ff9b72; --up-safe:#d2e8a2;
   --up-plate:#464b36; --up-key:#232a20; --up-lip:#d1cba46b;
   --up-sheet:linear-gradient(165deg,#15200b25,#151a12a6),url('/ui-skins/radio.png') center / cover,var(--up-plate);
   --up-frame:inset 0 1px #edeac08c,inset 0 -2px #1f241a,0 1px 0 1px #131910,0 3px 5px #1118;
   --up-corner:6px; --up-tag-x:118px;
 }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) {
+[data-field-status="E"] #hud-root .hud-top-left :is(.status-frame-fused,.night-condition),
+[data-field-task="E"] #hud-root .hud-top-left :is(.quest-toast-card,.quest-entry-pill,.line-guide),
+[data-field-zone="E"] #hud-root .hud-top-right .zone-card,
+[data-field-minimap="E"] #hud-root .hud-top-right .minimap-box,
+[data-field-quick="E"] #hud-root .hud-top-right .hud-quick-btns {
   --up-ink:#102c36; --up-note:#185862; --up-alert:#913825; --up-safe:#115948;
   --up-plate:#e6f1ef; --up-key:#f9fffd; --up-lip:#3d687a63;
   --up-contours:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 90'%3E%3Cg fill='none' stroke='%233b7678' stroke-opacity='.20' stroke-width='.85'%3E%3Cpath d='M-10 15Q22 8 23 42T73 80T140 42T239 17M-10 8Q26 1 29 38T75 73T138 37T239 12M-10 1Q32 -10 36 30T75 66T132 33T233 6M9 -9Q38 -12 43 27T72 58T124 31T226 1M39 -8C69 5 37 62 84 47S106 3 143 -9M54 -6C67 7 55 42 78 38S107 0 124 -8M69 0Q64 40 84 25T106 -9M-3 22C26 25 3 74 43 97M-4 31C14 27 5 84 32 93M96 96C126 81 158 39 171 62S203 82 235 64M119 96C147 78 154 58 167 75S201 92 233 76M121 70C144 55 167 25 181 51S203 70 238 53M141 45Q169 16 187 41T226 47M165 25Q179 20 193 35T230 38'/%3E%3C/g%3E%3C/svg%3E");
@@ -24,8 +36,11 @@
 }
 
 /* Preserve transforms, event targets and the engine-owned XP width and ring dash. */
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) { color:var(--up-ink); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.status-frame-fused,.quest-toast-card,.quest-entry-pill,.line-guide,.night-condition,.zone-card,.icon-key-btn,.minimap-box) {
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left :is(.status-frame-fused,.night-condition),
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.quest-toast-card,.quest-entry-pill,.line-guide),
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-card,
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn,
+:is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box {
   background:var(--up-sheet);
   border:0;
   border-radius:var(--up-corner);
@@ -33,219 +48,236 @@
   color:var(--up-ink);
   text-shadow:none;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.lv-tag,.armor-icon-stat,.zone-title,.zone-meta,.quest-toast-title,.quest-toast-top,.quest-toast-sub,.quest-ring-btn,.icon-key-btn .keycap,.unread-badge.none) {
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left :is(.lv-tag,.armor-icon-stat),
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right :is(.zone-title,.zone-meta),
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.quest-toast-title,.quest-toast-top,.quest-toast-sub,.quest-ring-btn,.unread-badge.none),
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn .keycap {
   color:inherit; text-shadow:none;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.armor-icon-stat,.clock-inline,.icon-key-btn,.quest-entry-pill,.quest-ring-btn) > svg {
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .armor-icon-stat > svg,
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .clock-inline > svg,
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn > svg,
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.quest-entry-pill,.quest-ring-btn) > svg {
   color:inherit; width:16px; height:16px; flex:none; filter:none;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.armor-icon-stat,.clock-inline) > svg { width:14px; height:14px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-ring-btn > svg { width:20px; height:20px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-ring-arc { stroke:var(--up-note); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-ring-track { stroke:var(--up-lip); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-ring-btn:hover { color:var(--up-alert); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .xp-micro-rail { height:4px; background:#202c2d; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .xp-micro-fill { background:linear-gradient(90deg,#e0a752,#fff3bd); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .left-meta-row { font-size:12px; gap:4px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-condition {
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .armor-icon-stat > svg,
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .clock-inline > svg { width:14px; height:14px; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-ring-btn > svg { width:20px; height:20px; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-ring-arc { stroke:var(--up-note); }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-ring-track { stroke:var(--up-lip); }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-ring-btn:hover { color:var(--up-alert); }
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .xp-micro-rail { height:4px; background:#202c2d; }
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .xp-micro-fill { background:linear-gradient(90deg,#e0a752,#fff3bd); }
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .left-meta-row { font-size:12px; gap:4px; }
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .night-condition {
   position:absolute; top:5px; left:var(--up-tag-x); margin:0;
   padding:5px 9px; white-space:nowrap;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-condition:empty { display:none; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.night-condition .danger,.unread-badge.has-unread,.line-guide.signal-lost strong) {
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .night-condition:empty { display:none; }
+:is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .night-condition .danger,
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.unread-badge.has-unread,.line-guide.signal-lost strong) {
   color:var(--up-alert); text-shadow:none;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .unread-dot { box-shadow:none; background:currentColor; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-objective { width:202px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-card { max-width:248px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-top { flex-wrap:wrap; row-gap:2px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-label,.line-guide div,.night-countdown) {
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .unread-dot { box-shadow:none; background:currentColor; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-objective { width:202px; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-card { max-width:248px; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-top { flex-wrap:wrap; row-gap:2px; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.quest-toast-label,.line-guide div,.night-countdown) {
   color:var(--up-note); font-size:11.5px; font-weight:800; letter-spacing:.4px;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-countdown { white-space:nowrap; letter-spacing:0; font-variant-numeric:tabular-nums; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-title { display:block; font-size:14px; overflow-wrap:anywhere; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-sub { font-size:12px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .line-guide { max-width:248px; overflow-wrap:anywhere; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .line-guide progress { accent-color:var(--up-note); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { max-width:240px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-title { overflow-wrap:anywhere; line-height:1.28; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-meta { font-size:11.5px; font-weight:700; flex-wrap:wrap; row-gap:2px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .clock-inline { white-space:nowrap; font-variant-numeric:tabular-nums; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .threat-badge { border:1px solid currentColor; color:var(--up-note); font-size:10.5px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .threat-0 { color:var(--up-safe); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.threat-3,.threat-4) { color:var(--up-alert); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .hud-quick-btns { gap:5px; max-width:244px; flex-wrap:wrap; justify-content:flex-end; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn { padding-inline:6px; gap:4px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn .keycap { font-size:11px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-meta { gap:3px 6px; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn.active-skin { color:var(--up-safe); box-shadow:inset 0 -3px currentColor,var(--up-frame); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn.muted { color:var(--up-alert); box-shadow:inset 0 -3px currentColor,var(--up-frame); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) :is(.icon-key-btn,.night-objective,.minimap-box,.quest-entry-pill):is(:hover,:focus-visible) {
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-countdown { white-space:nowrap; letter-spacing:0; font-variant-numeric:tabular-nums; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-title { display:block; font-size:14px; overflow-wrap:anywhere; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-sub { font-size:12px; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .line-guide { max-width:248px; overflow-wrap:anywhere; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .line-guide progress { accent-color:var(--up-note); }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-card { max-width:240px; }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-title { overflow-wrap:anywhere; line-height:1.28; }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-meta { font-size:11.5px; font-weight:700; flex-wrap:wrap; row-gap:2px; }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .clock-inline { white-space:nowrap; font-variant-numeric:tabular-nums; }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .threat-badge { border:1px solid currentColor; color:var(--up-note); font-size:10.5px; }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .threat-0 { color:var(--up-safe); }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right :is(.threat-3,.threat-4) { color:var(--up-alert); }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .hud-quick-btns { gap:5px; max-width:244px; flex-wrap:wrap; justify-content:flex-end; }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn { padding-inline:6px; gap:4px; }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn .keycap { font-size:11px; }
+:is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-meta { gap:3px 6px; }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn.active-skin { color:var(--up-safe); box-shadow:inset 0 -3px currentColor,var(--up-frame); }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn.muted { color:var(--up-alert); box-shadow:inset 0 -3px currentColor,var(--up-frame); }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn:is(:hover,:focus-visible),
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.night-objective,.quest-entry-pill):is(:hover,:focus-visible),
+:is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box:is(:hover,:focus-visible) {
   outline:2px solid var(--up-note); outline-offset:1px; filter:brightness(1.09);
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn:active { transform:translateY(1px); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box > svg { display:block; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box > svg > .works-mini > path { stroke:var(--up-ink); }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box > svg > line { stroke:var(--up-lip); stroke-width:1.5; }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[stroke="#ff4754"] { stroke:var(--up-alert); stroke-width:2; }
+:is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn:active { transform:translateY(1px); }
+:is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box > svg { display:block; }
+:is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box > svg > .works-mini > path { stroke:var(--up-ink); }
+:is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box > svg > line { stroke:var(--up-lip); stroke-width:1.5; }
+:is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box rect[stroke="#ff4754"] { stroke:var(--up-alert); stroke-width:2; }
 
 /* A • The pass, the punched ledger and its detachable map stub. */
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .status-frame-fused { grid-template-columns:140px; height:82px; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .status-left-cell { flex-direction:row; padding:7px 11px 7px 8px; gap:9px; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .portrait-box {
+[data-field-status="A"] #hud-root .hud-top-left .status-frame-fused { grid-template-columns:140px; height:82px; }
+[data-field-status="A"] #hud-root .hud-top-left .status-left-cell { flex-direction:row; padding:7px 11px 7px 8px; gap:9px; }
+[data-field-status="A"] #hud-root .hud-top-left .portrait-box {
   flex:none; width:65px; height:66px; border:3px solid #fbf2d7;
   box-shadow:0 1px 4px #49361e9e; transform:rotate(-3deg);
 }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .left-meta-row { flex-direction:column; gap:7px; color:var(--up-note); }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .lv-tag { border-block:1px solid; padding:3px 0; transform:rotate(-5deg); font-size:14px; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide,.zone-card,.status-frame-fused) {
+[data-field-status="A"] #hud-root .hud-top-left .left-meta-row { flex-direction:column; gap:7px; color:var(--up-note); }
+[data-field-status="A"] #hud-root .hud-top-left .lv-tag { border-block:1px solid; padding:3px 0; transform:rotate(-5deg); font-size:14px; }
+[data-field-task="A"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide),
+[data-field-zone="A"] #hud-root .hud-top-right .zone-card,
+[data-field-status="A"] #hud-root .hud-top-left .status-frame-fused {
   clip-path:polygon(0 3%,13% 1%,19% 3%,64% 0,96% 2%,100% 10%,99% 67%,100% 94%,90% 98%,84% 96%,55% 100%,26% 97%,2% 100%,0 90%,1% 56%);
 }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide,.zone-card) {
+[data-field-task="A"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide),
+[data-field-zone="A"] #hud-root .hud-top-right .zone-card {
   position:relative; padding:10px 13px 11px 25px;
   background:repeating-radial-gradient(circle at center,#514129 0 2px,#fff2cc 2.4px 3px,transparent 3.4px 12px) 2px 0 / 12px 16px repeat-y,var(--up-sheet);
 }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide,.zone-card)::before {
+[data-field-task="A"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide)::before,
+[data-field-zone="A"] #hud-root .hud-top-right .zone-card::before {
   content:""; position:absolute; inset:4px auto 4px 17px;
   border-left:1px dashed var(--up-lip); pointer-events:none;
 }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-top { padding-bottom:4px; border-bottom:1px solid var(--up-lip); }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .night-condition { border:1px dashed var(--up-note); transform:rotate(-2deg); }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { padding-block:7px; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-meta { border-top:1px dashed var(--up-lip); padding-top:3px; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .threat-badge { transform:rotate(-4deg); border-width:1.5px; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box {
+[data-field-task="A"] #hud-root .hud-top-left .quest-toast-top { padding-bottom:4px; border-bottom:1px solid var(--up-lip); }
+[data-field-status="A"] #hud-root .hud-top-left .night-condition { border:1px dashed var(--up-note); transform:rotate(-2deg); }
+[data-field-zone="A"] #hud-root .hud-top-right .zone-card { padding-block:7px; }
+[data-field-zone="A"] #hud-root .hud-top-right .zone-meta { border-top:1px dashed var(--up-lip); padding-top:3px; }
+[data-field-zone="A"] #hud-root .hud-top-right .threat-badge { transform:rotate(-4deg); border-width:1.5px; }
+[data-field-minimap="A"] #hud-root .hud-top-right .minimap-box {
   background:linear-gradient(6deg,#ffeabb40,#fff8e052),var(--up-sheet);
   outline:2px solid #e2cca4;
 }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box > svg > line { stroke:#5c4a37; stroke-dasharray:3 2; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn { border-bottom:2px solid #855738; }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) .keycap { padding-right:4px; border-right:1px dashed var(--up-lip); }
-[data-field-skin="A"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.icon-key-btn.active-skin,.icon-key-btn.muted) { transform:rotate(-3deg); }
+[data-field-minimap="A"] #hud-root .hud-top-right .minimap-box > svg > line { stroke:#5c4a37; stroke-dasharray:3 2; }
+[data-field-quick="A"] #hud-root .hud-top-right .icon-key-btn { border-bottom:2px solid #855738; }
+[data-field-quick="A"] #hud-root .hud-top-right .keycap { padding-right:4px; border-right:1px dashed var(--up-lip); }
+[data-field-quick="A"] #hud-root .hud-top-right :is(.icon-key-btn.active-skin,.icon-key-btn.muted) { transform:rotate(-3deg); }
 
 /* C • Baked enamel housing, recessed phosphor display and metal detents. */
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .status-frame-fused { grid-template-columns:110px; height:93px; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .status-left-cell { padding:6px 9px; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .portrait-box { width:61px; height:56px; outline:2px solid #20221a; border-radius:3px; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .status-frame-fused::after {
+[data-field-status="C"] #hud-root .hud-top-left .status-frame-fused { grid-template-columns:110px; height:93px; }
+[data-field-status="C"] #hud-root .hud-top-left .status-left-cell { padding:6px 9px; }
+[data-field-status="C"] #hud-root .hud-top-left .portrait-box { width:61px; height:56px; outline:2px solid #20221a; border-radius:3px; }
+[data-field-status="C"] #hud-root .hud-top-left .status-frame-fused::after {
   content:""; position:absolute; inset:9px 5px auto auto; width:10px; height:50px;
   background:repeating-linear-gradient(#181e16 0 3px,#b5b59c99 3px 4px,transparent 4px 7px);
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .left-meta-row { background:#191e15de; padding:2px 5px; border-radius:3px; color:var(--up-note); }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide,.zone-card,.minimap-box) {
+[data-field-status="C"] #hud-root .hud-top-left .left-meta-row { background:#191e15de; padding:2px 5px; border-radius:3px; color:var(--up-note); }
+[data-field-task="C"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide),
+[data-field-zone="C"] #hud-root .hud-top-right .zone-card,
+[data-field-minimap="C"] #hud-root .hud-top-right .minimap-box {
   --up-stud:radial-gradient(circle,#2c3028 0 1px,#c5c1a9 1.5px,#878778 2.5px,#191e16 3px,transparent 3.5px);
   background:var(--up-stud) top left / 13px 13px no-repeat,
     var(--up-stud) bottom right / 13px 13px no-repeat,var(--up-sheet);
   padding-inline:13px;
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-top { color:var(--up-note); }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.night-countdown:not(:empty),.line-guide span,.zone-meta) {
+[data-field-task="C"] #hud-root .hud-top-left .quest-toast-top { color:var(--up-note); }
+[data-field-task="C"] #hud-root .hud-top-left :is(.night-countdown:not(:empty),.line-guide span),
+[data-field-zone="C"] #hud-root .hud-top-right .zone-meta {
   background:radial-gradient(#dad87821 .7px,transparent .9px) 0 0 / 3px 3px,#151c12f2;
   padding:3px 6px; border-radius:3px; box-shadow:inset 0 2px 3px #0009,0 1px #ece7bd60;
   text-shadow:0 0 4px #edaa444f;
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .night-condition { box-shadow:inset 4px 0 var(--up-alert),var(--up-frame); }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { position:relative; padding-left:34px; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card::before {
+[data-field-status="C"] #hud-root .hud-top-left .night-condition { box-shadow:inset 4px 0 var(--up-alert),var(--up-frame); }
+[data-field-zone="C"] #hud-root .hud-top-right .zone-card { position:relative; padding-left:34px; }
+[data-field-zone="C"] #hud-root .hud-top-right .zone-card::before {
   content:""; position:absolute; top:50%; left:6px; margin-top:-10px; width:19px; height:19px;
   border-radius:50%; border:1px solid #181e10; box-shadow:0 2px 3px #0f140d;
   background:linear-gradient(60deg,transparent 45%,#242316 46% 54%,transparent 55%),
     radial-gradient(circle,#92937d 28%,#5b604f 53%,transparent 57%),
     repeating-conic-gradient(#393d32 0deg 12deg,#a6aa92 13deg 22deg);
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box {
+[data-field-minimap="C"] #hud-root .hud-top-right .minimap-box {
   padding:0; background:radial-gradient(ellipse,#39483097,#10190bd9),
     repeating-linear-gradient(#1118 0 1px,transparent 1px 4px),var(--up-sheet);
   box-shadow:inset 0 1px 6px #0e110d,0 0 0 2px #777766,0 0 0 3px #151714;
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box > svg > line { stroke:#c4c87e9e; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[stroke="#ff4754"] { stroke:#ffce74; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[fill="#ffffff"] { fill:#d8652a; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .hud-quick-btns { gap:4px; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn { position:relative; border-radius:4px; border-bottom:2px solid #1e211a; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn .keycap { color:inherit; }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn::after {
+[data-field-minimap="C"] #hud-root .hud-top-right .minimap-box > svg > line { stroke:#c4c87e9e; }
+[data-field-minimap="C"] #hud-root .hud-top-right .minimap-box rect[stroke="#ff4754"] { stroke:#ffce74; }
+[data-field-minimap="C"] #hud-root .hud-top-right .minimap-box rect[fill="#ffffff"] { fill:#d8652a; }
+[data-field-quick="C"] #hud-root .hud-top-right .hud-quick-btns { gap:4px; }
+[data-field-quick="C"] #hud-root .hud-top-right .icon-key-btn { position:relative; border-radius:4px; border-bottom:2px solid #1e211a; }
+[data-field-quick="C"] #hud-root .hud-top-right .icon-key-btn .keycap { color:inherit; }
+[data-field-quick="C"] #hud-root .hud-top-right .icon-key-btn::after {
   content:""; position:absolute; left:25%; right:25%; height:2px; bottom:2px;
   background:#171c13; border-radius:2px;
 }
-[data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn:is(.active-skin,.muted)::after { background:currentColor; box-shadow:0 0 4px currentColor; }
+[data-field-quick="C"] #hud-root .hud-top-right .icon-key-btn:is(.active-skin,.muted)::after { background:currentColor; box-shadow:0 0 4px currentColor; }
 
 /* E • Survey lines and enamel scales, with a circular portrait over a coordinate strip. */
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .status-frame-fused { grid-template-columns:134px; height:68px; border-radius:36px 19px 19px 36px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .status-left-cell { flex-direction:row; gap:6px; padding:4px 10px 4px 4px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .portrait-box { width:59px; height:59px; flex:none; border-radius:50%; border:2px solid #f8fffe; box-shadow:0 0 0 1px #26484c; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .xp-micro-rail { bottom:4px; left:9px; right:9px; border-radius:3px; overflow:hidden; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .xp-micro-fill { background:#abf6da; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .left-meta-row { flex-direction:column; font-size:13px; gap:3px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .lv-tag { padding-bottom:3px; border-bottom:1px solid var(--up-lip); }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide) { position:relative; padding-left:28px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide)::before {
+[data-field-status="E"] #hud-root .hud-top-left .status-frame-fused { grid-template-columns:134px; height:68px; border-radius:36px 19px 19px 36px; }
+[data-field-status="E"] #hud-root .hud-top-left .status-left-cell { flex-direction:row; gap:6px; padding:4px 10px 4px 4px; }
+[data-field-status="E"] #hud-root .hud-top-left .portrait-box { width:59px; height:59px; flex:none; border-radius:50%; border:2px solid #f8fffe; box-shadow:0 0 0 1px #26484c; }
+[data-field-status="E"] #hud-root .hud-top-left .xp-micro-rail { bottom:4px; left:9px; right:9px; border-radius:3px; overflow:hidden; }
+[data-field-status="E"] #hud-root .hud-top-left .xp-micro-fill { background:#abf6da; }
+[data-field-status="E"] #hud-root .hud-top-left .left-meta-row { flex-direction:column; font-size:13px; gap:3px; }
+[data-field-status="E"] #hud-root .hud-top-left .lv-tag { padding-bottom:3px; border-bottom:1px solid var(--up-lip); }
+[data-field-task="E"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide) { position:relative; padding-left:28px; }
+[data-field-task="E"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide)::before {
   content:""; position:absolute; left:10px; top:14px; height:8px; width:8px;
   border-radius:50%; background:#fff; box-shadow:0 0 0 1px var(--up-note),inset 0 0 0 2px white;
   border:2px solid var(--up-note); pointer-events:none;
 }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) :is(.quest-toast-card,.line-guide)::after {
+[data-field-task="E"] #hud-root .hud-top-left :is(.quest-toast-card,.line-guide)::after {
   content:""; position:absolute; left:15px; top:27px; bottom:10px; border-left:1px solid var(--up-note);
   pointer-events:none;
 }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { position:relative; padding:7px 14px 7px 32px; border-radius:25px 15px 15px 25px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card::before {
+[data-field-zone="E"] #hud-root .hud-top-right .zone-card { position:relative; padding:7px 14px 7px 32px; border-radius:25px 15px 15px 25px; }
+[data-field-zone="E"] #hud-root .hud-top-right .zone-card::before {
   content:""; position:absolute; top:50%; left:9px; width:17px; height:17px;
   transform:translateY(-50%); border-radius:50%; pointer-events:none;
   background:radial-gradient(circle,var(--up-note) 0 2px,transparent 2px 5px,var(--up-note) 5px 6px,transparent 6px),
     linear-gradient(var(--up-note) 0 0) center / 1px 100% no-repeat,
     linear-gradient(var(--up-note) 0 0) center / 100% 1px no-repeat;
 }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box::before {
+[data-field-minimap="E"] #hud-root .hud-top-right .minimap-box::before {
   content:""; position:absolute; width:31px; height:4px; left:8px; bottom:-1px;
   pointer-events:none;
   background:repeating-linear-gradient(90deg,var(--up-note) 0 1px,transparent 1px 6px);
   border-bottom:1px solid var(--up-note);
 }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .threat-badge { border-radius:10px; background:#faffffaa; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box {
+[data-field-zone="E"] #hud-root .hud-top-right .threat-badge { border-radius:10px; background:#faffffaa; }
+[data-field-minimap="E"] #hud-root .hud-top-right .minimap-box {
   background:var(--up-contours) center / cover,#e6f1f0e8;
   outline:1px solid #ffffffbd; outline-offset:-4px;
 }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box > svg > line { stroke:#395d66; stroke-width:1.8; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect { rx:4px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn { border-radius:20px; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn:not(:has(.keycap)) { width:28px; justify-content:center; }
-[data-field-skin="E"] #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn.active-skin { background:#b8e4da; }
+[data-field-minimap="E"] #hud-root .hud-top-right .minimap-box > svg > line { stroke:#395d66; stroke-width:1.8; }
+[data-field-minimap="E"] #hud-root .hud-top-right .minimap-box rect { rx:4px; }
+[data-field-quick="E"] #hud-root .hud-top-right .icon-key-btn { border-radius:20px; }
+[data-field-quick="E"] #hud-root .hud-top-right .icon-key-btn:not(:has(.keycap)) { width:28px; justify-content:center; }
+[data-field-quick="E"] #hud-root .hud-top-right .icon-key-btn.active-skin { background:#b8e4da; }
 
 /* Light maps have dark tracks. Keep the white atlas symbols on their dark tiles. */
-:is([data-field-skin="A"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[fill^="rgba(255"] { fill:var(--up-key); stroke:var(--up-note); }
-:is([data-field-skin="A"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[fill^="rgba(235"] { fill:var(--up-note); stroke:var(--up-ink); }
-:is([data-field-skin="A"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[fill="#ffffff"] { fill:var(--up-alert); stroke:var(--up-key); }
-:is([data-field-skin="A"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[fill="#101217"] { fill:var(--up-ink); }
-:is([data-field-skin="A"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box rect[fill="#101217"][stroke="#ff4754"] { stroke:var(--up-alert); stroke-width:2.4; }
+:is([data-field-minimap="A"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box rect[fill^="rgba(255"] { fill:var(--up-key); stroke:var(--up-note); }
+:is([data-field-minimap="A"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box rect[fill^="rgba(235"] { fill:var(--up-note); stroke:var(--up-ink); }
+:is([data-field-minimap="A"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box rect[fill="#ffffff"] { fill:var(--up-alert); stroke:var(--up-key); }
+:is([data-field-minimap="A"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box rect[fill="#101217"] { fill:var(--up-ink); }
+:is([data-field-minimap="A"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box rect[fill="#101217"][stroke="#ff4754"] { stroke:var(--up-alert); stroke-width:2.4; }
 
 /* Retain the raised stair landing's original two-column footprint. */
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-countdown:empty { display:none; }
+:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-countdown:empty { display:none; }
 @container (width < 790px) {
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-objective { width:190px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-top { column-gap:4px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-countdown { font-size:11px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .hud-quick-btns { gap:3px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn { padding-inline:4px; gap:3px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { min-width:184px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-meta { font-size:10.5px; column-gap:4px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .clock-inline { gap:2px; }
-  [data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-meta { padding-inline:3px; }
-  [data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { padding-inline:30px 10px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .hud-quick-btns { max-width:202px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .minimap-box:has([data-mark]) { transform:none; }
+  :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-objective { width:190px; }
+  :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-top { column-gap:4px; }
+  :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-countdown { font-size:11px; }
+  :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .hud-quick-btns { gap:3px; }
+  :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn { padding-inline:4px; gap:3px; }
+  :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-card { min-width:184px; }
+  :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-meta { font-size:10.5px; column-gap:4px; }
+  :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .clock-inline { gap:2px; }
+  [data-field-zone="C"] #hud-root .hud-top-right .zone-meta { padding-inline:3px; }
+  [data-field-zone="C"] #hud-root .hud-top-right .zone-card { padding-inline:30px 10px; }
+  :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .hud-quick-btns { max-width:202px; }
+  :is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box:has([data-mark]) { transform:none; }
 }
 
 @container (width <= 535px) {
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { min-width:172px; max-width:192px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-objective { width:180px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-condition { padding-inline:6px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .night-objective .quest-toast-top { column-gap:3px; letter-spacing:0; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-title { font-size:15px; letter-spacing:.4px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .zone-meta { font-size:10px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .quest-toast-label { font-size:11px; letter-spacing:0; }
-  [data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card { padding-inline:27px 8px; }
-  [data-field-skin="C"] #hud-root :is(.hud-top-left,.hud-top-right) .zone-card::before { width:15px; height:15px; margin-top:-8px; }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root :is(.hud-top-left,.hud-top-right) .icon-key-btn { gap:2px; padding-inline:3px; }
+  :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-card { min-width:172px; max-width:192px; }
+  :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-objective { width:180px; }
+  :is([data-field-status="A"],[data-field-status="C"],[data-field-status="E"]) #hud-root .hud-top-left .night-condition { padding-inline:6px; }
+  :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-objective .quest-toast-top { column-gap:3px; letter-spacing:0; }
+  :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-title { font-size:15px; letter-spacing:.4px; }
+  :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .zone-meta { font-size:10px; }
+  :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-label { font-size:11px; letter-spacing:0; }
+  [data-field-zone="C"] #hud-root .hud-top-right .zone-card { padding-inline:27px 8px; }
+  [data-field-zone="C"] #hud-root .hud-top-right .zone-card::before { width:15px; height:15px; margin-top:-8px; }
+  :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn { gap:2px; padding-inline:3px; }
 }

@@ -1,3 +1,4 @@
+import { fieldAttributes, uniformFieldPlan } from '../src/ui/field/theme';
 import { expect, it } from 'vitest';
 import { fieldLeft, fieldRight, objectiveCard } from '../src/ui/field/fragments';
 
@@ -6,27 +7,58 @@ const fsModule = 'node:fs';
 const { readFileSync }: { readFileSync(path:URL, encoding:'utf8'):string } = await import(fsModule);
 const raw = readFileSync(new URL('../src/ui/field/upper.css', import.meta.url),'utf8');
 
-it('loads only the three field materials and preserves the existing typefaces', () => {
+const owners = {
+  status: /^(status-|portrait-box|xp-|left-meta-row|lv-tag|armor-|night-condition|danger)/,
+  task: /^(quest-|night-objective|night-countdown|line-guide|signal-lost|unread-|none|has-unread)/,
+  zone: /^(zone-|threat-|clock-inline)/,
+  minimap: /^(minimap-box|works-mini)/,
+  quick: /^(hud-quick-btns|icon-key-btn|keycap|active-skin|muted)/,
+};
+type Part = keyof typeof owners;
+const parts = Object.keys(owners) as Part[];
+const skins = ['base', 'A', 'C', 'E'] as const;
+
+// Separate grouped selectors only at top level, never inside :is() or [fill^="rgba(...)"].
+const rules = [...raw.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]+)\}/g)];
+const selectors = rules.flatMap(([,head,body]) => head.trim().split(/,\s*(?=(?:\[data-field-[^\]]+\]|:is\(\[data-field-[^)]+\)) #hud-root )/)
+  .map(selector => ({selector,body})));
+
+it('keeps each selector and its tokens on the owning component, including compact layouts', () => {
   expect(raw).toContain('paper.png');
   expect(raw).toContain('radio.png');
   expect(raw).toContain('--up-contours');
-  expect(raw).not.toMatch(/font(-family)?\s*:|data-field-skin=["']?[BD]/);
-  for (const skin of ['A','C','E']) expect(raw).toContain('[data-field-skin="'+skin+'"] #hud-root');
+  expect(raw).not.toMatch(/font(-family)?\s*:|data-field-skin|#title-root|\.hud-bottom|\.hp-sil|\.modal-|\.night-thermo/);
+  for (const {selector} of selectors) {
+    const [gate, target] = selector.split(' #hud-root ');
+    const part = gate.match(/data-field-(\w+)/)?.[1] as Part;
+    expect(parts).toContain(part);
+    const allowed = new RegExp('\\[data-field-' + part + '="[ACE]"\\]', 'g');
+    expect(gate.replace(allowed,'')).toMatch(/^(?:|:is\(,{1,2}\))$/);
+    const side = part === 'status' || part === 'task' ? 'left' : 'right';
+    expect(target.startsWith('.hud-top-' + side + ' ')).toBe(true);
+    const classes = [...target.matchAll(/\.([a-z][\w-]*)/g)].slice(1);
+    expect(classes.length).toBeGreaterThan(0);
+    for (const [,name] of classes) expect(name).toMatch(owners[part]);
+  }
 });
 
-it('scopes every upper rule to the real corner mounts even in compact layouts', () => {
-  const rules = raw.replace(/\/\*[\s\S]*?\*\//g,'').split(/[{}]/);
-  const selectors = rules.filter(r => r.trim() && !r.includes(';') && !r.trim().startsWith('@'));
-  expect(selectors.length).toBeGreaterThan(30);
-  for (const selector of selectors) {
-    expect(selector).toContain('data-field-skin');
-    expect(selector).toContain('#hud-root :is(.hud-top-left,.hud-top-right)');
+it('selects only the intended local palettes across all 4⁵ combinations', () => {
+  const palettes = selectors.filter(({body}) => body.includes('--up-ink:'));
+  expect(palettes).toHaveLength(15);
+  for (let i=0; i<4**parts.length; i++) {
+    const plan = uniformFieldPlan('base');
+    parts.forEach((part,j) => { plan[part]=skins[(i >> (2*j)) & 3]; });
+    const attrs = fieldAttributes(plan);
+    const applied = palettes.flatMap(({selector}) => {
+      const [,key,skin] = selector.match(/^\[(data-field-\w+)="([ACE])"\]/)!;
+      return attrs[key] === skin ? [key+'='+skin] : [];
+    });
+    expect(applied.sort()).toEqual(parts.filter(p=>plan[p]!=='base').map(p=>'data-field-'+p+'='+plan[p]).sort());
   }
-  expect(raw).not.toMatch(/#title-root|\.hud-bottom|\.hp-sil|\.modal-|\.night-thermo/);
 });
 
 it('leaves hit targets, quest timer, XP width and stair grid under game control', () => {
-  for (const rule of raw.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+  for (const rule of rules) {
     const [,sel,body] = rule;
     if (body.includes('pointer-events')) expect(sel).toMatch(/::before|::after/);
     if (sel.includes('.xp-micro-fill')) expect(body).not.toContain('width');

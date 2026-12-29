@@ -4,13 +4,17 @@ import { FieldPlate } from '../src/engine/fieldPlates';
 import { HD2DRenderer } from '../src/engine/renderer';
 import { MemoryStorage } from '../src/core/save';
 import { FirstNightWorld } from '../src/firstNight/world';
-import type { FieldSkin } from '../src/ui/field/theme';
+import type { FieldPart, FieldSkin } from '../src/ui/field/theme';
 
 let skin: FieldSkin = 'base';
-vi.mock('../src/ui/field/theme', () => ({ getActiveFieldSkin: () => skin }));
+let overrides: Partial<Record<FieldPart, FieldSkin>> = {};
+vi.mock('../src/ui/field/theme', () => ({
+  getActiveFieldSkin: (part?: FieldPart) => part ? overrides[part] ?? skin : skin,
+}));
 
 afterEach(() => {
   skin = 'base';
+  overrides = {};
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -57,6 +61,36 @@ it('keeps prompt, elevated stair and pit anchors fixed across live switches and 
   draw();
   expect(death.visible).toBe(false);
   expect(prompt.visible).toBe(false);
+});
+
+it('mixes and restores prompt and danger independently in the same room without repainting the other plate', () => {
+  const w = new FirstNightWorld(new MemoryStorage());
+  const r = new HD2DRenderer();
+  const title = label(0xf8fbff), sub = label(0xff5a66), cause = label(0xfff3f1);
+  Object.assign(r, { promptTitle: title, promptSub: sub, causeText: cause });
+  w.enterZoneImmediate('fn_village_house', 780, 522, 148);
+  w.deathReason = '战斗负伤';
+  const promptPaint = vi.spyOn(r['promptBg'], 'clear');
+  const dangerPaint = vi.spyOn(r['causeBg'], 'clear');
+  const sample = () => {
+    for (const dead of [false, true]) {
+      w.player.dead = dead;
+      r['renderScreenOverlay'](w, w.cameraX, w.cameraY);
+      expect(r['promptContainer'].visible).toBe(!dead);
+      expect(r['causePlate'].visible).toBe(dead);
+    }
+    return [title.style.fill, sub.style.fill, cause.style.fill];
+  };
+  overrides = { prompt: 'A', danger: 'C' };
+  expect(sample()).toEqual([0x2c241c, 0x793722, 0xffab80]);
+  overrides.prompt = 'base';
+  expect(sample()).toEqual([0xf8fbff, 0xff5a66, 0xffab80]);
+  overrides.prompt = 'E';
+  expect(sample()).toEqual([0x102c36, 0x185862, 0xffab80]);
+  expect(dangerPaint).toHaveBeenCalledTimes(1);
+  overrides.danger = 'base';
+  expect(sample()).toEqual([0x102c36, 0x185862, 0xfff3f1]);
+  expect(promptPaint).toHaveBeenCalledTimes(3);
 });
 
 it('shares material requests, ignores late completions and caches the painted fallback after failure', async () => {

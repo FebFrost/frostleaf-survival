@@ -90,7 +90,7 @@ export class FieldPlate {
   constructor(private readonly bg: Graphics) {}
 
   draw(width: number, title: Text, sub?: Text) {
-    const skin = getActiveFieldSkin();
+    const skin = getActiveFieldSkin(sub ? 'prompt' : 'danger');
     const texture = material(skin);
     if (skin === this.skin && width === this.width && texture === this.texture) return;
     if (skin !== this.skin) {

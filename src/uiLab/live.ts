@@ -2,7 +2,7 @@
 import base from '../ui/styles.css?inline';
 import extras from '../firstNight/hudExtras.css?inline';
 import effects from '../firstNight/effects.css?inline';
-import { fieldCSS, type FieldSkin } from '../ui/field/theme';
+import { fieldAttributes, fieldCSS, uniformFieldPlan, type FieldPlan, type FieldSkin } from '../ui/field/theme';
 import {
   fieldLeft, fieldRight, healthSilhouette, iconCSS, miniTile,
   objectiveCard, questNotification, pausePanel, toastItem,
@@ -74,7 +74,7 @@ function sceneArt(scene:number,state:number,highway:boolean) {
      <image href="${road.groundPlane}" y="450" width="1280" height="270" preserveAspectRatio="none"/>`);
 }
 
-export function mountLive(host:HTMLElement,skin:FieldSkin,scene:number,focus:string,state:number):void {
+export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number,focus:string,state:number):void {
   const root = host.shadowRoot ?? host.attachShadow({mode:'open'});
   const mode = ['left','right','pause','toast'].includes(focus) ? focus : 'all';
   const selection = [0,1,2,3].includes(state) ? state : 0;
@@ -99,7 +99,8 @@ export function mountLive(host:HTMLElement,skin:FieldSkin,scene:number,focus:str
     fn:!rail,stairs,hasCoat:true,coat:true,
     activeCoat:true,muted:danger,keys:{outfit:'V',bag:'I',map:'M'},
   });
-  const attribute = skin==='A'||skin==='C'||skin==='E' ? `data-field-skin="${skin}"` : '';
+  const plan = typeof skin==='string' ? uniformFieldPlan(skin) : skin;
+  const attribute = Object.entries(fieldAttributes(plan)).map(([key,value])=>`${key}="${value}"`).join(' ');
   root.innerHTML = `<style>${styles}</style><div class="frame" inert aria-hidden="true">
     <div class="fit" ${attribute} data-focus="${mode}">
       <div id="game-stage">

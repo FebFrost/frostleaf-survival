@@ -1,5 +1,5 @@
 import { hasNightSave, nightSaveInfo, openNight, testSeed } from '../firstNight/menuLink';
-import { mountFieldSkin } from './field/theme';
+import { mountFieldSkin, type FieldPart } from './field/theme';
 import {
   ICONS, iconCSS, fieldPair, fieldLeft, fieldRight, miniTile, healthSilhouette,
   objectiveCard, questNotification, RING_CIRCUMFERENCE, pausePanel, toastItem,
@@ -41,6 +41,11 @@ type ModalKind =
   | 'lore'
   | 'rail'
   | 'dialogue';
+
+const fieldPanels: Partial<Record<NonNullable<ModalKind>,FieldPart>> = {
+  workbench:'craft', merchant:'shop', quest_board:'board', map:'map',
+  passcode:'passcode', lore:'lore', dialogue:'story', rail:'story', debug:'travel',
+};
 
 interface ActiveQuestNotification {
   questId: string;
@@ -487,7 +492,7 @@ export class HudController {
     if (this.autoPaused && this.activeModal === 'inventory') return this.openModal('pause');
     this.autoPaused = false;
     this.activeModal = null;
-    this.modalRoot.innerHTML = '';
+    this.renderModal();
     this.notifyBlocking();
     this.forceHudRefresh();
   }
@@ -900,6 +905,10 @@ export class HudController {
   }
 
   private renderModal(): void {
+    if (!this.modalRoot) return;
+    const panel = this.activeModal && fieldPanels[this.activeModal];
+    if (panel) this.modalRoot.setAttribute?.('data-field-panel',panel);
+    else this.modalRoot.removeAttribute?.('data-field-panel');
     if (!this.activeModal) {
       this.modalRoot.innerHTML = '';
       return;

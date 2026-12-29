@@ -16,11 +16,23 @@ export const ICONS = {
   closeX: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
 };
 
+// Swap only the two SVGs inside the adopted part. Map markers and countdown
+// arcs are single graphics and never participate in the swap.
+const pairedIcons = {
+  status: '.armor-icon-stat',
+  task: '.quest-entry-pill',
+  zone: '.clock-inline',
+  quick: '.hud-quick-btns .icon-key-btn',
+};
+
 export const iconCSS = `
 #hud-root [data-field-icon], #modal-root .field-pause-icon { display:none }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root [data-base-icon] { display:none !important }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root [data-field-icon] { display:inline-block }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause-icon { display:inline-flex }
+${Object.entries(pairedIcons).map(([part,wrapper]) => {
+  const pair = `[data-field-${part}] #hud-root ${wrapper} >`;
+  return `${pair} [data-base-icon] { display:none !important }
+${pair} [data-field-icon] { display:inline-block }`;
+}).join('\n')}
+[data-field-pause] #modal-root .field-pause-icon { display:inline-flex }
 `;
 
 export function fieldPair(key:keyof typeof ICONS) {

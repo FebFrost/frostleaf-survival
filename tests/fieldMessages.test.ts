@@ -13,20 +13,56 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const targets = {toast:'#toast-root', cue:'.journey-cue', items:'.journey-items', dawn:'.journey-dawn'};
+type Part = keyof typeof targets;
+const parts = Object.keys(targets) as Part[];
+// Split only top-level commas. A shared declaration still needs a separate guard per target.
+const branches = rules.flatMap(({selector,body}) => {
+  const selectors:string[] = [];
+  let depth=0, start=0;
+  for (let i=0;i<selector.length;i++) {
+    if (selector[i]==='(') depth++;
+    if (selector[i]===')') depth--;
+    if (!depth && selector[i]===',') {
+      selectors.push(selector.slice(start,i));
+      start=i+1;
+    }
+  }
+  selectors.push(selector.slice(start));
+  return selectors.map(text => ({selector:text.trim(), body}));
+});
+
 it('isolates all rules from unskinned, title and inventory surfaces, including narrow stages', () => {
-  expect(rules.length).toBeGreaterThan(0);
-  for (const {selector,body} of rules) {
-    expect(selector).toContain('data-field-skin');
+  expect(branches.length).toBeGreaterThan(0);
+  for (const {selector,body} of branches) {
+    const owners = parts.filter(p => selector.includes(targets[p]));
+    expect(owners,selector).toHaveLength(1);
+    const guard = (skin:string) => '[data-field-'+owners[0]+'="'+skin+'"]';
+    const prefix = selector.split('#game-stage')[0].trim();
+    expect([...['A','C','E'].map(guard),':is('+['A','C','E'].map(guard).join(', ')+')']).toContain(prefix);
     expect(selector).toContain('#game-stage:not(:has(.bag-shell))');
-    expect(selector).toMatch(/#toast-root|\.journey-effects/);
-    expect(selector).not.toMatch(/#title-root|#hud-root|#modal-root|data-field-skin="[BD]"/);
+    expect(selector).not.toMatch(/#title-root|#hud-root|#modal-root|data-field-skin/);
     expect(body).not.toMatch(/\b(?:display|visibility|opacity|animation|transition|font|font-family|pointer-events|line-clamp|z-index)\s*:|!important/);
     if (!selector.includes('::')) expect(body).not.toMatch(/\btransform\s*:/);
   }
 });
 
+it('selects independent surfaces for every mix of the four message parts, including base', () => {
+  const surfaces = branches.filter(b => b.body.includes('--msg-gain:'));
+  const skins = ['base','A','C','E'];
+  for (const toast of skins) for (const cue of skins) for (const items of skins) for (const dawn of skins) {
+    const plan = {toast,cue,items,dawn};
+    const active = surfaces.filter(({selector}) => parts.some(p =>
+      plan[p]!=='base' && selector.startsWith('[data-field-'+p+'="'+plan[p]+'"]')));
+    for (const part of parts) {
+      const applied = active.filter(b => b.selector.includes(targets[part]));
+      expect(applied.map(b => b.selector.split('"')[1])).toEqual(plan[part]==='base' ? [] : [plan[part]]);
+    }
+  }
+});
+
 it.each(['A','C','E'])('uses local surfaces and independent gain and loss colours for skin %s', skin => {
-  const paint = rules.find(r => r.selector.includes('data-field-skin="'+skin+'"') && r.body.includes('--msg-gain:'))!;
+  const paint = rules.find(r => r.selector.includes('data-field-items="'+skin+'"') && r.body.includes('--msg-gain:'))!;
   for (const part of ['.toast-item','.journey-items','.journey-cue','.journey-dawn'])
     expect(paint.selector).toContain(part);
   const rgb = (name:string) => {

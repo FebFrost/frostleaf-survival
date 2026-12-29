@@ -1,5 +1,5 @@
 /* Only the live pause surface and the settings dialog it launched. */
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings {
   --fp-ink:#302c21;
   --fp-accent:#813c20;
   --fp-muted:#524633;
@@ -10,7 +10,7 @@
   --fp-material:#ddc799 url('/ui-skins/paper.png') center/100% 100%;
   color:var(--fp-ink);
 }
-[data-field-skin="C"] #modal-root .field-pause, html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings {
+[data-field-pause="C"] #modal-root .field-pause, html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings {
   --fp-ink:#fff4cd;
   --fp-accent:#ffce79;
   --fp-muted:#e3dfc5;
@@ -20,7 +20,7 @@
   --fp-label:#2d2819;
   --fp-material:#384030 url('/ui-skins/radio.png') center/100% 100%;
 }
-[data-field-skin="E"] #modal-root .field-pause, html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings {
+[data-field-pause="E"] #modal-root .field-pause, html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings {
   --fp-ink:#113b41;
   --fp-accent:#005e69;
   --fp-muted:#31565c;
@@ -31,12 +31,12 @@
   --fp-material:#e2efec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='280' viewBox='0 0 460 280'%3E%3Cg fill='none' stroke='%23256870' stroke-opacity='.17'%3E%3Cpath d='M-20 18Q78 112 166 94T324 138T480 160M-20 38Q66 128 167 110T313 150T480 184M-20 58Q69 150 181 124T309 169T480 210M-20 78Q76 166 177 143T297 183T480 230M-20 106Q60 179 165 164T286 208T480 253M191 44C132 56 115 4 180 -28M197 63C103 79 92 1 134 -18M224 29C192 92 82 80 84 -20M258 19C199 146 58 62 63 -17M296 27C328 3 337 52 300 59S254 53 296 27ZM282 17C330 -16 370 41 322 69S214 70 282 17ZM125 215C151 159 279 209 229 270S96 270 125 215ZM145 224C158 199 231 226 210 249S116 261 145 224Z'/%3E%3C/g%3E%3C/svg%3E") center/460px 280px;
 }
 
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause {
   container:field-stop / size;
   background:radial-gradient(ellipse,#091a2391,#07141a70);
   backdrop-filter:blur(2px);
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-box.narrow {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-box.narrow {
   position:relative;
   width:min(90%,530px);
   max-height:94cqh;
@@ -47,19 +47,19 @@
   box-shadow:0 14px 36px #08121c87;
   border:0;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-header, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-header, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header {
   flex:none;
   color:inherit;
   background:none;
   border:0;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-title, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-title {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-title, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-title {
   color:inherit;
   font-size:22px;
   line-height:1.3;
   letter-spacing:.08em;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-close, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-close {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-close, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-close {
   border:1px solid var(--fp-edge);
   color:var(--fp-ink);
   background:var(--fp-face);
@@ -68,13 +68,13 @@
   white-space:nowrap;
   font-size:13px;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-body {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-body {
   flex:none;
   gap:clamp(5px,1.5cqh,11px) !important;
   padding:clamp(12px,3cqh,24px);
   overflow:visible;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .tac-btn {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .tac-btn {
   position:relative;
   min-height:clamp(38px,9.8cqh,60px);
   gap:clamp(7px,1.4cqw,16px);
@@ -90,47 +90,47 @@
   box-shadow:none;
   transition:background-color .12s,color .12s;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .tac-btn > span:first-child {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .tac-btn > span:first-child {
   display:flex; align-items:center; gap:clamp(7px,1.2cqw,15px);
   min-width:0; overflow-wrap:anywhere;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .field-pause-icon {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .field-pause-icon {
   display:inline-flex;
   flex:none;
   align-items:center;
   justify-content:center;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .field-pause-icon svg {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .field-pause-icon svg {
   display:block;
   width:clamp(19px,4cqh,26px);
   height:auto;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .tac-btn > span:last-child {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .tac-btn > span:last-child {
   margin-left:auto;
   font-size:.72em;
   letter-spacing:.08em;
   opacity:.86;
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected),
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-close:is(:hover,:focus-visible),
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings button:is(:hover:enabled,:focus-visible,[aria-pressed=true],.is-preview-focus,.is-selected) {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected),
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-close:is(:hover,:focus-visible),
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings button:is(:hover:enabled,:focus-visible,[aria-pressed=true],.is-preview-focus,.is-selected) {
   background:var(--fp-active);
   color:var(--fp-label);
   border-color:var(--fp-active);
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause button:focus-visible, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings :is(button,input):focus-visible {
+:is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause button:focus-visible, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings :is(button,input):focus-visible {
   outline:2px solid var(--fp-accent);
   outline-offset:2px;
 }
 
 /* A · folded counterfoil, punched binding, detachable tickets */
-[data-field-skin="A"] #modal-root .field-pause .modal-box.narrow {
+[data-field-pause="A"] #modal-root .field-pause .modal-box.narrow {
   width:min(91%,640px);
   display:grid;
   grid-template-columns:31% minmax(0,1fr);
   clip-path:polygon(0 3%,3% 1%,22% 2%,31% 0,62% 1%,96% 0,100% 5%,99.6% 36%,98.9% 38%,100% 39%,99% 96%,90% 98%,76% 97%,71% 99%,32% 98%,29% 100%,2% 98%,0 91%,1% 74%,0 72%);
 }
-[data-field-skin="A"] #modal-root .field-pause .modal-header {
+[data-field-pause="A"] #modal-root .field-pause .modal-header {
   position:relative;
   flex-direction:column;
   justify-content:center;
@@ -139,20 +139,20 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   border-right:2px dashed var(--fp-edge);
   box-shadow:inset -7px 0 9px #52300d27,3px 0 1px #fff9d599;
 }
-[data-field-skin="A"] #modal-root .field-pause .modal-header::before {
+[data-field-pause="A"] #modal-root .field-pause .modal-header::before {
   content:"";
   position:absolute;
   inset:12px auto 10px 4px;
   width:17px;
   background:radial-gradient(circle,#342d22 0 4px,#816646 4.5px,#ffefc4 5px,transparent 6.5px) center/17px 30px;
 }
-[data-field-skin="A"] #modal-root .field-pause .modal-title {
+[data-field-pause="A"] #modal-root .field-pause .modal-title {
   display:grid;
   justify-items:center;
   gap:10px;
   font-size:clamp(17px,3.75cqh,25px);
 }
-[data-field-skin="A"] #modal-root .field-pause .modal-title::before {
+[data-field-pause="A"] #modal-root .field-pause .modal-title::before {
   content:"北境 · 巡线";
   border:4px double currentColor;
   border-radius:50%;
@@ -166,7 +166,7 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   transform:rotate(-12deg);
   opacity:.92;
 }
-[data-field-skin="A"] #modal-root .field-pause .modal-header::after {
+[data-field-pause="A"] #modal-root .field-pause .modal-header::after {
   content:"N° 04   /   01";
   font-weight:700;
   font-size:12px;
@@ -174,19 +174,19 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   border-top:1px solid var(--fp-edge);
   padding-top:5px;
 }
-[data-field-skin="A"] #modal-root .field-pause .modal-body {
+[data-field-pause="A"] #modal-root .field-pause .modal-body {
   justify-content:center;
   padding:clamp(22px,5cqh,36px) 6% clamp(22px,5cqh,36px) 5%;
   counter-reset:ticket;
 }
-[data-field-skin="A"] #modal-root .field-pause .tac-btn {
+[data-field-pause="A"] #modal-root .field-pause .tac-btn {
   counter-increment:ticket;
   border:0;
   border-bottom:1px dashed currentColor;
   padding-right:46px;
   clip-path:polygon(0 0,97% 0,100% 23%,100% 80%,97% 100%,0 100%,0 63%,2% 50%,0 37%);
 }
-[data-field-skin="A"] #modal-root .field-pause .tac-btn::after {
+[data-field-pause="A"] #modal-root .field-pause .tac-btn::after {
   content:counter(ticket,decimal-leading-zero);
   position:absolute;
   right:0;
@@ -198,15 +198,15 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   border-left:1px dashed currentColor;
   font-size:13px;
 }
-[data-field-skin="A"] #modal-root .field-pause .tac-btn:focus-visible { outline-offset:-4px; outline-color:currentColor }
+[data-field-pause="A"] #modal-root .field-pause .tac-btn:focus-visible { outline-offset:-4px; outline-color:currentColor }
 
 /* C · spray-enamel receiver, inset dial and latching switches */
-[data-field-skin="C"] #modal-root .field-pause .modal-box.narrow, html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings {
+[data-field-pause="C"] #modal-root .field-pause .modal-box.narrow, html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings {
   border:2px solid #868672;
   border-radius:16px;
   box-shadow:inset 0 3px 1px #cac8a966,inset 0 -5px 1px #141911,0 5px #151c17,0 18px 34px #09100c8a;
 }
-[data-field-skin="C"] #modal-root .field-pause .modal-header {
+[data-field-pause="C"] #modal-root .field-pause .modal-header {
   margin:clamp(14px,3cqh,24px) 5% 0;
   padding:clamp(7px,2cqh,16px) 13px;
   background:radial-gradient(#d8bc6822 .9px,transparent 1px) 0 0/4px 4px,#111c13db;
@@ -214,14 +214,14 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   box-shadow:inset 0 3px 8px #000b,0 1px #c3c2a36b;
   border-radius:6px;
 }
-[data-field-skin="C"] #modal-root .field-pause .modal-title {
+[data-field-pause="C"] #modal-root .field-pause .modal-title {
   flex:1;
   display:flex;
   align-items:center;
   gap:16px;
   text-shadow:0 0 8px #ffba473d;
 }
-[data-field-skin="C"] #modal-root .field-pause .modal-title::after {
+[data-field-pause="C"] #modal-root .field-pause .modal-title::after {
   content:"";
   flex:1;
   margin-right:14px;
@@ -232,22 +232,22 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
     repeating-linear-gradient(90deg,#b8aa78 0 1px,transparent 1px 9px) 0 100%/100% 35% no-repeat;
   border-bottom:1px solid #bdad76;
 }
-[data-field-skin="C"] #modal-root .field-pause:has(.tac-btn:nth-child(2):is(:hover,:focus-visible,.is-preview-focus,.is-selected)) { --fp-station:38% }
-[data-field-skin="C"] #modal-root .field-pause:has(.tac-btn:nth-child(3):is(:hover,:focus-visible,.is-preview-focus,.is-selected)) { --fp-station:63% }
-[data-field-skin="C"] #modal-root .field-pause:has(.tac-btn:nth-child(4):is(:hover,:focus-visible,.is-preview-focus,.is-selected)) { --fp-station:88% }
-[data-field-skin="C"] #modal-root .field-pause .modal-body { padding-inline:5%; padding-bottom:clamp(16px,4cqh,30px) }
-[data-field-skin="C"] #modal-root .field-pause .tac-btn {
+[data-field-pause="C"] #modal-root .field-pause:has(.tac-btn:nth-child(2):is(:hover,:focus-visible,.is-preview-focus,.is-selected)) { --fp-station:38% }
+[data-field-pause="C"] #modal-root .field-pause:has(.tac-btn:nth-child(3):is(:hover,:focus-visible,.is-preview-focus,.is-selected)) { --fp-station:63% }
+[data-field-pause="C"] #modal-root .field-pause:has(.tac-btn:nth-child(4):is(:hover,:focus-visible,.is-preview-focus,.is-selected)) { --fp-station:88% }
+[data-field-pause="C"] #modal-root .field-pause .modal-body { padding-inline:5%; padding-bottom:clamp(16px,4cqh,30px) }
+[data-field-pause="C"] #modal-root .field-pause .tac-btn {
   padding-right:90px;
   border-radius:6px;
   box-shadow:0 3px #151a13,inset 0 1px #fff2;
 }
-[data-field-skin="C"] #modal-root .field-pause .tac-btn::before, [data-field-skin="C"] #modal-root .field-pause .tac-btn::after {
+[data-field-pause="C"] #modal-root .field-pause .tac-btn::before, [data-field-pause="C"] #modal-root .field-pause .tac-btn::after {
   content:"";
   position:absolute;
   top:50%;
   transform:translateY(-50%);
 }
-[data-field-skin="C"] #modal-root .field-pause .tac-btn::before {
+[data-field-pause="C"] #modal-root .field-pause .tac-btn::before {
   right:14px;
   width:60px;
   height:22px;
@@ -255,7 +255,7 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   background:repeating-linear-gradient(90deg,#171b12 0 4px,#26291f 4px 6px);
   box-shadow:inset 0 3px 4px #000b,0 1px #fff4;
 }
-[data-field-skin="C"] #modal-root .field-pause .tac-btn::after {
+[data-field-pause="C"] #modal-root .field-pause .tac-btn::after {
   right:45px;
   width:27px;
   height:26px;
@@ -264,8 +264,8 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   box-shadow:1px 2px 4px #080d0b;
   transition:right .12s;
 }
-[data-field-skin="C"] #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected)::after { right:16px }
-[data-field-skin="C"] #modal-root .field-pause .modal-box::before, [data-field-skin="C"] #modal-root .field-pause .modal-box::after {
+[data-field-pause="C"] #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected)::after { right:16px }
+[data-field-pause="C"] #modal-root .field-pause .modal-box::before, [data-field-pause="C"] #modal-root .field-pause .modal-box::after {
   content:"";
   position:absolute;
   top:12px;
@@ -273,20 +273,20 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   width:10px;
   background:radial-gradient(circle,#565546 0 1px,#bab7a4 2px,#626553 4px,#1c2119 5px,transparent 5.5px) center/10px 50%;
 }
-[data-field-skin="C"] #modal-root .field-pause .modal-box::before { left:5px }
-[data-field-skin="C"] #modal-root .field-pause .modal-box::after { right:5px }
+[data-field-pause="C"] #modal-root .field-pause .modal-box::before { left:5px }
+[data-field-pause="C"] #modal-root .field-pause .modal-box::after { right:5px }
 
 /* E · a survey sheet with two parallel traverses and circular waypoints */
-[data-field-skin="E"] #modal-root .field-pause .modal-box.narrow {
+[data-field-pause="E"] #modal-root .field-pause .modal-box.narrow {
   width:min(92%,700px);
   border:1px solid #fbffff;
   border-radius:clamp(18px,4cqh,32px);
 }
-[data-field-skin="E"] #modal-root .field-pause .modal-header {
+[data-field-pause="E"] #modal-root .field-pause .modal-header {
   padding:clamp(16px,3.5cqh,28px) 5% 0;
   gap:18px;
 }
-[data-field-skin="E"] #modal-root .field-pause .modal-header::before {
+[data-field-pause="E"] #modal-root .field-pause .modal-header::before {
   content:"";
   flex:0 0 39px;
   height:39px;
@@ -295,28 +295,28 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
     conic-gradient(from -12deg,var(--fp-accent) 24deg,transparent 24deg 180deg,var(--fp-muted) 180deg 204deg,transparent 204deg);
   border:1px solid var(--fp-accent);
 }
-[data-field-skin="E"] #modal-root .field-pause .modal-title {
+[data-field-pause="E"] #modal-root .field-pause .modal-title {
   flex:1;
   display:flex;
   align-items:center;
   gap:18px;
 }
-[data-field-skin="E"] #modal-root .field-pause .modal-title::after {
+[data-field-pause="E"] #modal-root .field-pause .modal-title::after {
   content:"";
   flex:1;
   height:12px;
   border-bottom:1px solid var(--fp-edge);
   background:repeating-linear-gradient(90deg,var(--fp-edge) 0 1px,transparent 1px 10px);
 }
-[data-field-skin="E"] #modal-root .field-pause .modal-close, html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-close { border-radius:25px }
-[data-field-skin="E"] #modal-root .field-pause .modal-body {
+[data-field-pause="E"] #modal-root .field-pause .modal-close, html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-close { border-radius:25px }
+[data-field-pause="E"] #modal-root .field-pause .modal-body {
   display:grid !important;
   grid-template-columns:repeat(2,minmax(0,1fr));
   padding:clamp(22px,5cqh,40px) 5%;
   gap:clamp(20px,4cqh,30px) 5% !important;
   position:relative;
 }
-[data-field-skin="E"] #modal-root .field-pause .modal-body::before {
+[data-field-pause="E"] #modal-root .field-pause .modal-body::before {
   content:"";
   position:absolute;
   inset:25% 9% 25% 9%;
@@ -324,54 +324,54 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   border-radius:24px;
   pointer-events:none;
 }
-[data-field-skin="E"] #modal-root .field-pause .tac-btn {
+[data-field-pause="E"] #modal-root .field-pause .tac-btn {
   border-radius:999px;
   min-height:clamp(54px,11cqh,82px);
   padding:6px 16px 6px 7px;
   background:#f5fcfa;
   gap:10px;
 }
-[data-field-skin="E"] #modal-root .field-pause .field-pause-icon {
+[data-field-pause="E"] #modal-root .field-pause .field-pause-icon {
   border:1px solid currentColor;
   border-radius:50%;
   width:clamp(36px,7cqh,51px);
   aspect-ratio:1;
   box-shadow:inset 0 0 0 4px #7baaa82b;
 }
-[data-field-skin="E"] #modal-root .field-pause .tac-btn > span:last-child { display:none }
-[data-field-skin="E"] #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected) .field-pause-icon {
+[data-field-pause="E"] #modal-root .field-pause .tac-btn > span:last-child { display:none }
+[data-field-pause="E"] #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected) .field-pause-icon {
   background:#e0f4dd;
   color:#0a4246;
 }
 
 /* Small 16:9 stages, including a narrow stage inside a tall window. */
 @container field-stop (width < 580px) {
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-box.narrow { width:95% }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .tac-btn { min-height:32px; padding-block:3px; font-size:13px }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .tac-btn > span:last-child { display:none }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-body { gap:4px !important; padding-block:11px }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-header { padding-block:5px }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-title { font-size:16px }
-  :is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root .field-pause .modal-close { min-height:24px; font-size:11px; padding:3px 7px }
-  [data-field-skin="A"] #modal-root .field-pause .modal-title::before { width:58px; font-size:11px }
-  [data-field-skin="A"] #modal-root .field-pause .modal-header::after { display:none }
-  [data-field-skin="A"] #modal-root .field-pause .modal-header { padding-inline:14px 2px }
-  [data-field-skin="A"] #modal-root .field-pause .modal-header::before { left:1px; width:12px }
-  [data-field-skin="A"] #modal-root .field-pause .tac-btn { padding-inline:10px 30px }
-  [data-field-skin="A"] #modal-root .field-pause .tac-btn::after { width:26px; font-size:11px }
-  [data-field-skin="C"] #modal-root .field-pause .modal-header { margin-top:8px }
-  [data-field-skin="C"] #modal-root .field-pause .tac-btn { padding-right:76px }
-  [data-field-skin="C"] #modal-root .field-pause .tac-btn::before { right:6px }
-  [data-field-skin="C"] #modal-root .field-pause .tac-btn::after { right:36px; height:22px }
-  [data-field-skin="C"] #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected)::after { right:8px }
-  [data-field-skin="E"] #modal-root .field-pause .modal-body { gap:10px 4% !important; padding:12px 3% }
-  [data-field-skin="E"] #modal-root .field-pause .modal-header { padding-top:11px }
-  [data-field-skin="E"] #modal-root .field-pause .tac-btn { padding-inline:4px 9px; gap:6px; min-height:44px }
-  [data-field-skin="E"] #modal-root .field-pause .field-pause-icon { width:29px }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-box.narrow { width:95% }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .tac-btn { min-height:32px; padding-block:3px; font-size:13px }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .tac-btn > span:last-child { display:none }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-body { gap:4px !important; padding-block:11px }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-header { padding-block:5px }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-title { font-size:16px }
+  :is([data-field-pause="A"],[data-field-pause="C"],[data-field-pause="E"]) #modal-root .field-pause .modal-close { min-height:24px; font-size:11px; padding:3px 7px }
+  [data-field-pause="A"] #modal-root .field-pause .modal-title::before { width:58px; font-size:11px }
+  [data-field-pause="A"] #modal-root .field-pause .modal-header::after { display:none }
+  [data-field-pause="A"] #modal-root .field-pause .modal-header { padding-inline:14px 2px }
+  [data-field-pause="A"] #modal-root .field-pause .modal-header::before { left:1px; width:12px }
+  [data-field-pause="A"] #modal-root .field-pause .tac-btn { padding-inline:10px 30px }
+  [data-field-pause="A"] #modal-root .field-pause .tac-btn::after { width:26px; font-size:11px }
+  [data-field-pause="C"] #modal-root .field-pause .modal-header { margin-top:8px }
+  [data-field-pause="C"] #modal-root .field-pause .tac-btn { padding-right:76px }
+  [data-field-pause="C"] #modal-root .field-pause .tac-btn::before { right:6px }
+  [data-field-pause="C"] #modal-root .field-pause .tac-btn::after { right:36px; height:22px }
+  [data-field-pause="C"] #modal-root .field-pause .tac-btn:is(:hover,:focus-visible,.is-preview-focus,.is-selected)::after { right:8px }
+  [data-field-pause="E"] #modal-root .field-pause .modal-body { gap:10px 4% !important; padding:12px 3% }
+  [data-field-pause="E"] #modal-root .field-pause .modal-header { padding-top:11px }
+  [data-field-pause="E"] #modal-root .field-pause .tac-btn { padding-inline:4px 9px; gap:6px; min-height:44px }
+  [data-field-pause="E"] #modal-root .field-pause .field-pause-icon { width:29px }
 }
 
 /* The settings dialog is a body child. The title never has a field-pause ancestor. */
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings {
   width:min(880px,94vw);
   max-height:94vh;
   background:var(--fp-material);
@@ -380,12 +380,12 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   overflow:hidden;
   scrollbar-color:var(--fp-accent) transparent;
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings::backdrop { background:#0810179c }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings::backdrop { background:#0810179c }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header {
   border-bottom:1px solid var(--fp-edge);
   padding:13px 24px;
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .settings-scroll {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .settings-scroll {
   min-height:0;
   grid-template-columns:minmax(0,2fr) minmax(0,3fr);
   gap:4%;
@@ -393,18 +393,18 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   overscroll-behavior:contain;
   scrollbar-gutter:stable;
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings h3 { font-size:17px; margin-bottom:10px }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings small, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings output, html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings kbd { color:var(--fp-accent) }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings label {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings h3 { font-size:17px; margin-bottom:10px }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings small, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings output, html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings kbd { color:var(--fp-accent) }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings label {
   margin:16px 0;
   font-weight:700;
   line-height:1.45;
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings input[type=range] {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings input[type=range] {
   accent-color:var(--fp-accent);
   min-height:21px;
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings section button {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings section button {
   min-height:32px;
   padding:6px 10px;
   font-weight:650;
@@ -412,47 +412,47 @@ html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#
   border-color:var(--fp-edge);
   background:var(--fp-face);
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings kbd { padding:1px 5px }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) kbd { color:inherit }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings p { color:var(--fp-muted); line-height:1.55 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings footer {
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings kbd { padding:1px 5px }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) kbd { color:inherit }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings p { color:var(--fp-muted); line-height:1.55 }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings footer {
   color:var(--fp-ink);
   font-weight:700;
   flex:none;
   border-color:var(--fp-edge);
   padding:12px 24px;
 }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings :is(.mix-buttons,.binding-list) { grid-template-columns:repeat(2,minmax(0,1fr)) }
-html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .binding-list button { gap:4px; text-align:left; overflow-wrap:anywhere }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings :is(.mix-buttons,.binding-list) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .binding-list button { gap:4px; text-align:left; overflow-wrap:anywhere }
 
 /* Perforated field ledger */
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings {
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings {
   border:0;
   clip-path:polygon(0 1%,19% 0,37% .7%,39% 0,98% .4%,100% 2%,99.6% 31%,100% 32%,99.6% 95%,100% 98%,98% 100%,49% 99.2%,45% 100%,2% 99%,0 97%,.6% 49%);
 }
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings .modal-header {
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings .modal-header {
   border-bottom:3px double var(--fp-muted);
   padding-block:17px;
 }
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings h3 { border-bottom:1px solid var(--fp-edge) }
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings .settings-scroll section:first-child {
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings h3 { border-bottom:1px solid var(--fp-edge) }
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings .settings-scroll section:first-child {
   border-right:2px dashed var(--fp-edge);
   padding-right:8%;
   box-shadow:inset -6px 0 8px -6px #39240678;
 }
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings .binding-list button {
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings .binding-list button {
   border-width:0 0 1px;
   border-style:dashed;
 }
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings kbd { border:1px solid currentColor; border-radius:2px }
-html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings footer {
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings kbd { border:1px solid currentColor; border-radius:2px }
+html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings footer {
   border-top:2px dashed var(--fp-edge);
   padding:15px 26px 19px 42px;
   background:radial-gradient(circle,#3b3324 3px,#7c6846 4px,#f8e3b9 5px,transparent 6px) 9px center/24px 100% no-repeat;
 }
 
 /* Frequency control bay */
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-header {
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-header {
   margin:14px 16px 0;
   padding:10px 16px;
   background:repeating-linear-gradient(transparent 0 3px,#11190e2e 3px 4px),#172117db;
@@ -460,45 +460,45 @@ html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings .
   border-radius:7px;
   box-shadow:inset 0 3px 7px #11190f;
 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-header::after {
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-header::after {
   content:"";
   flex:1;
   height:28px;
   margin:0 20px;
   background:radial-gradient(#040804 1.65px,#8b8d6b66 2px,transparent 2.5px) 0 0/7px 7px;
 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-close { order:1 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings label {
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-close { order:1 }
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings label {
   padding:9px 12px;
   background:#111b12ad;
   box-shadow:inset 1px 2px 5px #0008,0 1px #b6bfa05c;
   border-radius:6px;
   margin:10px 0;
 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings input[type=range] {
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings input[type=range] {
   margin:1px 0;
   padding-bottom:9px;
   background:repeating-linear-gradient(90deg,#dcc292a1 0 1px,transparent 1px 9px) left bottom/100% 7px no-repeat;
 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings section button {
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings section button {
   border-radius:5px;
   box-shadow:inset 0 2px #f1e9c839,0 2px #191d12;
 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings kbd {
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings kbd {
   background:#192014;
   color:var(--fp-accent);
   min-width:26px;
   text-align:center;
   border-radius:3px;
 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) kbd { color:#ffda94 }
-html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings footer { color:var(--fp-accent); background:#161e14ad }
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) kbd { color:#ffda94 }
+html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings footer { color:var(--fp-accent); background:#161e14ad }
 
 /* Contoured survey plate */
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings { border-radius:24px }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-header { border-bottom:0 }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-title { display:flex; align-items:center; flex:1; gap:17px }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-title::after {
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings { border-radius:24px }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-header { border-bottom:0 }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-title { display:flex; align-items:center; flex:1; gap:17px }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings .modal-title::after {
   content:"";
   flex:1;
   margin-right:18px;
@@ -506,7 +506,7 @@ html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .
   border-block-end:1px solid var(--fp-edge);
   background:repeating-linear-gradient(90deg,var(--fp-edge) 0 1px,transparent 1px 9px);
 }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings h3::before {
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings h3::before {
   content:"";
   width:10px;
   height:10px;
@@ -515,31 +515,31 @@ html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings h
   border:3px solid #fff;
   box-shadow:0 0 0 1px var(--fp-accent);
 }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings section button { border-radius:24px; padding-inline:14px }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .binding-list { gap:8px 14px }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings .binding-list button { border-width:0; box-shadow:inset 0 0 0 1px var(--fp-edge) }
-html[data-field-skin="E"]:has(#modal-root .field-pause) body > dialog.settings footer { background:#f9ffff7a }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings section button { border-radius:24px; padding-inline:14px }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings .binding-list { gap:8px 14px }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings .binding-list button { border-width:0; box-shadow:inset 0 0 0 1px var(--fp-edge) }
+html[data-field-settings="E"]:has(#modal-root .field-pause) body > dialog.settings footer { background:#f9ffff7a }
 @media (max-width:760px) {
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .settings-scroll { padding:10px 14px; gap:16px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings small { display:none }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings section button { padding:5px 7px; font-size:13px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings kbd { font-size:13px; padding:1px 3px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .settings-scroll { padding:10px 14px; gap:16px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings small { display:none }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings section button { padding:5px 7px; font-size:13px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings kbd { font-size:13px; padding:1px 3px }
 }
 @media (max-height:490px) {
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header { padding-block:8px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-title { font-size:17px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings footer { padding-block:9px 12px; font-size:13px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings label { margin:8px 0 }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings input[type=range] { margin-block:1px }
-  html[data-field-skin="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-header { margin-top:7px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header { padding-block:8px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-title { font-size:17px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings footer { padding-block:9px 12px; font-size:13px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings label { margin:8px 0 }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings input[type=range] { margin-block:1px }
+  html[data-field-settings="C"]:has(#modal-root .field-pause) body > dialog.settings .modal-header { margin-top:7px }
 }
 @media (max-width:570px) {
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .settings-scroll { grid-template-columns:1fr; gap:6px }
-  html[data-field-skin="A"]:has(#modal-root .field-pause) body > dialog.settings .settings-scroll section:first-child { border:0; box-shadow:none; padding-right:0 }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header { padding-inline:14px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-title { font-size:17px }
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings footer { font-size:12px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .settings-scroll { grid-template-columns:1fr; gap:6px }
+  html[data-field-settings="A"]:has(#modal-root .field-pause) body > dialog.settings .settings-scroll section:first-child { border:0; box-shadow:none; padding-right:0 }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-header { padding-inline:14px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .modal-title { font-size:17px }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings footer { font-size:12px }
 }
 @media (max-width:350px) {
-  html:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]):has(#modal-root .field-pause) body > dialog.settings .binding-list { grid-template-columns:1fr }
+  html:is([data-field-settings="A"],[data-field-settings="C"],[data-field-settings="E"]):has(#modal-root .field-pause) body > dialog.settings .binding-list { grid-template-columns:1fr }
 }

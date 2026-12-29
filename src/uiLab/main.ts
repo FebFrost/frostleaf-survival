@@ -1,5 +1,7 @@
 import './lab.css';
-import { applyFieldSkin, readFieldSkin, type FieldSkin } from '../ui/field/theme';
+import { FIELD_PARTS, applyFieldParts, applyFieldSkin, readFieldPlan, fieldTrial,
+  type FieldSkin, type FieldPart } from '../ui/field/theme';
+import { labels, locate, project, targets, uniform } from './selection';
 import { areas, more, names, finishes, scenes, skins, start, states, type Area } from './catalog';
 import { paint } from './preview';
 
@@ -7,7 +9,26 @@ const root=document.querySelector<HTMLElement>('#lab')!;
 const large=document.querySelector<HTMLDialogElement>('#large')!;
 const notice=document.querySelector<HTMLElement>('#notice')!;
 const v=start(location.search);
-let applied=readFieldSkin();
+let applied=readFieldPlan();
+let part:FieldPart|undefined, pending:FieldSkin|undefined;
+let listing=false;
+const scope=()=>part?[part]:targets(v.area,v.state);
+const scopeName=()=>scope().length===1?labels[scope()[0]]:v.area==='all'?'上方六项':v.area==='left'?'左上两项':'右上三项';
+const original=()=>uniform(FIELD_PARTS,applied)==='base';
+const code=(skin?:FieldSkin)=>skin==='base'?'原版':skin??'混搭';
+const explicit=skins.some(k=>new URLSearchParams(location.search).get('style')===k);
+let previewing=original()||explicit;
+function sync() {
+  const saved=uniform(scope(),applied);
+  if(!previewing) v.skin=saved??'base';
+  if(extra()&&v.skin==='base') v.skin='E';
+  if(!choices().includes(reference)||(compare&&reference===v.skin))
+    reference=choices().find(k=>k!==v.skin)!;
+}
+function shownPlan(){
+  if(!previewing&&!extra()) return applied;
+  return project(applied,scope(),v.skin);
+}
 let compare=false, reference:FieldSkin='base', zoom=1;
 let timer=0;
 const extra=()=>typeof v.area==='number';
@@ -28,10 +49,37 @@ function icon(key:keyof typeof symbols) {
 function button(action:string,body:string,active?:boolean,attr='') {
   return `<button type="button" data-action="${action}" ${active===undefined?'':'aria-pressed="'+active+'"'} ${attr}>${body}</button>`;
 }
+
+function summaryText() {
+  const k=uniform(FIELD_PARTS,applied);
+  return k?title(k):'混搭 · '+FIELD_PARTS.filter(p=>applied[p]!=='base').length+'/25';
+}
+function directory(){
+  if(!listing) return '';
+  return `<section class="directory"><div class="directory-head"><strong>我的搭配 · 25 项</strong>
+    <span>点名称查看，点字母直接采纳该项</span>
+    <a href="./first-night.html${fieldTrial(applied)}" target="_blank" rel="noopener">试玩搭配 ${icon('open')}</a>
+    ${button('mine',icon('close'),undefined,'aria-label="关闭搭配清单"')}</div>
+    <div class="rows">${FIELD_PARTS.map(p=>`<div class="part-row">
+      ${button('part:'+p,labels[p])}
+      ${skins.map(k=>button('adopt:'+p+':'+k,k,applied[p]===k,`aria-label="${labels[p]}采纳${k}${names[k]}"`)).join('')}
+      ${button('reset:'+p,'原版',applied[p]==='base',`aria-label="${labels[p]}恢复原版"`)}
+    </div>`).join('')}</div></section>`;
+}
+function scopeButtons() {
+  const group=targets(v.area,v.state);
+  if(group.length<2) return '';
+  return `<div class="scopes">${button('scope:group',v.area==='all'?'上方六项':'整个区域',!part)}
+    ${group.map(p=>button('scope:'+p,labels[p]+' <b>'+code(applied[p])+'</b>',part===p)).join('')}</div>`;
+}
+function previewName(){
+  if(extra()) return '示意 · '+title(v.skin);
+  return previewing?'预览 · '+title(v.skin):'已采纳 · '+code(uniform(scope(),applied));
+}
 function tabs() {
   return `<nav>${areas.map(([id,label])=>button('area:'+id,label,v.area===id)).join('')}
     <details><summary>${extra()?currentName():'其他界面'}</summary>
-      <div class="other"><small>辅助示意图 · 不应用到游戏</small>
+      <div class="other"><small>辅助示意 · 可按部件采纳</small>
       ${more.map(([id,label])=>button('area:'+id,label,v.area===id)).join('')}</div>
     </details></nav>`;
 }
@@ -46,46 +94,57 @@ function stage() {
     <select aria-label="参考方案">${choices().map(k=>`<option value="${k}" ${k===reference?'selected':''}>${title(k)}</option>`).join('')}</select></figcaption>
     <div class="host" data-preview="${reference}" inert></div></figure>`:'';
   return `<div class="views ${compare?'pair':''}">${ref}<figure>
-    ${compare?`<figcaption>当前　${title(v.skin)}</figcaption>`:''}
-    <div class="host" data-preview="${v.skin}" inert></div></figure></div>`;
+    ${compare?`<figcaption>当前　${previewName()}</figcaption>`:''}
+    <div class="host" data-preview="current" inert></div></figure></div>`;
 }
+
 function renderHosts(parent:HTMLElement) {
-  for(const host of parent.querySelectorAll<HTMLElement>('[data-preview]'))
-    paint(host,{...v,skin:host.dataset.preview as FieldSkin});
+  for(const host of parent.querySelectorAll<HTMLElement>('[data-preview]')) {
+    if(host.dataset.preview==='current') paint(host,v,shownPlan());
+    else paint(host,{...v,skin:reference},project(applied,scope(),reference));
+  }
 }
-function swatches() {
-  return skins.map(k=>button('skin:'+k,
-    `<b>${k}</b><span>${names[k]}<small>${finishes[k]}</small></span>${!extra()&&applied===k?'<em>已应用</em>':''}`,
-    v.skin===k,`class="swatch ${k}"`)).join('');
+function swatches(){
+  const saved=uniform(scope(),applied);
+  return skins.map(k=>`<div class="option">${button('skin:'+k,
+    `<b>${k}</b><span>${names[k]}<small>${finishes[k]}</small></span>`,
+    v.skin===k,`class="swatch ${k}" aria-label="预览${names[k]}"`)}
+    ${button('adopt:'+k,saved===k?'✓ 已采纳':'采纳',saved===k,`class="adopt" aria-label="${scopeName()}采纳${k}${names[k]}"`)}
+  </div>`).join('');
 }
-function actions() {
-  if(extra()) return `<p>辅助示意图仅作对照，不会应用到游戏。</p>${button('area:all','返回实装全景')}`;
-  return `<p>整套应用到游戏 HUD、通知与菜单。<br>保留 JK-05 生命条与游戏原字体。</p>
-    ${v.skin==='base'?'':button('apply',icon('check')+(applied===v.skin?'已应用 · ':'应用到游戏 · ')+v.skin,
-      undefined,'class="primary" '+(applied===v.skin?'disabled':''))}
-    ${button('restore',icon('reset')+'恢复原界面',undefined,applied==='base'?'disabled':'')}
-    <a href="./first-night.html?ui=${v.skin}" target="_blank" rel="noopener">第一夜临时试用 · ${v.skin==='base'?'原界面':v.skin} ${icon('open')}</a>`;
+function actions(){
+  const hint=v.area===12?'仅死亡原因牌，准星与血条不变。':v.area===14?'仅任务或存档详情，物品页不变。':
+    v.area===10?'获得和消耗共用收支栏。':extra()?'示意图供参考，采纳作用于对应游戏部件。':'场景和状态仅供预览。';
+  return `<p>${hint}</p>
+    <a href="./first-night.html${fieldTrial(shownPlan())}" target="_blank" rel="noopener">临时试玩当前预览 ${icon('open')}</a>
+    ${pending?`<div class="confirm"><strong>${pending==='base'?'恢复全部原界面':'全部改用 '+title(pending)}？</strong>
+      <p>将覆盖 25 项搭配</p>${button('cancel','取消')}${button('confirm','确认全部')}</div>`:
+      `<div class="bulk">${v.skin!=='base'?button('apply','整套应用 '+v.skin):''}${button('restore','整套恢复',undefined,original()?'disabled':'')}</div>`}`;
 }
 function compareButton(){return button('compare',icon('pair')+'并排对比',compare);}
 function redraw(focus='') {
+  const y=root.querySelector<HTMLElement>('.rows')?.scrollTop??0;
   root.innerHTML=`<header><div class="brand">${mark}<div>霜叶 <span>/</span> 北境界面试装<small>FROSTLEAF　·　FIELD EDITION　3.1</small></div></div>
-    <div class="status">游戏当前　<strong>${title(applied)}</strong></div></header>
-    ${tabs()}
+    ${button('mine','我的搭配 <strong>'+summaryText()+'</strong>',listing,'class="status"')}</header>
+    ${directory()}${tabs()}
     <div class="layout">
       <article>
         ${controls()}
         ${stage()}
-        <div class="caption"><div><small>${extra()?'辅助示意图':'实装组件'}</small>${currentName()}　·　${title(v.skin)}</div>
+        ${scopeButtons()}
+        <div class="caption"><div><small>${extra()?'辅助示意图':'实装组件'}</small>${scopeName()}　·　${previewName()}</div>
           <div>${compareButton()}${button('expand',icon('expand')+'放大')}</div></div>
       </article>
       <aside>
-        <div class="pick"><h2>${extra()?'辅助示意':'试装方案'} <small>${extra()?'仅供参考':'点选只预览'}</small></h2>
-          ${swatches()}
-          ${extra()?'':button('skin:base','查看原界面'+(applied==='base'?'　✓ 已应用':''),v.skin==='base')}
-        </div>
+        <h2>${scopeName()} <small>当前 · ${code(uniform(scope(),applied))}</small></h2>
+        <div class="pick">${swatches()}</div>
+        <div class="local">${extra()?'':button('skin:base','预览原版',v.skin==='base'&&previewing)}
+          ${button('reset','恢复'+scopeName(),undefined,uniform(scope(),applied)==='base'?'disabled':'')}</div>
         <div class="actions">${actions()}</div>
       </aside>
     </div>`;
+  const rows=root.querySelector<HTMLElement>('.rows');
+  if(rows) rows.scrollTop=y;
   renderHosts(root);
   if(large.open) renderLarge(focus);
   else if(focus) root.querySelector<HTMLElement>('[data-action="'+focus+'"]')?.focus({preventScroll:true});
@@ -95,7 +154,7 @@ function renderLarge(focus='') {
   const x=old&&old.scrollWidth?(old.scrollLeft+old.clientWidth/2)/old.scrollWidth:.5;
   const y=old&&old.scrollHeight?(old.scrollTop+old.clientHeight/2)/old.scrollHeight:.5;
   large.innerHTML=`<div class="large-tools"><strong>${currentName()} · ${extra()?'辅助示意':'只读预览'}</strong>
-    <div>${choices().map(k=>button('skin:'+k,k==='base'?'原版':k,v.skin===k)).join('')}${compareButton()}</div>
+    <div>${choices().map(k=>button('skin:'+k,k==='base'?'原版':k,v.skin===k&&(previewing||extra()||!!uniform(scope(),applied)))).join('')}${compareButton()}</div>
     <div>${button('minus','−')}${button('fit',Math.round(zoom*100)+'%')}${button('plus','＋')}
       ${button('close',icon('close'),undefined,'aria-label="退出放大"')}</div></div>
     ${controls()}<div class="pan"><div class="zoom" style="width:${100*zoom}%;height:${100*zoom}%">${stage()}</div></div>`;
@@ -106,21 +165,70 @@ function renderLarge(focus='') {
   pan.scrollTop=y*pan.scrollHeight-pan.clientHeight/2;
   if(focus) large.querySelector<HTMLElement>('[data-action="'+focus+'"]')?.focus({preventScroll:true});
 }
+
 function setArea(area:Area) {
   v.area=area;
   v.state=0;
-  if(extra()&&v.skin==='base') v.skin='E';
-  if(!choices().includes(reference)) reference='base';
-  if(reference===v.skin || !choices().includes(reference)) reference=choices().find(k=>k!==v.skin)!;
+  part=undefined;
+  listing=false;
+  previewing=original();
+  sync();
 }
-function report(message:string) {
+
+function report(message:string){
   notice.textContent=message;
   clearTimeout(timer);
   timer=window.setTimeout(()=>notice.textContent='',3500);
 }
+function save(next:FieldSkin, parts?:readonly FieldPart[]) {
+  const ok=parts?applyFieldParts(parts,next):applyFieldSkin(next);
+  if(!ok) return report('未能保存界面选择，请检查本机存储权限');
+  applied=readFieldPlan();
+  previewing=false;
+  sync();
+  const where=parts?(parts.length===1?labels[parts[0]]:scopeName()):'全部 25 项';
+  report(where+(next==='base'?'已恢复原版':'已采纳 '+title(next)));
+}
 function act(action:string) {
-  const [what,arg]=action.split(':');
+  const [what,arg,variant]=action.split(':');
+  const target=FIELD_PARTS.find(p=>p===arg);
+  const confirmed=pending;
+  pending=undefined;
   switch(what) {
+    case 'mine': {
+      const open=!listing;
+      if(open){setArea('all');previewing=false;sync();compare=false;}
+      listing=open;break;
+    }
+    case 'part': {
+      if(!target)return;
+      const dest=locate(target);
+      setArea(dest.area);
+      v.state=dest.state;
+      if(typeof dest.area!=='number')part=target;
+      sync();break;
+    }
+    case 'scope':
+      if(arg!=='group'&&(!target||!targets(v.area,v.state).includes(target)))return;
+      part=target;
+      previewing=false;sync();break;
+    case 'adopt':
+    case 'reset': {
+      if(large.open)return;
+      const single=what==='reset'?arg!==undefined:variant!==undefined;
+      if(single&&(!target||!listing))return;
+      const k=what==='reset'?'base':skins.find(k=>k===(variant??arg));
+      if(!k)return;
+      save(k,single&&target?[target]:scope());
+      break;
+    }
+    case 'apply':
+    case 'restore':
+      if(large.open)return;
+      pending=what==='restore'?'base':v.skin;
+      break;
+    case 'confirm':if(confirmed&&!large.open)save(confirmed);break;
+    case 'cancel':break;
     case 'area': {
       const area=[...areas,...more].find(([id])=>String(id)===arg)?.[0];
       if(area===undefined) return;
@@ -130,13 +238,15 @@ function act(action:string) {
       const next=choices().find(k=>k===arg);
       if(!next) return;
       if(reference===next && compare) reference=v.skin;
-      v.skin=next;break;
+      previewing=true;v.skin=next;break;
     }
     case 'scene':
       if(!scenes[Number(arg)]) return;
       v.scene=Number(arg);
       break;
-    case 'state':if(!states(v.area,v.scene)[Number(arg)])return;v.state=Number(arg);break;
+    case 'state':if(!states(v.area,v.scene)[Number(arg)])return;v.state=Number(arg);
+      if(extra()){previewing=false;sync();}
+      break;
     case 'compare':
       compare=!compare;
       if(compare && reference===v.skin) reference=choices().find(k=>k!==v.skin)!;
@@ -146,19 +256,6 @@ function act(action:string) {
     case 'minus':zoom=Math.max(1,zoom-.25);return renderLarge(action);
     case 'fit':zoom=1;return renderLarge(action);
     case 'close':large.close();large.replaceChildren();return;
-    case 'restore':
-    case 'apply': {
-      if(extra()||large.open) return;
-      const next=what==='restore'?'base':v.skin;
-      if(next===applied) return;
-      if(!applyFieldSkin(next)) return report('未能保存界面选择，请检查本机存储权限');
-      applied=next;
-      if(next==='base') {
-        if(compare && reference==='base') reference=v.skin==='base'?'E':v.skin;
-        v.skin='base';
-      }
-      report(next==='base'?'已恢复原界面':'已应用到游戏 · '+title(next));break;
-    }
     default:return;
   }
   redraw(action);
@@ -183,8 +280,12 @@ document.addEventListener('keydown',e=>{
   if(action){e.preventDefault();act(action);}
 });
 large.addEventListener('cancel',e=>{e.preventDefault();act('close');});
+
 window.addEventListener('storage',()=>{
-  const saved=readFieldSkin();
-  if(saved!==applied){applied=saved;redraw();}
+  const saved=readFieldPlan();
+  if(FIELD_PARTS.some(p=>saved[p]!==applied[p])) {
+    applied=saved;pending=undefined;sync();redraw();
+  }
 });
+sync();
 redraw();

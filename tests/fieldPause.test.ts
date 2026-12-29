@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { pausePanel } from '../src/ui/field/fragments';
+import { fieldAttributes, uniformFieldPlan } from '../src/ui/field/theme';
 
 // Vitest stubs stylesheets under Node. Read the two source files directly.
 const fsModule='node:fs';
@@ -26,7 +27,34 @@ it('limits dialog styling to the pause menu and leaves original title settings a
   for(const line of selectors){
     expect(line).toContain(':has(#modal-root .field-pause) body > dialog.settings');
   }
-  expect(new Set([...css.matchAll(/data-field-skin="(.)"/g)].map(m=>m[1]))).toEqual(new Set(['A','C','E']));
+});
+
+it('scopes every selector, including compact layouts, to just its own part',()=>{
+  const roots = css.matchAll(/(html)?(:is\(\[data-field-[^)]+\)|\[data-field-[^\]]+\])(:has\(#modal-root \.field-pause\) body > dialog\.settings| #modal-root \.field-pause)/g);
+  let checked = 0;
+  for(const [,html,attrs,target] of roots){
+    const settings = target.includes('dialog.settings');
+    expect(Boolean(html)).toBe(settings);
+    for(const [attr] of attrs.matchAll(/\[data-field-[^\]]+\]/g)){
+      expect(attr).toMatch(settings ? /^\[data-field-settings="[ACE]"\]$/ : /^\[data-field-pause="[ACE]"\]$/);
+      checked++;
+    }
+  }
+  expect(css.match(/data-field-/g)).toHaveLength(checked);
+});
+
+const skins = ['base','A','C','E'] as const;
+const ink = {base:undefined,A:'#302c21',C:'#fff4cd',E:'#113b41'};
+// The shared palette is followed by C and E overrides in cascade order.
+const palettes = [...css.matchAll(/^(.+?) #modal-root \.field-pause, html(.+?):has\(#modal-root \.field-pause\) body > dialog\.settings \{\s*--fp-ink:(#[\da-f]+);/gm)];
+it.each(skins)('resolves pause %s independently of all four settings choices',pause=>{
+  for(const settings of skins){
+    const attrs = fieldAttributes({...uniformFieldPlan('base'),pause,settings});
+    const appliedInk = (side:1|2) => palettes.filter(rule=>
+      [...rule[side].matchAll(/\[(data-field-[a-z]+)="([ACE])"\]/g)].some(([,key,value])=>attrs[key]===value)
+    ).at(-1)?.[3];
+    expect([appliedInk(1),appliedInk(2)]).toEqual([ink[pause],ink[settings]]);
+  }
 });
 
 it('keeps the three distinct control surfaces and short-stage fallbacks',()=>{

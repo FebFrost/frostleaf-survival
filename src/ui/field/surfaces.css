@@ -1,4 +1,17 @@
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+/* Bind the selected skin to the active dialog only. Within the inventory,
+   only the record page body participates, including saves opened from Esc. */
+:is(
+  :is([data-field-map="A"],[data-field-map="C"],[data-field-map="E"]) #modal-root[data-field-panel="map"],
+  :is([data-field-craft="A"],[data-field-craft="C"],[data-field-craft="E"]) #modal-root[data-field-panel="craft"],
+  :is([data-field-board="A"],[data-field-board="C"],[data-field-board="E"]) #modal-root[data-field-panel="board"],
+  :is([data-field-passcode="A"],[data-field-passcode="C"],[data-field-passcode="E"]) #modal-root[data-field-panel="passcode"],
+  :is([data-field-story="A"],[data-field-story="C"],[data-field-story="E"]) #modal-root[data-field-panel="story"],
+  :is([data-field-shop="A"],[data-field-shop="C"],[data-field-shop="E"]) #modal-root[data-field-panel="shop"],
+  :is([data-field-lore="A"],[data-field-lore="C"],[data-field-lore="E"]) #modal-root[data-field-panel="lore"],
+  :is([data-field-travel="A"],[data-field-travel="C"],[data-field-travel="E"]) #modal-root[data-field-panel="travel"]
+) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
+:is([data-field-quests="A"],[data-field-quests="C"],[data-field-quests="E"]) #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
+:is([data-field-saves="A"],[data-field-saves="C"],[data-field-saves="E"]) #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
   color: var(--fs-text);
   & > .modal-header, & footer { border-color: var(--fs-edge); }
   & :is(.modal-header,.modal-title,.fn-room,.line-dialogue h2,.line-dialogue p,.rail-map div .here) {
@@ -10,10 +23,32 @@
   & :is(.line-band,.line-choices span,footer span,.rail-map p,.rail-map header span,.rail-map div span) {
     color: var(--fs-note);
   }
-  & :is(.recipe-row,.map-node-card,.rail-map) {
+  & :is(.recipe-row,.save-card,.map-node-card,.rail-map) {
     background: var(--fs-tile);
     border-color: var(--fs-edge);
     border-radius: var(--fs-radius);
+  }
+  /* First Night and classic records share the same tabs but not the same
+     markup. Leave grid sizing and the positions of the save actions intact. */
+  &.modal-body {
+    box-shadow: inset 0 0 0 1px var(--fs-edge);
+    border-radius: 0;
+  }
+  & .night-records :is(.save-card,.recipe-row) { color: var(--fs-text); }
+  & :is(.night-record-note,.night-slot-info small) { color: var(--fs-note); }
+  & :is(.night-progress,.night-records strong) { color: var(--fs-key); }
+  & :is(.night-records .recipe-row:first-child,.save-card:focus-within) { border-left-color: var(--fs-key); }
+  & .night-slots [role="status"] { color: var(--fs-good); }
+  & .night-slots [role="status"].warning { color: var(--fs-bad); }
+  & .save-card .mini-btn[data-confirm-night] {
+    background: #861f2a;
+    color: #fff4eb;
+    border-color: var(--fs-bad);
+  }
+  & .save-card .mini-btn[data-confirm-night]:hover { background: #a62d3b; color: #fff4eb; }
+  & .save-card [style*="#ffffff"], & .save-card [style*="#c6d9ee"] { color: var(--fs-text) !important; }
+  & > div[style*="#8ea4bf"], & .save-card :is([style*="#8ea4bf"],[style*="#7d92ab"]) {
+    color: var(--fs-note) !important;
   }
   & .rail-map { border-left-color: var(--fs-key); }
   & .rail-map .here i { background: var(--fs-key); border-color: var(--fs-face); }
@@ -83,9 +118,19 @@
   }
 }
 
-/* Gameplay dialogs only. Both generations of inventory and pause share the
-   modal root. Keep the opt-in, exclusion and direct-child checks together. */
-[data-field-skin="A"] #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+/* Share materials across the matched surfaces without styling their ancestors. */
+:is(
+  [data-field-map="A"] #modal-root[data-field-panel="map"],
+  [data-field-craft="A"] #modal-root[data-field-panel="craft"],
+  [data-field-board="A"] #modal-root[data-field-panel="board"],
+  [data-field-passcode="A"] #modal-root[data-field-panel="passcode"],
+  [data-field-story="A"] #modal-root[data-field-panel="story"],
+  [data-field-shop="A"] #modal-root[data-field-panel="shop"],
+  [data-field-lore="A"] #modal-root[data-field-panel="lore"],
+  [data-field-travel="A"] #modal-root[data-field-panel="travel"]
+) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
+[data-field-quests="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
+[data-field-saves="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
   --fs-text: #2e241b;
   --fs-note: #50402c;
   --fs-key: #812e16;
@@ -124,7 +169,7 @@
       linear-gradient(to right,transparent 8px,#874b343d 8px 9px,transparent 9px),
       repeating-linear-gradient(transparent 0 24px,#5b4e3612 24px 25px),#fff1d637;
   }
-  & :is(.recipe-row,.rail-map,.map-node-card,.line-choices button) {
+  & :is(.recipe-row,.save-card,.rail-map,.map-node-card,.line-choices button) {
     border-style: dashed;
     box-shadow: 1px 2px #573c2529;
   }
@@ -137,7 +182,18 @@
   & .rail-map div span:not(:last-child)::before { background: #66513d; }
 }
 
-[data-field-skin="C"] #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+:is(
+  [data-field-map="C"] #modal-root[data-field-panel="map"],
+  [data-field-craft="C"] #modal-root[data-field-panel="craft"],
+  [data-field-board="C"] #modal-root[data-field-panel="board"],
+  [data-field-passcode="C"] #modal-root[data-field-panel="passcode"],
+  [data-field-story="C"] #modal-root[data-field-panel="story"],
+  [data-field-shop="C"] #modal-root[data-field-panel="shop"],
+  [data-field-lore="C"] #modal-root[data-field-panel="lore"],
+  [data-field-travel="C"] #modal-root[data-field-panel="travel"]
+) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
+[data-field-quests="C"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
+[data-field-saves="C"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
   --fs-text: #fff4d1;
   --fs-note: #dae0c4;
   --fs-key: #ffd484;
@@ -190,14 +246,25 @@
   & .modal-body {
     background: radial-gradient(#0c0f0638 .7px,transparent 1px) 0 0 / 4px 4px;
   }
-  & :is(.recipe-row,.rail-map,.map-node-card,.line-choices button,.passcode-input) {
+  & :is(.recipe-row,.save-card,.rail-map,.map-node-card,.line-choices button,.passcode-input) {
     box-shadow: inset 0 2px 3px #050905df, 0 1px #dddcc343;
   }
   & :is(.mini-btn,.modal-close,.tac-btn) { box-shadow: 0 2px #121608, inset 0 1px #fff9cb4d; }
   & .fn-atlas { --route-ink: #ddc78da6; }
 }
 
-[data-field-skin="E"] #modal-root > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)) {
+:is(
+  [data-field-map="E"] #modal-root[data-field-panel="map"],
+  [data-field-craft="E"] #modal-root[data-field-panel="craft"],
+  [data-field-board="E"] #modal-root[data-field-panel="board"],
+  [data-field-passcode="E"] #modal-root[data-field-panel="passcode"],
+  [data-field-story="E"] #modal-root[data-field-panel="story"],
+  [data-field-shop="E"] #modal-root[data-field-panel="shop"],
+  [data-field-lore="E"] #modal-root[data-field-panel="lore"],
+  [data-field-travel="E"] #modal-root[data-field-panel="travel"]
+) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
+[data-field-quests="E"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
+[data-field-saves="E"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
   --fs-text: #f2fcff;
   --fs-note: #bfd4dd;
   --fs-key: #a9efdd;
@@ -240,9 +307,7 @@
   & .fn-atlas .map-node-card.current { box-shadow: inset 0 0 0 3px #12252d, inset 0 0 0 4px #bbebdd6b; }
 }
 
-/* Only the backing plate beneath the temperature gauge is themed. Its
-   warning, cursor, thresholds, colors and live value stay in hudExtras. */
-[data-field-skin="A"] #hud-root .hud-bottom-compact {
+[data-field-weapon="A"] #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
   --fs-hot: #7c3014;
   --fs-rail: #36281d;
   --fs-muted: #403425;
@@ -262,13 +327,8 @@
       radial-gradient(circle at 50px 50%,#372d1e 2px,transparent 2.5px) left / 100% 9px repeat-y,
       url('/ui-skins/paper.png') center / cover #e2ccad;
   }
-  & .night-thermo::before {
-    background: linear-gradient(#241f19cc,#29211de6),url('/ui-skins/paper.png') center / cover #514333;
-    border-bottom: 1px dashed #e7c997;
-    border-radius: 2px;
-  }
 }
-[data-field-skin="C"] #hud-root .hud-bottom-compact {
+[data-field-weapon="C"] #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
   --fs-hot: #ffce76;
   --fs-rail: #fff0bb;
   --fs-muted: #e8e6cb;
@@ -276,7 +336,7 @@
   --fs-light: #ffda8f;
   --fs-empty: #d7dbaf42;
 
-  & :is(.active-weapon-dock,.micro-pill), & .night-thermo::before {
+  & :is(.active-weapon-dock,.micro-pill) {
     background: linear-gradient(#11180836,#0a0c05a6), url('/ui-skins/radio.png') center / cover #39402b;
     box-shadow: inset 0 0 0 1px #a1a584a1, inset 0 0 0 3px #141906b0, 0 2px 4px #070b0699;
     border-color: #232715;
@@ -284,7 +344,7 @@
   }
   & .ammo-pip:not(.empty) { box-shadow: 0 0 3px #ffc25782; }
 }
-[data-field-skin="E"] #hud-root .hud-bottom-compact {
+[data-field-weapon="E"] #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
   --fs-hot: #aaf2df;
   --fs-rail: #f3ffff;
   --fs-muted: #daeff9;
@@ -292,7 +352,7 @@
   --fs-light: #bcf5e9;
   --fs-empty: #cce9f044;
 
-  & :is(.active-weapon-dock,.micro-pill), & .night-thermo::before {
+  & :is(.active-weapon-dock,.micro-pill) {
     background:
       repeating-radial-gradient(ellipse at 18% 117%,transparent 0 9px,#bbf8fe1f 10px,transparent 11px 15px),
       linear-gradient(110deg,#264552f7,#10222fef);
@@ -302,7 +362,7 @@
   }
   & .ammo-pip { border-radius: 2px; }
 }
-:is([data-field-skin="A"],[data-field-skin="C"],[data-field-skin="E"]) #hud-root .hud-bottom-compact {
+:is([data-field-weapon="A"],[data-field-weapon="C"],[data-field-weapon="E"]) #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
   & :is(.ammo-mag,.night-stock,.night-ammo,.micro-pill .c) {
     color: var(--fs-rail);
     text-shadow: none;
@@ -322,6 +382,28 @@
   & .active-weapon-meta [style*="#ff4754"] { color: var(--fs-hot) !important; }
   & .micro-pill:hover { outline: 2px solid var(--fs-hot); }
 }
-[data-field-skin="A"] #hud-root .hud-bottom-compact .ammo-top-line [style*="#f5c445"] {
+[data-field-weapon="A"] #hud-root .hud-bottom-compact .ammo-top-line [style*="#f5c445"] {
   color: #77350b !important;
+}
+
+/* Only the backing plate beneath the temperature gauge is themed. Its
+   warning, cursor, thresholds, colors and live value stay in hudExtras. */
+[data-field-temperature="A"] #hud-root .hud-bottom-compact > .night-thermo::before {
+  background: linear-gradient(#241f19cc,#29211de6),url('/ui-skins/paper.png') center / cover #514333;
+  border-bottom: 1px dashed #e7c997;
+  border-radius: 2px;
+}
+[data-field-temperature="C"] #hud-root .hud-bottom-compact > .night-thermo::before {
+  background: linear-gradient(#11180836,#0a0c05a6), url('/ui-skins/radio.png') center / cover #39402b;
+  box-shadow: inset 0 0 0 1px #a1a584a1, inset 0 0 0 3px #141906b0, 0 2px 4px #070b0699;
+  border-color: #232715;
+  border-radius: 6px;
+}
+[data-field-temperature="E"] #hud-root .hud-bottom-compact > .night-thermo::before {
+  background:
+    repeating-radial-gradient(ellipse at 18% 117%,transparent 0 9px,#bbf8fe1f 10px,transparent 11px 15px),
+    linear-gradient(110deg,#264552f7,#10222fef);
+  border-color: #bddce5a6;
+  border-radius: 15px;
+  box-shadow: 0 2px 4px #07192566, inset 0 0 0 1px #dcf6ff4a;
 }

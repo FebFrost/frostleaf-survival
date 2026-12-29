@@ -2,6 +2,8 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {fieldRight,healthSilhouette,iconCSS,objectiveCard,pausePanel,toastItem} from '../src/ui/field/fragments';
 import {temperatureGauge, temperaturePosition} from '../src/firstNight/hudExtras';
 import {mountLive} from '../src/uiLab/live';
+import {paint} from '../src/uiLab/preview';
+import {FIELD_PARTS,uniformFieldPlan} from '../src/ui/field/theme';
 
 afterEach(()=>vi.unstubAllGlobals());
 
@@ -90,12 +92,54 @@ it('pairs each upper icon once with mutually exclusive base and skin display rul
     mountLive(host,skin,0,'all',0);
     expect(markup().match(/<svg data-base-icon /g)).toHaveLength(7);
     expect(markup().match(/<svg data-field-icon /g)).toHaveLength(7);
-    const display={base:true,field:true};
-    for (const [,selector,id,show] of iconCSS.matchAll(/^([^\n]*?)#hud-root \[data-(base|field)-icon\][^\n{]*\{ display:(\S+)/gm)) {
-      if (!selector || selector.includes('data-field-skin="'+skin+'"')) display[id as keyof typeof display]=show!=='none';
-    }
-    expect(display).toEqual({base:skin==='base',field:skin!=='base'});
+    for (const part of FIELD_PARTS) expect(markup().includes(`data-field-${part}="${skin}"`)).toBe(skin!=='base');
   }
+  expect(iconCSS).not.toContain('data-field-skin');
+  expect(iconCSS).toContain('#hud-root [data-field-icon], #modal-root .field-pause-icon { display:none }');
+  expect(iconCSS).toContain('[data-field-pause] #modal-root .field-pause-icon { display:inline-flex }');
+  for (const [part,wrapper] of Object.entries({
+    status:'.armor-icon-stat',task:'.quest-entry-pill',zone:'.clock-inline',quick:'.hud-quick-btns .icon-key-btn',
+  })) {
+    const scope=`[data-field-${part}] #hud-root ${wrapper} >`;
+    expect(iconCSS).toContain(scope+' [data-base-icon] { display:none !important }');
+    expect(iconCSS).toContain(scope+' [data-field-icon] { display:inline-block }');
+  }
+});
+
+it('applies only chosen parts inside .fit and clears stale choices on redraw',()=>{
+  const {host,markup}=fixture();
+  const plan=uniformFieldPlan('base');
+  Object.assign(plan,{status:'A',task:'C',zone:'E',minimap:'A',pause:'C',weapon:'E',saves:'C'});
+  const view={area:'pause',skin:'E',scene:0,state:1} as const;
+  paint(host,view,plan);
+  const attrs=markup().match(/<div class="fit"[^>]*>/)![0];
+  expect(attrs.match(/data-field-\w+="\w+"/g)?.sort()).toEqual([
+    'data-field-minimap="A"','data-field-pause="C"','data-field-saves="C"','data-field-status="A"',
+    'data-field-task="C"','data-field-weapon="E"','data-field-zone="E"',
+  ]);
+  expect(markup().match(/class="field-pause-icon"/g)).toHaveLength(4);
+  mountLive(host,{...uniformFieldPlan('base'),quick:'C'},1,'right',2);
+  expect(markup()).toContain('data-field-quick="C"');
+  expect(markup()).not.toMatch(/data-field-(status|task|zone|minimap|pause|skin)=/);
+  paint(host,view);
+  expect(markup()).toContain('data-field-skin="E"');
+  paint(host,{...view,skin:'base'});
+  expect(markup()).not.toMatch(/data-field-(skin|status|pause|quick)=/);
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
+
+it('keeps secondary SVG studies on view.skin regardless of the live plan',()=>{
+  const {host,markup}=fixture();
+  mountLive(host,'A',0,'all',0);
+  const view={area:8,skin:'C',scene:0,state:1} as const;
+  paint(host,view,uniformFieldPlan('A'));
+  expect(markup()).toBe('<slot></slot>');
+  const reference=host.innerHTML.replaceAll(/Study\d+/g,'Study');
+  expect(reference).toContain('<svg');
+  paint(host,view,uniformFieldPlan('E'));
+  expect(host.innerHTML.replaceAll(/Study\d+/g,'Study')).toBe(reference);
+  paint(host,{...view,skin:'A'});
+  expect(host.innerHTML.replaceAll(/Study\d+/g,'Study')).not.toBe(reference);
 });
 
 it('keeps danger, long notifications and indoor samples distinct',()=>{
