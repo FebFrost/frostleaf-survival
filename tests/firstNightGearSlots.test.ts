@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { MemoryStorage } from '../src/core/save';
 import { InputManager } from '../src/engine/input';
 import { FirstNightWorld } from '../src/firstNight/world';
-import { assignGear, cycleGear, equippedGear, equippedId, gearSlots, type NightGear } from '../src/firstNight/combat';
+import { assignGear, cycleGear, equippedGear, equippedId, gearSlots, swapGear, type NightGear } from '../src/firstNight/combat';
 
 const idle = new InputManager().sampleAndReset();
 const key = 'frostleaf.first-night.v1.manual';
@@ -18,6 +18,98 @@ function setup() {
   }
   return {w,storage,pickup};
 }
+
+it.each([1,2,3,4] as const)('reorders both ways while keeping the selection from slot %i',slot=>{
+  const {w} = setup();
+  w.night.weapons.push('axe','pistol');
+  w.inventory.addItem('grenade',2);
+  assignGear(w,1,'axe');
+  assignGear(w,2,'grenade');
+  assignGear(w,3,'pistol');
+  w.step(1/60,{...idle,weaponSlotJustPressed:slot});
+  const held = equippedGear(w);
+  const inventory = w.inventory.serialize();
+  w.drainEvents();
+  expect(swapGear(w,1,2)).toBe(true);
+  expect(gearSlots(w)).toEqual(['grenade','axe','pistol',null]);
+  expect(w.player.weaponSlot).toBe(slot===1 ? 2 : slot===2 ? 1 : slot);
+  expect(equippedGear(w)).toBe(held);
+  expect(swapGear(w,2,1)).toBe(true);
+  expect(w.player.weaponSlot).toBe(slot);
+  expect(swapGear(w,2,4)).toBe(true);
+  expect(gearSlots(w)).toEqual(['axe',null,'pistol','grenade']);
+  expect(equippedGear(w)).toBe(held);
+  expect(w.inventory.serialize()).toEqual(inventory);
+  expect(w.drainEvents()).toEqual([]);
+  expect(w.saveManual()).toBe(true);
+  w.startNew(42);
+  expect(w.continueGame('manual')).toBe(true);
+  expect(gearSlots(w)).toEqual(['axe',null,'pistol','grenade']);
+  expect(equippedGear(w)).toBe(held);
+  expect(w.player.weaponSlot).toBe(slot===2 ? 4 : slot);
+});
+
+it('preserves a held rifle burst, reloading and the throw animation during moves',()=>{
+  const {w} = setup();
+  w.night.weapons.push('mp5');
+  w.inventory.addItem('ammo_9mm',30);
+  w.inventory.addItem('grenade',2);
+  assignGear(w,1,'mp5');
+  w.player.mags.mp5 = 8;
+  w.step(1/60,{...idle,leftClickJustPressed:true,leftHeld:true,aimScreen:{x:900,y:400}});
+  expect(w.player.mags.mp5).toBe(7);
+  expect(w.player.aiming).toBe(true);
+  function move(from:1|2,to:1|2) {
+    const before = structuredClone(w.player);
+    expect(swapGear(w,from,to)).toBe(true);
+    expect(w.player).toEqual({...before,weaponSlot:to});
+  }
+  move(1,2);
+  for (let i=0;i<12;i++) w.step(1/60,{...idle,leftHeld:true});
+  expect(w.player.mags.mp5).toBeLessThan(7);
+  for (let i=0;i<20;i++) w.step(1/60,idle);
+  expect(w.startReload()).toBe(true);
+  w.step(1/60,idle);
+  move(2,1);
+  assignGear(w,2,'grenade');
+  expect(w.throwGrenade()).toBe(true);
+  expect(w.player.actionPose?.kind).toBe('throw');
+  expect(w.player.attackCooldown).toBeGreaterThan(0);
+  move(2,1);
+  expect(w.inventory.getCount('grenade')).toBe(1);
+  expect(w.projectiles.filter(p=>p.kind==='grenade')).toHaveLength(1);
+});
+
+it('rejects invalid moves and blocked states without changing bindings or the player',()=>{
+  const {w} = setup();
+  w.night.weapons.push('axe');
+  assignGear(w,1,'axe');
+  w.drainEvents();
+  function reject(from:number,to:number) {
+    const player = structuredClone(w.player);
+    const bindings = w.night.gearSlots;
+    type Slot = typeof w.player.weaponSlot;
+    expect(swapGear(w,from as Slot,to as Slot)).toBe(false);
+    expect(w.night.gearSlots).toBe(bindings);
+    expect(w.player).toEqual(player);
+    expect(w.drainEvents()).toEqual([]);
+  }
+  reject(2,1);
+  reject(1,1);
+  reject(0,1);
+  reject(1,5);
+  w.player.dead = true;
+  reject(1,2);
+  w.player.dead = false;
+  w.fallPit = {x:10,width:20,zMin:500,zMax:600};
+  reject(1,2);
+  w.fallPit = null;
+  w.sleepPhase = 'black';
+  reject(1,2);
+  w.sleepPhase = 'idle';
+  w.transitionState = 'fade_out';
+  reject(1,2);
+});
 
 it('starts empty, honors custom assignments at pickup and stores overflow only in the bag',()=>{
   const {w,pickup} = setup();

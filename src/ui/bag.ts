@@ -1,5 +1,6 @@
 import { keyLabel, settings } from '../engine/settings';
 import { glyph, supplyArt } from './bagIcons';
+import { bagDrag } from './bagDrag';
 import './bag.css';
 
 const groups = { all:'全部', weapon:'武器', armor:'防具', supply:'补给', ammo:'弹药', material:'材料' };
@@ -22,7 +23,11 @@ export interface BagModel {
   stats:{icon:string; value:string}[];
   portrait:string;
   status?:string;
-  gear?:{ slots:(BagItem|null)[]; held:Position|null; clear:(slot:Position)=>boolean };
+  gear?:{
+    slots:(BagItem|null)[]; held:Position|null;
+    clear:(slot:Position)=>boolean;
+    swap:(from:Position,to:Position)=>boolean;
+  };
   defaultTab?:Tab;
   pages?:{
     quests:()=>string; saves:()=>string;
@@ -49,6 +54,25 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   const visible = () => category ? model.items.filter(x=>x?.group===categories[category]) : model.items;
   const size = () => Math.max(20, Math.ceil(visible().length/columns)*columns);
   const actionKeys = ['Digit1','Digit2','Digit3','Digit4'] as const;
+  const drag = model.gear && bagDrag(shell,button=>{
+    const gear = model.gear;
+    if (!gear || tab !== 'bag') return null;
+    const from = positions[Number(button.dataset.gear)-1];
+    const item = from ? gear.slots[from-1] : visible()[Number(button.dataset.slot)];
+    if (!item?.equip) return null;
+    return {
+      bound: gear.slots.indexOf(item)+1,
+      drop(to) {
+        const dest = positions[to-1];
+        if (!dest || !root.contains(shell) || model.gear !== gear) return;
+        if (!from) return useGear(dest,item);
+        // Reordering must not fire the equip action, acknowledge loot or switch hands.
+        gear.swap(from,dest);
+        choosing = false;
+        refresh();
+      },
+    };
+  });
 
   function rail(item:BagItem|null|undefined) {
     const gear = model.gear;
@@ -98,7 +122,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
           const held = gear?.held && gear.slots[gear.held-1] === x ? gear.held : null;
           const badge = held ? `<em class="bag-held"><span>持用 </span>${held}</em>`
             : x?.badge ? '<em>'+text(x.badge)+'</em>' : '';
-          return `<button class="bag-cell ${x?'filled':''}${x?.onRead?' unread':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}${x?.onRead?'，新获得':''}"${held?` aria-description="正在持用，${held} 号槽"`:''}>
+          return `<button class="bag-cell ${x?'filled':''}${x?.onRead?' unread':''}" data-slot="${i}" aria-pressed="${i===slot}" aria-label="${x?text(x.name)+' ×'+x.count:'空格'}${x?.onRead?'，新获得':''}"${held?` aria-description="正在持用，${held} 号槽"`:''}${x?.equip?' data-draggable':''}>
             ${x ? (x.image || supplyArt(x.id)) + badge+'<b>×'+x.count+'</b>' : ''}
             <i></i></button>`;
         }).join('')}</div>
@@ -117,6 +141,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   }
 
   function draw(reset=false) {
+    drag?.cancel();
     if (!root.contains(shell)) return;
     const scroller = tab==='bag'?'.bag-grid':'.modal-body';
     const y = reset ? 0 : shell.querySelector(scroller)?.scrollTop ?? 0;
@@ -180,10 +205,9 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     item.onRead();
     refresh();
   }
-  function useGear(pos:Position, bind:boolean) {
+  function useGear(pos:Position, item:BagItem|null|undefined) {
     const gear = model.gear;
     if (!gear || !positions.includes(pos)) return;
-    const item = bind ? visible()[slot] : gear.slots[pos-1];
     if (!item?.equip?.(pos)) {
       choosing = false;
       return refresh();
@@ -221,6 +245,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   }
   shell.onclick = event => {
     event.stopPropagation();
+    if (drag?.skipClick(event)) return;
     if (!root.contains(shell)) return;
     if (event.target===shell) return close();
     const button = (event.target as Element).closest('button');
@@ -233,7 +258,8 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
       return refresh();
     }
     if (d.group) return group(categories.indexOf(d.group as keyof typeof groups));
-    if (d.gear) return useGear(Number(d.gear) as Position,choosing);
+    if (d.gear) return useGear(Number(d.gear) as Position,
+      choosing ? visible()[slot] : model.gear?.slots[Number(d.gear)-1]);
     if (d.release) return release();
     if (d.act) return act(Number(d.act));
     if (d.slot) {
@@ -249,6 +275,14 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   function keyboard(e:KeyboardEvent) {
     if (!root.contains(shell) || e.ctrlKey || e.metaKey || e.altKey) return;
     const code = settings.resolve(e.code);
+    if (drag?.active()) {
+      drag.cancel();
+      if (!['Tab','KeyI','KeyM','F1','F2','F3','F4','KeyQ','KeyE'].includes(code)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
     const records = tab === 'saves' && shell.querySelector('.night-slots');
     if (records && code === 'Escape' && records.querySelector('[data-cancel-night]')) {
       e.preventDefault();
@@ -308,13 +342,14 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     else if (code==='Space') confirmSlot();
     else if (code.startsWith('Digit')) {
       const i = Number(code.slice(5))-1;
-      if (visible()[slot]?.equip) useGear(positions[i],true);
+      if (visible()[slot]?.equip) useGear(positions[i],visible()[slot]);
       else act(i);
     }
   }
   window.addEventListener('keydown',keyboard,true);
   const observer = new MutationObserver(()=>{
     if (!root.contains(shell)) {
+      drag?.cancel();
       window.removeEventListener('keydown',keyboard,true);
       observer.disconnect();
     }

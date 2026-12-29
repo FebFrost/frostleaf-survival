@@ -125,6 +125,19 @@ export function assignGear(w:CombatWorld, slot:Slot, id:NightGear|null):boolean 
   return true;
 }
 
+// Reorder bindings only. Selecting a weapon here would cancel the current action.
+export function swapGear(w:CombatWorld, from:Slot, to:Slot):boolean {
+  if (blocked(w) || from === to || !slots.includes(from) || !slots.includes(to)) return false;
+  const next = [...gearSlots(w)];
+  if (!next[from-1]) return false;
+  const held = equippedGear(w);
+  [next[from-1],next[to-1]] = [next[to-1],next[from-1]];
+  w.night.gearSlots = next;
+  if (held) w.player.weaponSlot = slots[next.indexOf(held)];
+  else w.player.unarmed = true;
+  return true;
+}
+
 export function cycleGear(w:CombatWorld, delta:number):void {
   if (!delta || blocked(w)) return;
   const bound = gearSlots(w);

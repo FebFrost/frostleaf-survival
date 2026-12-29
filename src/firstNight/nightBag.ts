@@ -1,7 +1,7 @@
 import { ITEM_DEFS } from '../data/items';
 import { keyLabel } from '../engine/settings';
 import { mountBag, type BagItem, type BagModel } from '../ui/bag';
-import { assignGear, equippedGear, gearSlots, NIGHT_WEAPONS, type NightGear } from './combat';
+import { assignGear, equippedGear, gearSlots, swapGear, NIGHT_WEAPONS, type NightGear } from './combat';
 import { NIGHT_ITEM_NAMES as names } from './pickupReceipt';
 import { NIGHT_MANUAL_SLOTS, NIGHT_SLOTS, type NightManualSlot, type NightSlot } from './contracts';
 import { FOOD_HEAL } from './survival';
@@ -67,6 +67,7 @@ export function nightBag(w: FirstNightWorld): BagModel {
       slots: slots.map(id => items.find(item=>item.id===id) ?? null),
       held: held ? p.weaponSlot : null,
       clear: slot => assignGear(w,slot,null),
+      swap: (from,to) => swapGear(w,from,to),
     },
     stats: [
       { icon: 'heart', value: `${Math.ceil(p.hp)}/${p.maxHp}` },
