@@ -440,8 +440,9 @@ body {
   color: #f8fbff;
 }
 
-/* ── Bottom-Left Silhouette HP HUD (JK-05 + Ice-Slash Gauge, 1.00x) ───── */
+/* JK-05: enlarge only the masked artwork. The readout and hit shake stay independent. */
 .hud-bottom-left {
+  --hp-size: 177px;
   position: absolute;
   left: 18px;
   bottom: 14px;
@@ -458,8 +459,8 @@ body {
   position: absolute;
   left: -24px;
   bottom: -20px;
-  width: 268px;
-  height: 158px;
+  width: calc(var(--hp-size) + 150px);
+  height: calc(var(--hp-size) + 40px);
   background: radial-gradient(ellipse 72% 76% at 32% 74%, rgba(6, 8, 12, 0.52) 0%, rgba(6, 8, 12, 0.14) 64%, transparent 100%);
   pointer-events: none;
   z-index: -1;
@@ -476,10 +477,15 @@ body {
   70% { transform: translate(-2px, 1px); }
 }
 
+/* The original journey has two extra supply buttons beside the weapon. */
+:root #hud-root:not(.night-hud) .hud-bottom-left {
+  --hp-size: clamp(118px, min(50vw, 88.8889vh) - 370px, 177px);
+}
+
 .hp-sil-box {
   position: relative;
-  width: 118px;
-  height: 118px;
+  width: var(--hp-size);
+  height: var(--hp-size);
   flex-shrink: 0;
   filter:
     drop-shadow(0 0 1.4px rgba(8, 10, 14, 0.96))
@@ -528,7 +534,7 @@ body {
   bottom: 0;
   height: var(--trail-pct, 100%);
   background: linear-gradient(180deg, #ffadb4 0%, #ff7a84 100%);
-  clip-path: polygon(0 7px, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 calc(var(--hp-size) * .06), 100% 0, 100% 100%, 0 100%);
 }
 
 .hp-sil-fill {
@@ -544,7 +550,7 @@ body {
     #cf2330 68%,
     #a81622 100%
   );
-  clip-path: polygon(0 7px, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 calc(var(--hp-size) * .06), 100% 0, 100% 100%, 0 100%);
   transition: height 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

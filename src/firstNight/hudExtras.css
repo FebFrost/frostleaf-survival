@@ -106,7 +106,10 @@
 }
 @container (width < 790px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.69; }
-  .night-hud .hud-bottom-left { scale:.69; left:8px; bottom:8px; }
+  .night-hud .hud-bottom-left {
+    scale:.69; left:8px; bottom:8px; gap:6px;
+    --hp-size:min(177px, 65cqw - 245px);
+  }
   .night-hud .stair-hud .zone-card { min-width:170px; }
   .night-hud .stair-hud .hud-quick-btns { gap:3px; }
   .night-hud .stair-hud .icon-key-btn { padding-inline:4px; }
@@ -116,9 +119,48 @@
   .night-hud .active-slot-num { font-size:12px; }
   .night-hud .quest-toast-title,.night-hud .night-condition { font-size:14px; }
 }
+/* Keep the digits below the cold alert on short stages. The silhouette
+   stays the same size as HP changes, even between two and three digits. */
+@container (width < 1130px) {
+  .night-hud:has(.night-thermo.freezing) .hp-sil-readout {
+    scale:.72; transform-origin:left bottom;
+  }
+}
+@container (width < 890px) {
+  .night-hud .hud-bottom-left { gap:6px }
+  .night-hud .hp-sil-cur { font-size:44px }
+  .night-hud:has(.night-thermo.freezing) .hp-sil-readout { scale:.58 }
+}
+@container (width <= 600px) {
+  .night-hud .hud-bottom-left { --hp-limit:92px; bottom:5px }
+  .night-hud .hp-sil-cur { font-size:38px }
+  /* Only the wide tutorial layout can cross the silhouette. Respect the
+     dock's height while guidance is present; give exploration the space back. */
+  .journey-effects:has(.journey-cue:not(:empty)) ~ .night-hud .hud-bottom-left {
+    --hp-size:min(var(--hp-limit), var(--hp-room, 177px));
+  }
+}
+@container (width <= 535px) {
+  .night-hud .hud-bottom-left { --hp-limit:79px }
+}
 @container (width < 520px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.54; }
-  .night-hud .hud-bottom-left { scale:.54; left:6px; bottom:6px; }
+  .night-hud .hud-bottom-left {
+    scale:.54; left:6px; bottom:4px;
+    --hp-limit:94px; --hp-room:min(177px, 90cqw - 320px); --hp-size:var(--hp-room);
+  }
+}
+@container (width <= 460px) {
+  .night-hud .hud-bottom-left { --hp-limit:78px; --hp-room:calc(90cqw - 295px) }
+}
+@container (width <= 405px) {
+  .night-hud .hud-bottom-left { --hp-limit:65px; --hp-room:calc(90cqw - 265px) }
+  .night-hud .hp-sil-cur { font-size:34px }
+  .night-hud .hp-sil-readout { padding-bottom:1px }
+  .night-hud .hp-sil-divider { margin-block:.5px }
+}
+@container (width <= 350px) {
+  .night-hud .hud-bottom-left { --hp-limit:57px; --hp-room:max(54px, 90cqw - 232px); bottom:2px }
 }
 @container (width <= 535px) {
   .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.84); bottom:4px }
