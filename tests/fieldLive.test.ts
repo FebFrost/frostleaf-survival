@@ -2,6 +2,8 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {fieldRight,healthSilhouette,iconCSS,objectiveCard,pausePanel,toastItem} from '../src/ui/field/fragments';
 import {temperatureGauge, temperaturePosition} from '../src/firstNight/hudExtras';
 import {mountLive} from '../src/uiLab/live';
+import {previewWeaponDock} from '../src/ui/field/weaponDock';
+import {recordPreview} from '../src/uiLab/records';
 import {paint} from '../src/uiLab/preview';
 import {FIELD_PARTS,uniformFieldPlan} from '../src/ui/field/theme';
 
@@ -142,7 +144,7 @@ it('applies only chosen parts inside .fit and clears stale choices on redraw',()
 it('keeps secondary SVG studies on view.skin regardless of the live plan',()=>{
   const {host,markup}=fixture();
   mountLive(host,'A',0,'all',0);
-  const view={area:8,skin:'C',scene:0,state:1} as const;
+  const view={area:10,skin:'C',scene:0,state:1} as const;
   paint(host,view,uniformFieldPlan('A'));
   expect(markup()).toBe('<slot></slot>');
   const reference=host.innerHTML.replaceAll(/Study\d+/g,'Study');
@@ -193,4 +195,51 @@ it('retains the real key labels, clothing availability and prototype debug contr
   const classic=fieldRight({...data,fn:false});
   expect(classic).toContain('切换皮肤 [P]');
   expect(classic).toContain('调试与传送面板 [F1]');
+});
+
+it.each(['base','A','C','E'] as const)('paints every live lower HUD and record state on all backgrounds for %s',skin=>{
+  const {host,markup,value,gauge,append}=fixture();
+  for(const scene of [0,1,2]) for(const state of [0,1,2,3]){
+    const view={skin,scene,state};
+    paint(host,{...view,area:8});
+    expect(markup()).toContain('data-focus="weapon"');
+    expect(markup()).toContain(previewWeaponDock(state));
+    expect(markup()).toContain(temperatureGauge());
+    expect(markup()).not.toContain('bag-shell');
+    paint(host,{...view,area:9});
+    expect(markup()).toContain('data-focus="temperature"');
+    expect(markup()).toContain(previewWeaponDock(1));
+    expect(markup()).toContain(temperatureGauge());
+    expect(value.textContent).toBe(['37.0°C →','34.9°C ↓','32.8°C ↓↓','35.4°C ↑↑'][state]);
+    expect(gauge.classList.toggle).toHaveBeenLastCalledWith('freezing',state===2);
+    paint(host,{...view,area:14});
+    expect(markup()).toContain('data-focus="records"');
+    expect(markup()).toContain('<div id="modal-root">'+recordPreview(state)+'</div>');
+    expect(markup()).toContain('class="modal-backdrop bag-shell"');
+    expect(markup().includes('data-field-skin=')).toBe(skin!=='base');
+    expect(markup()).not.toMatch(/NaN|undefined|onclick=/);
+  }
+  expect(host.attachShadow).toHaveBeenCalledOnce();
+  expect(append).not.toHaveBeenCalled();
+  expect(localStorage.getItem).not.toHaveBeenCalled();
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
+
+it('keeps adjacent choices independent across panorama, zoom and base comparison',()=>{
+  const current=fixture(), reference=fixture();
+  const plan={...uniformFieldPlan('base'),weapon:'C',quests:'A',saves:'E'} as const;
+  for(const area of ['all',8,9,14] as const){
+    const view={area,skin:'base',scene:1,state:1} as const;
+    paint(current.host,view,plan);
+    paint(reference.host,view,{...plan,weapon:'base'});
+    expect(current.markup()).toContain('data-field-weapon="C"');
+    expect(reference.markup()).not.toContain('data-field-weapon=');
+    for(const {markup} of [current,reference]){
+      expect(markup()).not.toContain('data-field-temperature=');
+      expect(markup()).toContain('data-field-quests="A"');
+      expect(markup()).toContain('data-field-saves="E"');
+      expect(markup()).toContain(previewWeaponDock(1));
+      expect(markup()).toContain(temperatureGauge());
+    }
+  }
 });

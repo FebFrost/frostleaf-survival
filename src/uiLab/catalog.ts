@@ -21,6 +21,10 @@ export const more = [
   [16,'功能与剧情','制作|公告|密码|剧情|商店|档案|旅程'],
 ] as const;
 export type Area = Focus | typeof more[number][0];
+export function isStudy(area:Area){
+  return typeof area==='number' && area!==8 && area!==9 && area!==14;
+}
+export const weaponFinishes={A:'暖白断线',C:'微金属刻度',E:'淡弧测绘'};
 export interface View { area:Area; skin:FieldSkin; state:number; scene:number }
 export function states(area:Area,scene=0) {
   if (typeof area==='number') return more.find(([id])=>id===area)![2].split('|');
@@ -38,5 +42,5 @@ export function start(search:string):View {
     (type && Object.hasOwn(routes,type)?routes[type]:more.find(([id])=>String(id)===type)?.[0]??'all');
   const scene=q.getAll('scene').length===1 ? Math.max(0,scenes.findIndex((_,i)=>String(i)===q.get('scene'))) : 0;
   const state=states(area,scene).findIndex((_,i)=>String(i)===q.get('state'));
-  return {area,skin:skin??'E',state:Math.max(0,state),scene};
+  return {area,skin:skin??'E',state:state<0&&area===12?3:Math.max(0,state),scene};
 }

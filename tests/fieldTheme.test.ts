@@ -5,6 +5,7 @@ vi.mock('../src/ui/field/upper.css?inline', () => ({ default: 'upper' }));
 vi.mock('../src/ui/field/messages.css?inline', () => ({ default: 'messages' }));
 vi.mock('../src/ui/field/pause.css?inline', () => ({ default: 'pause' }));
 vi.mock('../src/ui/field/surfaces.css?inline', () => ({ default: 'surfaces' }));
+vi.mock('../src/ui/field/records.css?inline', () => ({ default: 'records' }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,7 +37,7 @@ async function fixture(search = '', saved?: string) {
 
 it('imports CSS as inert text and keeps the sample page unmounted even on explicit writes', async () => {
   const f = await fixture();
-  expect(f.fieldCSS).toBe('upper\nmessages\npause\nsurfaces');
+  expect(f.fieldCSS).toBe('upper\nmessages\npause\nsurfaces\nrecords');
   expect(f.localStorage.getItem).not.toHaveBeenCalled();
   expect(f.values.size).toBe(1);
   expect(f.readFieldSkin()).toBe('base');

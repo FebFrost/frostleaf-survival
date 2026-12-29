@@ -1,6 +1,6 @@
 // Independent SVG studies. All distances are local to the corresponding HUD slot.
 const origins: Record<number,number[]> = {
-  4:[20,20], 5:[22,578], 6:[20,135], 7:[938,18], 8:[367,605], 9:[422,538],
+  4:[20,20], 5:[22,578], 6:[20,135], 7:[938,18],
 };
 const repeat = (n:number, draw:(i:number)=>string) => Array.from({length:n},(_,i)=>draw(i)).join('');
 const path = (d:string,fill:string,stroke='none',weight=1,opacity=1) =>
@@ -184,55 +184,6 @@ export function renderHud(id:number,style:string,state:number,prefix:string):str
       dial(225,105,89,.74)+mesh(225,105,24,28,-8)+mid(225,53,'北',14)+mid(225,169,'M',14);
     if(e) body=topo(13,35,295,126)+txt(23,30,name,22)+txt(294,28,'D1   15:00',16,ink,'end')+
       mesh(156,101,56,36,0)+ruler(16,160,285,30)+marker(30,190)+txt(52,196,note,17,col)+txt(225,195,'[M] 地图',16);
-  }
-  if(id===8){
-    const item=['axe','pistol','pistol','grenade'][s];
-    const name=['手斧','P45 战术手枪','P45 战术手枪','高爆手榴弹'][s];
-    const count=['近战','06','02','03'][s], reserve=['左键挥砍','/ 08   备弹 24','换弹中   62%','投掷准备'][s];
-    const num=s===3?'4':s===0?'1':'2';
-    const indicator=(x:number,y:number,w:number)=>s===0?repeat(3,i=>group(x+i*24,y,line('M0 10L10 0L20 10',accent,3))):
-      s===2?box(x,y,w,8,deep,4)+box(x,y,w*.62,8,accent,4):
-      s===3?repeat(3,i=>dot(x+7+i*22,y+4,6,accent)):
-      repeat(8,i=>group(x+w*i/8,y,path('M0 10V2L3 -2H6L9 2V10Z',i<6?accent:'none',accent)));
-    const slots=(x:number,y:number,step:number)=>['1','2','3','4'].map((n,i)=>group(x+i*step,y,
-      `<g data-slot="${n}" data-equipped="${n===num}">${dot(0,0,a?11:13,n===num?(c||d?accent:'#f6e8b7'):deep,n===num?ink:light,1.5)}
-        <text y="5" text-anchor="middle" font-weight="700" font-size="15" fill="${n===num?deep:'#fff'}">${n}</text></g>`)).join('');
-    if(a) body=paper(11,3,369,96)+art(item,38,7,87)+txt(138,41,name,20)+indicator(142,64,133)+
-      group(331,51,dot(0,0,32,'none',accent,2)+mid(0,9,count,24,accent),-9)+
-      paper(377,18,157,71)+txt(404,44,reserve,15)+slots(414,66,31);
-    if(b) body=slots(54,15,35)+glass(11,28,200,69)+glass(316,12,220,82)+txt(45,56,name,19)+indicator(45,69,121)+
-      path('M182 72L214 4H322L338 33L305 102H203Z',material,'white',2)+art(item,211,5,97)+
-      txt(351,62,count,29)+txt(418,58,reserve,14,accent);
-    if(c) body=radio(6,6,531,90)+art(item,24,14,75)+txt(110,44,name,20)+slots(126,68,34)+
-      line('M269 20V80','#797d56',2)+txt(290,61,count,34)+txt(380,45,reserve,17)+indicator(380,62,118);
-    if(d) body=leather(18,16,504,75)+slots(47,54,33)+dial(214,52,50,[.86,.75,.62,1][s])+art(item,180,18,68)+
-      txt(279,49,name,19)+txt(280,73,reserve,16,accent)+dot(469,52,37,deep,brass,4)+mid(469,61,count,26);
-    if(e) body=topo(24,13,492,74)+dot(75,50,44,'#e5f2eb',ink,1.5)+art(item,36,11,78)+
-      txt(136,46,name,22)+slots(148,68,34)+txt(296,65,count,32)+
-      txt(383,43,reserve,17)+indicator(402,60,109);
-  }
-  if(id===9){
-    // The displayed samples occupy the 30–37°C portion of the live 30–39°C scale.
-    const temp=[37,34,30,35.5][s], v=(temp-30)*.75/7;
-    const val=temp.toFixed(1)+'°C', label=['平稳','失温 ↓','冻伤','回暖 ↑'][s];
-    const col=s===2?warning:accent;
-    const scale=(x:number,y:number,w:number)=>{
-      const at=w*v;
-      return group(x,y,box(0,0,w,8,deep,4)+box(1,1,w*.75-1,6,'#80b3c9',3)+
-        box(w*.75,1,w*.25-1,6,'#d99764',3)+line(`M${w*.75} -5v18`,ink,1.5)+
-        group(at,0,path('M-6 -11H6L0 -2Z',col,light)+box(-2,-1,4,11,'white',1)));
-    };
-    if(a) body=paper(3,2,425,56)+txt(31,37,val,20,col)+scale(124,24,204)+
-      line('M350 10V49',ink)+mid(388,36,label,15,col);
-    if(b) body=glass(1,5,125,52)+txt(19,37,val,20,col)+
-      repeat(12,i=>group(127+i*17,0,path(`M0 45L8 ${27-i}H21L13 45Z`,i<v*12?(i<9?'#83c7e1':'#e0aa83'):'#d5e6eb','white')))+
-      group(127+204*v,0,path('M-6 5H6L0 15Z',ink,'white'))+glass(339,9,94,45)+mid(384,35,label,14,col);
-    if(c) body=radio(2,2,431,57)+icon(s===3?'fire':'snow',29,30,col,.85)+txt(46,38,val,18)+
-      strip(133,22,192,16,24,v,col)+ruler(133,40,190,16)+mid(374,36,label,16,col);
-    if(d) body=leather(16,8,415,46)+dial(33,31,29,v)+icon(s===3?'fire':'snow',33,31,col,.85)+
-      txt(74,37,val,18)+scale(164,28,166)+mid(378,37,label,15,col);
-    if(e) body=topo(6,4,422,49)+txt(11,36,val,21,col)+scale(108,24,236)+
-      ruler(108,34,236,20)+mid(389,36,label,16,col);
   }
   return `<g transform="translate(${x} ${y})" data-hud="${id}">${defs}${body}</g>`;
 }

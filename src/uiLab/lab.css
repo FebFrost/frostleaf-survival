@@ -65,6 +65,13 @@ button.swatch.A{color:#382918;background:linear-gradient(100deg,#fff7d540,#fff1c
 button.swatch.C{color:#fff0b9;background:linear-gradient(110deg,#1623164a,#151f13a6),url('/ui-skins/radio.png') center/cover #384633;text-shadow:0 1px 3px #0e1309}
 button.swatch.E{color:#163c40;background:repeating-radial-gradient(ellipse at 90% -28%,transparent 0 9px,#42767828 10px 11px,transparent 12px 17px),linear-gradient(110deg,#e0ede9,#99c6ca);border-radius:12px}
 .swatch[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
+/* Weapon options show the thin marks on the scene, without a material plate. */
+button.swatch.dock-sample{background:transparent;color:#f5eedb;position:relative;border-radius:2px}
+.dock-sample::after{content:"";position:absolute;inset:auto 7px 4px;height:6px;pointer-events:none}
+.dock-sample.A::after{border-bottom:2px dashed #f5eedb}
+.dock-sample.C::after{background:repeating-linear-gradient(90deg,#c9cabc 0 1px,transparent 1px 7px);border-bottom:1px solid #c9cabc}
+.dock-sample.E::after{border-bottom:1px solid #b4ece7;border-radius:50%}
+.dock-sample.E span{color:#cdf8f4}
 .swatch:hover{filter:brightness(1.08)}
 .actions{border-top:1px solid var(--line);padding-top:14px}
 .actions p{font-size:12px;color:var(--muted);line-height:1.7}
@@ -132,10 +139,12 @@ output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%
 .directory-head span{font-size:12px;color:var(--muted)}
 .directory-head a{margin-left:auto;color:var(--gold)}
 .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:5px;max-height:42dvh;overflow:auto;padding:4px}
-.part-row{background:#17292d;border:1px solid var(--line);padding:3px}
+.part-row{background:#17292d;border:1px solid var(--line);padding:3px;min-height:54px}
 .part-row button,.scopes button,.bulk button,.local button,.confirm button{font-size:12px;padding:6px 8px;border-color:var(--line)}
-.part-row button:first-child{flex:1;justify-content:start;border-color:transparent}
-.part-row button[aria-pressed=true],.adopt[aria-pressed=true]{background:var(--glow);color:#153328;font-weight:700}
+.part-row button:first-child{flex:1;align-items:flex-start;flex-direction:column;gap:1px;border-color:transparent}
+.part-row small{color:var(--gold);font-size:11px}
+.directory-head a+a{margin-left:0}
+.part-row button[aria-pressed=true],.adopt[aria-pressed=true],.local button[data-action=reset][aria-pressed=true]{background:var(--glow);color:#153328;font-weight:700;opacity:1}
 .scopes{margin-top:10px;gap:6px}
 .scopes b{color:var(--gold);font-family:var(--font-mono)}
 .option{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:6px}
@@ -169,6 +178,8 @@ aside h2{font-size:14px;letter-spacing:0}
   .actions p{margin:0}
 }
 @media(max-width:560px){
+  .option .dock-sample span{font-size:12px}
+  .option .dock-sample{padding-bottom:6px}
   .option .swatch{gap:1px}
   .option .swatch b{padding:0;font-size:19px}
   .status{flex-direction:column;gap:2px;font-size:11px;padding:4px 7px}

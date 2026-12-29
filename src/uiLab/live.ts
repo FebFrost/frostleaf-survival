@@ -7,13 +7,15 @@ import {
   fieldLeft, fieldRight, healthSilhouette, iconCSS, miniTile,
   objectiveCard, questNotification, pausePanel, toastItem,
 } from '../ui/field/fragments';
+import { recordPreview, recordStyles } from './records';
+import { previewWeaponDock } from '../ui/field/weaponDock';
 import { renderScene } from './scenes';
 import { temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
 import { createSurvival } from '../firstNight/survival';
 import { ZONE_DEFS, ZONE_LIST } from '../data/zones';
 
 // Resolve the game's :root variables locally, without styling the lab itself.
-const styles = [base.replace(':root',':host').replaceAll(':hover:not(:disabled)',':is(:hover,.is-selected):not(:disabled)'),extras,effects,fieldCSS,iconCSS,`
+const styles = [base.replace(':root',':host').replaceAll(':hover:not(:disabled)',':is(:hover,.is-selected):not(:disabled)'),extras,effects,recordStyles,fieldCSS,iconCSS,`
   .frame { position:absolute; inset:0; overflow:hidden; container-type:size; pointer-events:none; }
   .fit { width:1280px; height:720px; position:absolute; left:50%; top:50%;
     transform:translate(-50%,-50%) scale(min(tan(atan2(100cqw,1280px)),tan(atan2(100cqh,720px))));
@@ -26,6 +28,9 @@ const styles = [base.replace(':root',':host').replaceAll(':hover:not(:disabled)'
   [data-focus=left] #game-stage { transform-origin:left top; transform:scale(1.35); }
   [data-focus=right] #game-stage { transform-origin:right top; transform:scale(1.35); }
   [data-focus=toast] #game-stage { transform-origin:center top; transform:scale(1.65); }
+  /* Keep the complete frost label, meter and weapon in one 16:9 crop. */
+  :is([data-focus=weapon],[data-focus=temperature]) #game-stage { transform-origin:center bottom; transform:scale(2.08); }
+  :is([data-focus=weapon],[data-focus=temperature]) #hud-root > :not(.night-dock-layer) { visibility:hidden; }
   [data-focus=toast] :is(.hud-top-left,.hud-top-right) { visibility:hidden; }
 `].join('\n');
 
@@ -50,20 +55,17 @@ function railAtlas(current:string) {
   return `<svg width="196" height="82" viewBox="0 0 196 82">${edges.join('')}${tiles.join('')}</svg>`;
 }
 
-function dock(rail:boolean) {
+function dock(rail:boolean,state:number) {
   return `<div class="night-dock-layer"><div class="hud-bottom-compact">
     ${rail?'':temperatureGauge()}
-    <div class="weapon-carousel-stage"><div class="weapon-ghost"></div>
-      <div class="active-weapon-dock" id="active-weapon-dock">
-        <div class="active-weapon-icon-wrap"><span class="active-slot-num">2</span><img src="./assets/ui/pistol.png" alt=""></div>
-        <div class="active-weapon-meta"><div class="ammo-top-line">
-          <div><span class="ammo-mag chroma-hud">8</span><span class="ammo-res">/ 24</span></div>
-          <span class="night-ammo">手枪弹</span></div>
-          <div class="ammo-pips">${'<span class="ammo-pip"></span>'.repeat(8)}</div>
-        </div>
-      </div><div class="weapon-ghost"></div>
-    </div></div></div>`;
+    ${previewWeaponDock(state)}
+  </div></div>`;
 }
+
+const temperatures = [
+  {temperature:37,trend:0}, {temperature:34.9,trend:-1},
+  {temperature:32.8,trend:-2}, {temperature:35.4,trend:2},
+] as const;
 
 function sceneArt(scene:number,state:number,highway:boolean) {
   if (!highway) return renderScene(scene,'live-',0,state);
@@ -76,9 +78,10 @@ function sceneArt(scene:number,state:number,highway:boolean) {
 
 export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number,focus:string,state:number):void {
   const root = host.shadowRoot ?? host.attachShadow({mode:'open'});
-  const mode = ['left','right','pause','toast'].includes(focus) ? focus : 'all';
+  const mode = ['left','right','pause','toast','weapon','temperature','records'].includes(focus) ? focus : 'all';
   const selection = [0,1,2,3].includes(state) ? state : 0;
-  const s = mode==='pause' ? 0 : selection;
+  const bottom = mode==='weapon' || mode==='temperature';
+  const s = mode==='pause' || mode==='records' || bottom ? 0 : selection;
   const backdrop = [0,1,2].includes(scene) ? scene : 0;
   const indoor = backdrop===1;
   const stairs = indoor && s===2;
@@ -110,17 +113,18 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
       <div id="game-stage">
         <svg viewBox="0 0 1280 720">${sceneArt(backdrop,s,highway)}</svg>
         ${bedCue}
-        <div id="hud-root" class="${rail?'':'night-hud'}">${left}${healthSilhouette(hp,100,hp,hp+9,1,false)}${right}${dock(rail)}</div>
+        <div id="hud-root" class="${rail?'':'night-hud'}">${left}${healthSilhouette(hp,100,hp,hp+9,1,false)}${right}${dock(rail,mode==='weapon'?selection:1)}</div>
         <div id="toast-root"></div>
-        <div id="modal-root">${mode==='pause'?pausePanel(true):''}</div>
+        <div id="modal-root">${mode==='pause'?pausePanel(true):mode==='records'?recordPreview(selection):''}</div>
       </div>
     </div></div>`;
   if (!rail) updateTemperature(root.querySelector<HTMLElement>('#hud-root')!,{
-    ...createSurvival(), temperature:danger?32.8:indoor?36.8:36.2, trend:danger?-2:indoor?1:-1,
+    ...createSurvival(), ...(mode==='temperature' ? temperatures[selection] :
+      {temperature:danger?32.8:indoor?36.8:36.2, trend:danger?-2:indoor?1:-1}),
   });
   if (mode==='pause') {
     root.querySelectorAll('.field-pause .tac-btn')[selection].classList.add('is-selected');
-  } else {
+  } else if (!bottom && mode!=='records') {
     const stack = root.querySelector('#toast-root')!;
     const arrival = '进入区域 · '+name;
     const messages = [

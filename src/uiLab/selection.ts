@@ -19,6 +19,16 @@ export function targets(area:Area,state:number):readonly FieldPart[] {
   const list=map[area];
   return typeof area==='number'?[list[state]??list[0]]:list;
 }
+export function areaPriority(area:Area,order:readonly FieldPart[]) {
+  const index=order.findIndex(p=>map[area].includes(p));
+  return index<0?order.length:index;
+}
+export function firstState(area:Area,order:readonly FieldPart[]){
+  if(area===12)return 3;
+  if(typeof area!=='number')return 0;
+  const next=order.find(p=>map[area].includes(p));
+  return next?map[area].indexOf(next):0;
+}
 export function locate(part:FieldPart):Pick<View,'area'|'state'> {
   if(part==='danger') return {area:12,state:3};
   for(const [area] of [...areas,...more]){

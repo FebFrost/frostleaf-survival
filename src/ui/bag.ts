@@ -39,6 +39,22 @@ export interface BagModel {
 const text = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const key = (name:string) => '<kbd>'+text(name)+'</kbd>';
 
+export function bagPanel(tab:Tab, stats:BagModel['stats'], body:string) {
+  return `<div class="modal-box" data-page="${tab}">
+      <div class="modal-header">
+        <div class="modal-tabs">${(Object.keys(tabs) as Tab[]).map((id,i)=>
+          `<button class="tab-btn ${id===tab?'active':''}" data-tab="${id}">${key('F'+(i+2))}${tabs[id]}</button>`).join('')}</div>
+        <div class="bag-stats">${stats.map(s=>glyph(s.icon)+text(s.value)).join('')}</div>
+        <button class="modal-close" id="btn-modal-close" aria-label="Tab 返回游戏" aria-keyshortcuts="Tab">
+          ${key('TAB')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path d="M9 5 3 11l6 6M4 11h11a5 5 0 0 1 5 5v3"/>
+          </svg>返回
+        </button>
+      </div>
+      <div class="modal-body">${body}</div>
+    </div>`;
+}
+
 export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   const shell = document.createElement('div');
   shell.className = 'modal-backdrop bag-shell';
@@ -145,19 +161,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     if (!root.contains(shell)) return;
     const scroller = tab==='bag'?'.bag-grid':'.modal-body';
     const y = reset ? 0 : shell.querySelector(scroller)?.scrollTop ?? 0;
-    shell.innerHTML = `<div class="modal-box" data-page="${tab}">
-      <div class="modal-header">
-        <div class="modal-tabs">${(Object.keys(tabs) as Tab[]).map((id,i)=>
-          `<button class="tab-btn ${id===tab?'active':''}" data-tab="${id}">${key('F'+(i+2))}${tabs[id]}</button>`).join('')}</div>
-        <div class="bag-stats">${model.stats.map(s=>glyph(s.icon)+text(s.value)).join('')}</div>
-        <button class="modal-close" id="btn-modal-close" aria-label="Tab 返回游戏" aria-keyshortcuts="Tab">
-          ${key('TAB')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-            <path d="M9 5 3 11l6 6M4 11h11a5 5 0 0 1 5 5v3"/>
-          </svg>返回
-        </button>
-      </div>
-      <div class="modal-body">${tab==='bag'?inventory():model.pages?.[tab]()??''}</div>
-    </div>`;
+    shell.innerHTML = bagPanel(tab, model.stats, tab==='bag' ? inventory() : model.pages?.[tab]() ?? '');
     const pane = shell.querySelector<HTMLElement>(scroller)!;
     pane.scrollTop = y;
     const cell = pane.querySelector<HTMLElement>('[aria-pressed=true]');

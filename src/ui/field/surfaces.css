@@ -307,83 +307,63 @@
   & .fn-atlas .map-node-card.current { box-shadow: inset 0 0 0 3px #12252d, inset 0 0 0 4px #bbebdd6b; }
 }
 
+/* Keep the original carousel footprint and translucent backing. Only the
+   edge treatment, ink and magazine ticks vary between instruments. */
 [data-field-weapon="A"] #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
-  --fs-hot: #7c3014;
-  --fs-rail: #36281d;
-  --fs-muted: #403425;
-  --fs-dark: #30291f;
-  --fs-light: #f7e7c8;
-  --fs-empty: #4d35284a;
-
+  --fs-hot: #ffdca6;
+  --fs-rail: #fff4df;
   & :is(.active-weapon-dock,.micro-pill) {
-    background: linear-gradient(109deg,transparent 58%,#72472540 59%,#fff1cfab 60%,transparent 61%),
-      url('/ui-skins/paper.png') center / cover #e0c8a0;
-    border-color: #735637;
-    border-bottom-style: dashed;
-    box-shadow: 1px 2px #c9b386, 1px 3px 5px #10120db0;
+    background:
+      repeating-linear-gradient(90deg,#ffedcdbd 0 9px,transparent 9px 13px,#ffedcda3 13px 16px,transparent 16px 19px) left bottom / 100% 1px no-repeat,
+      linear-gradient(174deg,#281e1208,#251c1266 62%,#37291691);
+    border-color: transparent;
+    border-left-color: #f4dfb4cc;
+    box-shadow: inset 0 -2px #32251b50;
   }
-  & .active-weapon-dock {
-    background: linear-gradient(90deg,#332f26ee 0 49px,transparent 49px),
-      radial-gradient(circle at 50px 50%,#372d1e 2px,transparent 2.5px) left / 100% 9px repeat-y,
-      url('/ui-skins/paper.png') center / cover #e2ccad;
-  }
+  & .active-weapon-icon-wrap { box-shadow: 1px 0 #f6dfb05e; }
 }
 [data-field-weapon="C"] #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
-  --fs-hot: #ffce76;
-  --fs-rail: #fff0bb;
-  --fs-muted: #e8e6cb;
-  --fs-dark: #151b11;
-  --fs-light: #ffda8f;
-  --fs-empty: #d7dbaf42;
-
+  --fs-hot: #ffd481;
+  --fs-rail: #fff6d9;
   & :is(.active-weapon-dock,.micro-pill) {
-    background: linear-gradient(#11180836,#0a0c05a6), url('/ui-skins/radio.png') center / cover #39402b;
-    box-shadow: inset 0 0 0 1px #a1a584a1, inset 0 0 0 3px #141906b0, 0 2px 4px #070b0699;
-    border-color: #232715;
-    border-radius: 6px;
+    background:
+      repeating-linear-gradient(90deg,#e4e8ceba 0 1px,transparent 1px 24px) center bottom / 94% 4px no-repeat,
+      repeating-linear-gradient(90deg,#d8dec488 0 1px,transparent 1px 6px) center bottom / 94% 2px no-repeat,
+      linear-gradient(180deg,#11160e0a,#141a126e 56%,#121a119c);
+    border-bottom-color: #bfc8a882;
+    border-left-color: #f1c278ce;
+    box-shadow: 0 1px #1318098c;
   }
   & .ammo-pip:not(.empty) { box-shadow: 0 0 3px #ffc25782; }
 }
 [data-field-weapon="E"] #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
-  --fs-hot: #aaf2df;
+  --fs-hot: #adf3e5;
   --fs-rail: #f3ffff;
-  --fs-muted: #daeff9;
-  --fs-dark: #112b34;
-  --fs-light: #bcf5e9;
-  --fs-empty: #cce9f044;
-
   & :is(.active-weapon-dock,.micro-pill) {
     background:
-      repeating-radial-gradient(ellipse at 18% 117%,transparent 0 9px,#bbf8fe1f 10px,transparent 11px 15px),
-      linear-gradient(110deg,#264552f7,#10222fef);
-    border-color: #bddce5a6;
-    border-radius: 15px;
-    box-shadow: 0 2px 4px #07192566, inset 0 0 0 1px #dcf6ff4a;
+      radial-gradient(ellipse 41px 30px at 7px 100%,transparent 78%,#c5ffff77 79% 81%,transparent 82% 94%,#c5ffff52 95% 97%,transparent 98%) left bottom / 50px 100% no-repeat,
+      linear-gradient(175deg,#12263108,#0c212b66 58%,#0c222e91);
+    border-radius: 12px;
+    border-left-color: #cbf6f77d;
+    border-bottom-color: #c6f5ff82;
   }
   & .ammo-pip { border-radius: 2px; }
 }
 :is([data-field-weapon="A"],[data-field-weapon="C"],[data-field-weapon="E"]) #hud-root .hud-bottom-compact > :is(.weapon-carousel-stage,.micro-consumables) {
-  & :is(.ammo-mag,.night-stock,.night-ammo,.micro-pill .c) {
-    color: var(--fs-rail);
-    text-shadow: none;
+  & :is(.active-weapon-meta,.micro-pill,.active-slot-num) {
+    text-shadow: 0 1px 2px #080d11, 0 0 4px #080d11;
   }
-  & :is(.ammo-res,.micro-pill .k) { color: var(--fs-muted); }
-  & .active-slot-num:not(:empty) {
-    color: var(--fs-light);
-    background: var(--fs-dark);
-    text-shadow: none;
-  }
-  & .ammo-pip { background: var(--fs-hot); }
-  & .ammo-pip.empty { background: var(--fs-empty); }
-  & .active-weapon-meta > .chroma-hud {
+  & :is(.ammo-mag,.night-stock,.night-ammo,.micro-pill .c), & .active-weapon-meta .chroma-hud {
     color: var(--fs-rail) !important;
-    text-shadow: none;
+    text-shadow: inherit;
   }
-  & .active-weapon-meta [style*="#ff4754"] { color: var(--fs-hot) !important; }
-  & .micro-pill:hover { outline: 2px solid var(--fs-hot); }
-}
-[data-field-weapon="A"] #hud-root .hud-bottom-compact .ammo-top-line [style*="#f5c445"] {
-  color: #77350b !important;
+  & .ammo-res { color: var(--fs-rail); }
+  & :is(.micro-pill .k,.active-slot-num:not(:empty),.ammo-label,.ammo-label.loading .night-ammo) {
+    color: var(--fs-hot) !important;
+  }
+  & .ammo-pip { background: var(--fs-hot); box-shadow: 0 0 1px #101416; }
+  & .ammo-pip.empty { background: #e7f1f449; }
+  & .micro-pill:hover { outline: 1px solid var(--fs-hot); }
 }
 
 /* Only the backing plate beneath the temperature gauge is themed. Its

@@ -83,6 +83,14 @@ function quests(w: FirstNightWorld) {
   const { flags, home, stage } = w.night;
   const finished = tutorialFinished(w.night);
   const detail = finished ? '第一夜已结束，可以自由探索。' : w.hint.replace(/ \(\d+\/\d+\)$/, '');
+  return questRecords({flags,stage,finished,detail,zone:w.getZone().name,objective:w.objective,
+    home:home && w.zones[home.zoneId].name});
+}
+
+export function questRecords({flags,stage,finished,detail,zone,objective,home}:{
+  flags:Record<string,boolean>; stage:FirstNightWorld['night']['stage']; finished:boolean;
+  detail:string; zone:string; objective:string; home:string|null;
+}) {
   const supplies = (['food','medicine','coat'] as const)
     .map(id => (flags['got_' + id] ? '✓ ' : '○ ') + names[id]).join('　');
   const row = (title: string, detail: string, status: string, done: boolean) =>
@@ -92,11 +100,31 @@ function quests(w: FirstNightWorld) {
       <span class="night-progress">${done ? '✓ ' : ''}${escape(status)}</span>
     </div>`;
   return `<div class="quest-list night-records">
-    ${row('第一夜 · ' + w.getZone().name, detail, w.objective, finished)}
+    ${row('第一夜 · ' + zone, detail, objective, finished)}
     ${row('收集物资', supplies, stage === 'collect' ? '进行中' : '已集齐', stage !== 'collect')}
-    ${row('设立第一个家', home ? w.zones[home.zoneId].name : '进入雪原空屋，在闪光的终端设家。', home ? '已设立' : '待设立', !!home)}
+    ${row('设立第一个家', home ?? '进入雪原空屋，在闪光的终端设家。', home ? '已设立' : '待设立', !!home)}
     ${row('睡到次日清晨', finished ? '已度过第一夜。' : '安家后走到家里的床边，休息至次日 06:00。', finished ? '已完成' : home ? '去床边' : '待安家', finished)}
   </div>`;
+}
+
+export function saveRecords(info:FirstNightWorld['saveInfo'], focus:NightSlot, pending?:NightManualSlot,
+  message='', failed=false) {
+  return `<div class="night-records night-slots">${NIGHT_SLOTS.map((slot,i) => {
+    const data = info(slot), auto = slot === 'auto', asking = slot === pending;
+    const title = auto ? '自动存档' : '手动存档 0'+(i+1);
+    const action = (id:string,label:string,primary=false) =>
+      `<button class="mini-btn" data-${id}-night="${slot}" aria-label="${title} · ${label}"
+        ${primary && focus === slot ? 'data-save-focus' : ''}>${label}</button>`;
+    return `<div class="save-card" data-night-slot="${slot}">
+      <strong>${title}</strong>
+      <div class="night-slot-info">${data ? escape(data.zoneName) +
+        `<small>${escape(data.savedAt)}　#${data.seed}</small>` : '— 空 —'}</div>
+      <span role="status" class="${failed || asking ? 'warning' : ''}">${asking ? '覆盖原存档？' : focus === slot ? message : ''}</span>
+      <div class="night-slot-actions">${asking
+        ? action('cancel','取消',true) + action('confirm','确认覆盖')
+        : (auto ? '' : action('save','保存',true)) + (data ? action('load','读取',auto) : '')}</div>
+    </div>`;
+  }).join('')}</div>`;
 }
 
 function savePage(w:FirstNightWorld, load:(slot:NightSlot)=>boolean) {
@@ -132,22 +160,7 @@ function savePage(w:FirstNightWorld, load:(slot:NightSlot)=>boolean) {
     message = failed ? '保存失败，请稍后重试' : '已保存';
   }
   function saves() {
-    return `<div class="night-records night-slots">${NIGHT_SLOTS.map((slot,i) => {
-      const data = w.saveInfo(slot), auto = slot === 'auto', asking = slot === pending;
-      const title = auto ? '自动存档' : '手动存档 0'+(i+1);
-      const action = (id:string,label:string,primary=false) =>
-        `<button class="mini-btn" data-${id}-night="${slot}" aria-label="${title} · ${label}"
-          ${primary && focus === slot ? 'data-save-focus' : ''}>${label}</button>`;
-      return `<div class="save-card" data-night-slot="${slot}">
-        <strong>${title}</strong>
-        <div class="night-slot-info">${data ? escape(data.zoneName) +
-          `<small>${escape(data.savedAt)}　#${data.seed}</small>` : '— 空 —'}</div>
-        <span role="status" class="${failed || asking ? 'warning' : ''}">${asking ? '覆盖原存档？' : focus === slot ? message : ''}</span>
-        <div class="night-slot-actions">${asking
-          ? action('cancel','取消',true) + action('confirm','确认覆盖')
-          : (auto ? '' : action('save','保存',true)) + (data ? action('load','读取',auto) : '')}</div>
-      </div>`;
-    }).join('')}</div>`;
+    return saveRecords(slot=>w.saveInfo(slot),focus,pending,message,failed);
   }
   return { saves, onClick, onTab:reset };
 }

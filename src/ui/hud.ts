@@ -22,6 +22,7 @@ import { preloadWeaponIcons } from './weaponIcons';
 import { dawnCountdown, nightDock, nightIcon, survivalNotice, temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
 import { ItemFeed } from '../firstNight/itemFeed';
 import { AMMO_NAMES } from '../firstNight/combat';
+import { weaponDock } from './field/weaponDock';
 import { mountBag } from './bag';
 import { mountNightBag } from '../firstNight/nightBag';
 import { classicBag } from './classicBag';
@@ -686,46 +687,10 @@ export class HudController {
     // Active-weapon compact showcase with adjacent ghost previews
     const prevSlot = ((((p.weaponSlot - 2) % 4) + 4) % 4 + 1) as 1 | 2 | 3 | 4;
     const nextSlot = (((p.weaponSlot % 4) + 4) % 4 + 1) as 1 | 2 | 3 | 4;
-
-    let weaponMetaHtml = '';
-    if (dock?.id === 'grenade') {
-      weaponMetaHtml = `<div class="active-weapon-meta">
-        <div class="night-stock"><span>${dock.name}</span>
-          <strong class="chroma-hud">×${dock.grenades}</strong></div>
-      </div>`;
-    } else if (w.type === 'ranged' && w.magSize) {
-      const pipsCount = Math.min(w.magSize, 30);
-      let pips = '';
-      for (let i = 0; i < pipsCount; i++) {
-        pips += `<span class="ammo-pip ${i < mag ? '' : 'empty'}"></span>`;
-      }
-      weaponMetaHtml = `
-        <div class="active-weapon-meta">
-          <div class="ammo-top-line">
-            <div><span class="ammo-mag chroma-hud">${mag}</span><span class="ammo-res">/ ${reserve}</span></div>
-            <span style="font-family:var(--font-mono);font-size:10px;color:${p.reloading ? '#f5c445' : '#ff4754'};font-weight:800;">${dock && w.ammoId
-              ? `<span class="night-ammo">${p.reloading ? '装填中' : AMMO_NAMES[w.ammoId]}</span>`
-              : p.reloading ? 'RELOAD' : w.id.toUpperCase()}</span>
-          </div>
-          <div class="ammo-pips">${pips}</div>
-        </div>
-      `;
-    } else {
-      weaponMetaHtml = `
-        <div class="active-weapon-meta" style="min-width:86px;">
-          <div class="chroma-hud" style="font-family:var(--font-display);font-size:14px;font-weight:900;color:#ffffff;line-height:1.1;letter-spacing:0.6px;">${dock?.name ?? w.name}</div>
-          <div style="font-family:var(--font-mono);font-size:9.5px;color:#ff4754;letter-spacing:0.8px;">${dock ? dock.id ? '近战' : '贴近 · 左键出拳' : w.id === 'crowbar' ? '// MELEE · PRY' : '// MELEE · CLEAVE'}</div>
-        </div>
-      `;
-    }
-
     const clockIcon = zone.zoneType === 'indoor' ? 'indoor' : night ? 'moon' : 'sun';
     const mapSvg = this.buildMiniMapSvg();
     this.hudRoot.classList.toggle('night-hud', !!fn);
     const switching = ghostsVis && (!fn || this.displayedPop !== this.weaponPopCounter);
-    const side = (label:string) => dock && dock.next !== dock.id
-      ? `<button type="button" class="weapon-ghost night-cycle ${ghostsVis ? 'visible' : ''}" aria-label="${label}"></button>`
-      : `<div class="weapon-ghost ${ghostsVis ? 'visible' : ''}"></div>`;
     this.displayedPop = this.weaponPopCounter;
 
     this.hudRoot.innerHTML = `
@@ -742,16 +707,14 @@ export class HudController {
       ${fn ? '<div class="night-dock-layer">' : ''}
       <div class="hud-bottom-compact">
         ${fn ? temperatureGauge() : ''}
-        <div class="weapon-carousel-stage">
-          ${side('上一件武器')}
-          <div class="active-weapon-dock ${switching ? 'switching' : ''}${dock && !dock.id ? ' night-unarmed' : ''}${dock?.id === 'grenade' ? ' night-grenade' : ''}" id="active-weapon-dock" title="鼠标滚轮或 ${weaponKeys()} 切换武器${fn ? ' · 空槽徒手' : ''}">
-            <div class="active-weapon-icon-wrap">
-              <span class="active-slot-num">${dock?.slotLabel ?? keyLabel(`Digit${p.weaponSlot}`)}</span>
-            </div>
-            ${weaponMetaHtml}
-          </div>
-          ${side('下一件武器')}
-        </div>
+        ${weaponDock({
+          weapon:dock && (!dock.id || dock.id==='grenade') ? null : w,
+          name:dock?.name ?? w.name, slot:dock?.slotLabel ?? keyLabel(`Digit${p.weaponSlot}`),
+          mag, reserve, reloading:p.reloading, ammo:dock && w.ammoId ? AMMO_NAMES[w.ammoId] : undefined,
+          grenades:dock?.id==='grenade' ? dock.grenades : undefined,
+          cycle:!!dock && dock.next!==dock.id, ghosts:ghostsVis, switching,
+          title:`鼠标滚轮或 ${weaponKeys()} 切换武器${fn ? ' · 空槽徒手' : ''}`,
+        })}
         ${fn ? '' : `<div class="micro-consumables">
           <div class="micro-pill" id="btn-quick-grenade" title="高爆手榴弹 [${keyLabel('KeyQ')}]">
             <span class="k">${keyLabel('KeyQ')}</span><img src="./assets/ui/grenade.png" alt="${keyLabel('KeyQ')}" /><span class="c">${grenCnt}</span>

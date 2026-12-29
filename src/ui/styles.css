@@ -440,7 +440,7 @@ body {
   color: #f8fbff;
 }
 
-/* JK-05: enlarge only the masked artwork. The readout and hit shake stay independent. */
+/* JK-05: keep mask sizing and hit shake independent from the readout. */
 .hud-bottom-left {
   --hp-size: 177px;
   position: absolute;
@@ -450,7 +450,7 @@ body {
   pointer-events: none;
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: 0;
   transform-origin: left bottom;
 }
 
@@ -578,13 +578,17 @@ body {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  padding-bottom: 4px;
+  /* The head/neck reaches x=116 in the 177px mask. Allow for the
+     italic numeral's side bearing, not the transparent square edge. */
+  margin-left: calc(var(--hp-size) * -.2);
+  align-self: flex-start;
+  padding-top: 10px;
   line-height: 1;
 }
 
 .hp-sil-cur {
   font-family: var(--font-display);
-  font-size: 58px;
+  font-size: 87px;
   font-weight: 800;
   font-style: italic;
   color: #ffffff;
@@ -630,16 +634,24 @@ body {
 }
 
 .hp-sil-max-prefix {
-  font-size: 12px;
+  font-size: 18px;
   letter-spacing: 0.14em;
   color: rgba(255, 110, 120, 0.96);
   font-weight: 700;
 }
 
 .hp-sil-max-val {
-  font-size: 18px;
+  font-size: 27px;
   font-weight: 600;
   letter-spacing: 0.04em;
+}
+
+/* Match the original journey's smaller mask beside its two supply buttons. */
+:root #hud-root:not(.night-hud) .hp-sil-cur {
+  font-size: min(87px, var(--hp-size) * .5);
+}
+:root #hud-root:not(.night-hud) .hp-sil-max-val {
+  font-size: min(27px, var(--hp-size) * .16);
 }
 
 /* ── Left Quest Notification (10s Ring -> Hover X -> Borderless Pill) ─── */

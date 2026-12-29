@@ -3,6 +3,7 @@ import upper from './upper.css?inline';
 import messages from './messages.css?inline';
 import pause from './pause.css?inline';
 import surfaces from './surfaces.css?inline';
+import records from './records.css?inline';
 
 export type FieldSkin = 'A' | 'C' | 'E' | 'base';
 // The mix1 encoding uses this order. Change the version before reordering.
@@ -13,7 +14,7 @@ export const FIELD_PARTS = Object.freeze([
 ] as const);
 export type FieldPart = typeof FIELD_PARTS[number];
 export type FieldPlan = Record<FieldPart, FieldSkin>;
-export const fieldCSS = [upper, messages, pause, surfaces].join('\n');
+export const fieldCSS = [upper, messages, pause, surfaces, records].join('\n');
 
 const key = 'frostleaf.field-skin.v1';
 const attribute = 'data-field-skin';

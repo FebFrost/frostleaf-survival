@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { fieldAttributes, uniformFieldPlan } from '../src/ui/field/theme';
 import hud from '../src/ui/hud.ts?raw';
+import dock from '../src/ui/field/weaponDock.ts?raw';
 import bag from '../src/ui/bag.ts?raw';
 import rail from '../src/ui/whiteLine.ts?raw';
 import map from '../src/firstNight/uiMap.ts?raw';
@@ -62,6 +63,14 @@ it('keeps the weapon variables off the temperature gauge for every pairing', () 
   expect(source).not.toMatch(/\.thermo-(value|track|cursor)/);
 });
 
+it('keeps weapon edges translucent and inherits the original carousel dimensions', () => {
+  const weapon = source.slice(source.indexOf('[data-field-weapon="A"]'), source.indexOf('/* Only the backing'));
+  expect(weapon).toContain('.active-weapon-dock');
+  expect(weapon).not.toMatch(/url\(|(?:^|\s)(?:width|height|padding|margin|transform|font):/m);
+  expect(weapon).toContain('repeating-linear-gradient');
+  expect(weapon).toContain('radial-gradient');
+});
+
 it('keeps both textures and the survey contours in the game stylesheet', () => {
   expect(source).toContain('/ui-skins/paper.png');
   expect(source).toContain('/ui-skins/radio.png');
@@ -70,7 +79,8 @@ it('keeps both textures and the survey contours in the game stylesheet', () => {
 
 it('targets the live dialog, map and equipment class names', () => {
   for (const [markup, classes] of [
-    [hud, ['modal-body','modal-title','passcode-input','recipe-row','cost-ok','cost-bad','active-weapon-dock','ammo-pip','night-stock']],
+    [hud, ['modal-body','modal-title','passcode-input','recipe-row','cost-ok','cost-bad']],
+    [dock, ['active-weapon-dock','ammo-pip','night-stock']],
     [rail, ['line-choices','line-dialogue','line-band','rail-map']],
     [map, ['fn-atlas','fn-location','map-node-card','fn-room']],
   ] as const) {

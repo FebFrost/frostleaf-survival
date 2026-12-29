@@ -1,0 +1,47 @@
+/* Only the open record page owns its material. Keep the shared tabs, stats,
+   close control and item grid in their original palette. */
+[data-field-quests="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"],
+[data-field-saves="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] {
+  border-color:#b99b71;
+  border-radius:3px 9px 3px 6px;
+  box-shadow:0 2px #8f704a, 2px 5px #ceb389, 3px 7px #59422d, 0 19px 46px #090706b3;
+
+  & > .modal-body {
+    --fs-text:#291e13;
+    --fs-key:#71260e;
+    --fs-note:#48341e;
+    --fs-edge:#69432196;
+    --fs-tile:#fff5d92e;
+    --fs-control:#f8e7c394;
+    --fs-selected:#fff2c8c9;
+    color:var(--fs-text);
+    /* The shared surfaces rules use a high-specificity list of panels.
+       Keep one paper sheet under both the classic grid and the night rows. */
+    background:
+      radial-gradient(circle at 50% 50%,#322719 0 2px,#796444 2.4px,#fff3ce 3.4px,transparent 4px)
+        left center / 14px 28px repeat-y,
+      linear-gradient(90deg,transparent 14px,#80351c55 14px 15px,transparent 15px),
+      linear-gradient(94deg,transparent 48%,#54280d33 49.8%,#fff7da78 50%,transparent 51%),
+      linear-gradient(174deg,transparent 64%,#5f371635 65%,#fff5ce73 65.3%,transparent 66.5%),
+      repeating-linear-gradient(transparent 0 27px,#573a2014 27px 28px),
+      url('/ui-skins/paper.png') center / 100% 100% no-repeat #dfc9a3 !important;
+    box-shadow:inset 0 0 18px #66381559;
+    border-radius:0;
+    scrollbar-color:#795d39 #d8bd8c;
+  }
+  & > .modal-body :is(.recipe-row,.save-card) {
+    background:var(--fs-tile) !important;
+    border:1px dashed var(--fs-edge);
+    text-shadow:0 1px #fff7dc80;
+  }
+  & > .modal-body .night-records .recipe-row:first-child,
+  & > .modal-body .save-card:focus-within {
+    border-left:3px solid var(--fs-key);
+    background:var(--fs-selected) !important;
+  }
+  & > .modal-body .night-progress {
+    color:var(--fs-key);
+    border-bottom:1px solid currentColor;
+  }
+  & > .modal-body .night-slot-actions .mini-btn { text-shadow:none; }
+}

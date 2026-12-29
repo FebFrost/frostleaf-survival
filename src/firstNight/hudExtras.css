@@ -107,7 +107,7 @@
 @container (width < 790px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.69; }
   .night-hud .hud-bottom-left {
-    scale:.69; left:8px; bottom:8px; gap:6px;
+    scale:.69; left:8px; bottom:8px;
     --hp-size:min(177px, 65cqw - 245px);
   }
   .night-hud .stair-hud .zone-card { min-width:170px; }
@@ -119,21 +119,31 @@
   .night-hud .active-slot-num { font-size:12px; }
   .night-hud .quest-toast-title,.night-hud .night-condition { font-size:14px; }
 }
-/* Keep the digits below the cold alert on short stages. The silhouette
-   stays the same size as HP changes, even between two and three digits. */
-@container (width < 1130px) {
-  .night-hud:has(.night-thermo.freezing) .hp-sil-readout {
-    scale:.72; transform-origin:left bottom;
-  }
+/* Reserve the centre 46% for guidance, including a three-digit hit pulse.
+   Compensate for the parent HUD scales at 1030 and 790. */
+@container (width < 1280px) {
+  .night-hud .hp-sil-cur { font-size:min(87px, 13.5cqw - 86px) }
 }
-@container (width < 890px) {
-  .night-hud .hud-bottom-left { gap:6px }
-  .night-hud .hp-sil-cur { font-size:44px }
-  .night-hud:has(.night-thermo.freezing) .hp-sil-readout { scale:.58 }
+@container (width < 1030px) {
+  .night-hud .hp-sil-cur { font-size:min(87px, 16cqw - 79px) }
+}
+@container (width < 790px) {
+  .night-hud .hp-sil-cur { font-size:max(46px, 19cqw - 78px) }
+}
+@container (width <= 730px) {
+  .night-hud .hp-sil-max-val { font-size:22px }
+  .night-hud .hp-sil-max-prefix { font-size:15px }
+  .night-hud:has(.night-thermo.freezing) .hp-sil-readout {
+    align-self:flex-end; padding:0 0 3px; scale:.62; transform-origin:left bottom;
+  }
 }
 @container (width <= 600px) {
   .night-hud .hud-bottom-left { --hp-limit:92px; bottom:5px }
-  .night-hud .hp-sil-cur { font-size:38px }
+  .night-hud .hp-sil-cur { font-size:44px }
+  .night-hud .hp-sil-readout {
+    align-self:flex-end; padding:0 0 3px; margin-left:calc(var(--hp-size) * -.16);
+  }
+  .night-hud .hp-sil-divider { margin-block:2px }
   /* Only the wide tutorial layout can cross the silhouette. Respect the
      dock's height while guidance is present; give exploration the space back. */
   .journey-effects:has(.journey-cue:not(:empty)) ~ .night-hud .hud-bottom-left {
@@ -142,6 +152,8 @@
 }
 @container (width <= 535px) {
   .night-hud .hud-bottom-left { --hp-limit:79px }
+  .night-hud .hp-sil-cur { font-size:41px }
+  .night-hud:has(.night-thermo.freezing) .hp-sil-readout { scale:.58 }
 }
 @container (width < 520px) {
   .night-hud .hud-top-left,.night-hud .hud-top-right { scale:.54; }
@@ -155,12 +167,14 @@
 }
 @container (width <= 405px) {
   .night-hud .hud-bottom-left { --hp-limit:65px; --hp-room:calc(90cqw - 265px) }
-  .night-hud .hp-sil-cur { font-size:34px }
+  .night-hud .hp-sil-cur { font-size:36px }
+  .night-hud .hp-sil-max-val { font-size:20px }
   .night-hud .hp-sil-readout { padding-bottom:1px }
   .night-hud .hp-sil-divider { margin-block:.5px }
 }
 @container (width <= 350px) {
   .night-hud .hud-bottom-left { --hp-limit:57px; --hp-room:max(54px, 90cqw - 232px); bottom:2px }
+  .night-hud:has(.night-thermo.freezing) .hp-sil-readout { scale:.53 }
 }
 @container (width <= 535px) {
   .night-hud .hud-bottom-compact { transform:translateX(-50%) scale(.84); bottom:4px }

@@ -1,23 +1,32 @@
 import './lab.css';
 import { FIELD_PARTS, applyFieldParts, applyFieldSkin, readFieldPlan, fieldTrial,
   type FieldSkin, type FieldPart } from '../ui/field/theme';
-import { labels, locate, project, targets, uniform } from './selection';
-import { areas, more, names, finishes, scenes, skins, start, states, type Area } from './catalog';
+import { areaPriority, firstState, labels, locate, project, targets, uniform } from './selection';
+import { areas, more, names, finishes, scenes, skins, start, states, isStudy, weaponFinishes, type Area } from './catalog';
+import { confirmParts, readReviews, reviewLabel, reviewOrder } from './review';
 import { paint } from './preview';
 
 const root=document.querySelector<HTMLElement>('#lab')!;
 const large=document.querySelector<HTMLDialogElement>('#large')!;
 const notice=document.querySelector<HTMLElement>('#notice')!;
-const v=start(location.search);
 let applied=readFieldPlan();
+let reviews=readReviews();
+let rowsOrder=reviewOrder(applied,reviews);
+const issue=(p:FieldPart)=>reviewLabel(p,applied,reviews);
+const outstanding=()=>reviewOrder(applied,reviews).filter(issue);
+const v=start(location.search);
+const query=new URLSearchParams(location.search);
+const priority=rowsOrder.find(p=>issue(p)&&applied[p]!=='base');
+if(!location.search&&priority) Object.assign(v,locate(priority));
+else if(query.has('type')&&!query.has('state'))v.state=firstState(v.area,outstanding());
 let part:FieldPart|undefined, pending:FieldSkin|undefined;
 let listing=false;
 const scope=()=>part?[part]:targets(v.area,v.state);
 const scopeName=()=>scope().length===1?labels[scope()[0]]:v.area==='all'?'上方六项':v.area==='left'?'左上两项':'右上三项';
 const original=()=>uniform(FIELD_PARTS,applied)==='base';
 const code=(skin?:FieldSkin)=>skin==='base'?'原版':skin??'混搭';
-const explicit=skins.some(k=>new URLSearchParams(location.search).get('style')===k);
-let previewing=original()||explicit;
+const explicit=query.getAll('style');
+let previewing=explicit.length===1&&explicit[0]===v.skin;
 function sync() {
   const saved=uniform(scope(),applied);
   if(!previewing) v.skin=saved??'base';
@@ -31,9 +40,9 @@ function shownPlan(){
 }
 let compare=false, reference:FieldSkin='base', zoom=1;
 let timer=0;
-const extra=()=>typeof v.area==='number';
+const extra=()=>isStudy(v.area);
 const choices=():readonly FieldSkin[]=>extra()?skins:['base',...skins];
-const title=(k:FieldSkin)=>k==='base'?names.base:k+' · '+names[k];
+const title=(k:FieldSkin)=>k==='base'?names.base:k+' · '+(v.area===8?weaponFinishes[k]:names[k]);
 const currentName=()=>areas.find(([id])=>id===v.area)?.[1]??more.find(([id])=>id===v.area)![1];
 const mark=`<svg class="mountain" viewBox="0 0 62 44" fill="currentColor" aria-hidden="true">
   <path d="M1 37 18 9l7 11L36 1l24 36-24-22-4 6 6 13-13-8-9 10 2-13z"/>
@@ -52,17 +61,19 @@ function button(action:string,body:string,active?:boolean,attr='') {
 
 function summaryText() {
   const k=uniform(FIELD_PARTS,applied);
-  return k?title(k):'混搭 · '+FIELD_PARTS.filter(p=>applied[p]!=='base').length+'/25';
+  const count=FIELD_PARTS.filter(issue).length;
+  return count?count+' 项待核对':k?names[k]:'混搭';
 }
 function directory(){
   if(!listing) return '';
   return `<section class="directory"><div class="directory-head"><strong>我的搭配 · 25 项</strong>
     <span>点名称查看，点字母直接采纳该项</span>
-    <a href="./first-night.html${fieldTrial(applied)}" target="_blank" rel="noopener">试玩搭配 ${icon('open')}</a>
+    <a href="./first-night.html" target="_blank" rel="noopener">跟随采纳 ${icon('open')}</a>
+    <a href="./first-night.html${fieldTrial(applied)}" target="_blank" rel="noopener">固定搭配 ${icon('open')}</a>
     ${button('mine',icon('close'),undefined,'aria-label="关闭搭配清单"')}</div>
-    <div class="rows">${FIELD_PARTS.map(p=>`<div class="part-row">
-      ${button('part:'+p,labels[p])}
-      ${skins.map(k=>button('adopt:'+p+':'+k,k,applied[p]===k,`aria-label="${labels[p]}采纳${k}${names[k]}"`)).join('')}
+    <div class="rows">${rowsOrder.map(p=>`<div class="part-row" data-part="${p}">
+      ${button('part:'+p,labels[p]+(issue(p)?'<small>'+issue(p)+'</small>':''))}
+      ${skins.map(k=>button('adopt:'+p+':'+k,k,applied[p]===k,`aria-label="${labels[p]}采纳${k}${p==='weapon'?weaponFinishes[k]:names[k]}"`)).join('')}
       ${button('reset:'+p,'原版',applied[p]==='base',`aria-label="${labels[p]}恢复原版"`)}
     </div>`).join('')}</div></section>`;
 }
@@ -74,13 +85,19 @@ function scopeButtons() {
 }
 function previewName(){
   if(extra()) return '示意 · '+title(v.skin);
-  return previewing?'预览 · '+title(v.skin):'已采纳 · '+code(uniform(scope(),applied));
+  return '预览 · '+(previewing?title(v.skin):code(uniform(scope(),applied)));
 }
 function tabs() {
-  return `<nav>${areas.map(([id,label])=>button('area:'+id,label,v.area===id)).join('')}
-    <details><summary>${extra()?currentName():'其他界面'}</summary>
-      <div class="other"><small>辅助示意 · 可按部件采纳</small>
-      ${more.map(([id,label])=>button('area:'+id,label,v.area===id)).join('')}</div>
+  const order=outstanding();
+  const rank=(id:Area)=>areaPriority(id,order);
+  const primary=[...more.filter(([id])=>id===8||id===14),...areas];
+  const others=more.filter(([id])=>id!==8&&id!==14);
+  const byPending=([a]:readonly [Area,...string[]],[b]:readonly [Area,...string[]])=>rank(a)-rank(b);
+  const tab=([id,label]:typeof more[number]|typeof areas[number])=>button('area:'+id,label,v.area===id);
+  return `<nav>${primary.sort(byPending).map(tab).join('')}
+    <details><summary>${typeof v.area==='number'&&v.area!==8&&v.area!==14?currentName():'其他界面'}</summary>
+      <div class="other"><small>按部件采纳</small>
+      ${others.sort(byPending).map(tab).join('')}</div>
     </details></nav>`;
 }
 function controls() {
@@ -106,14 +123,19 @@ function renderHosts(parent:HTMLElement) {
 }
 function swatches(){
   const saved=uniform(scope(),applied);
+  const review=scope().length===1&&issue(scope()[0]);
+  const weapon=v.area===8;
   return skins.map(k=>`<div class="option">${button('skin:'+k,
-    `<b>${k}</b><span>${names[k]}<small>${finishes[k]}</small></span>`,
-    v.skin===k,`class="swatch ${k}" aria-label="预览${names[k]}"`)}
-    ${button('adopt:'+k,saved===k?'✓ 已采纳':'采纳',saved===k,`class="adopt" aria-label="${scopeName()}采纳${k}${names[k]}"`)}
+    `<b>${k}</b><span>${weapon?weaponFinishes[k]:names[k]}<small>${weapon?names[k]:finishes[k]}</small></span>`,
+    v.skin===k,`class="swatch ${k}${weapon?' dock-sample':''}" aria-label="预览${title(k)}"`)}
+    ${button('adopt:'+k,saved!==k?'采纳':review?(weapon?'✓ 旧选':'✓ 确认'):'✓ 已选',saved===k,
+      `class="adopt" aria-label="${scopeName()}${saved===k&&review?'确认新版':'采纳'}${title(k)}"`)}
   </div>`).join('');
 }
 function actions(){
-  const hint=v.area===12?'仅死亡原因牌，准星与血条不变。':v.area===14?'仅任务或存档详情，物品页不变。':
+  const hint=v.area===8&&issue('weapon')==='新版重选'?'旧选 '+applied.weapon+' · 点击勾选按钮确认新版，或改选。':
+    v.area===3?'入口为 Esc → 设置，标题设置保持原样。':
+    v.area===12?'仅死亡原因牌，准星与血条不变。':v.area===14?'仅任务或存档详情，物品页不变。':
     v.area===10?'获得和消耗共用收支栏。':extra()?'示意图供参考，采纳作用于对应游戏部件。':'场景和状态仅供预览。';
   return `<p>${hint}</p>
     <a href="./first-night.html${fieldTrial(shownPlan())}" target="_blank" rel="noopener">临时试玩当前预览 ${icon('open')}</a>
@@ -124,6 +146,8 @@ function actions(){
 function compareButton(){return button('compare',icon('pair')+'并排对比',compare);}
 function redraw(focus='') {
   const y=root.querySelector<HTMLElement>('.rows')?.scrollTop??0;
+  const saved=uniform(scope(),applied);
+  const review=scope().length===1?issue(scope()[0]):'';
   root.innerHTML=`<header><div class="brand">${mark}<div>霜叶 <span>/</span> 北境界面试装<small>FROSTLEAF　·　FIELD EDITION　3.1</small></div></div>
     ${button('mine','我的搭配 <strong>'+summaryText()+'</strong>',listing,'class="status"')}</header>
     ${directory()}${tabs()}
@@ -136,10 +160,10 @@ function redraw(focus='') {
           <div>${compareButton()}${button('expand',icon('expand')+'放大')}</div></div>
       </article>
       <aside>
-        <h2>${scopeName()} <small>当前 · ${code(uniform(scope(),applied))}</small></h2>
+        <h2>${scopeName()} <small>${review||'已选'} · ${code(saved)}</small></h2>
         <div class="pick">${swatches()}</div>
-        <div class="local">${extra()?'':button('skin:base','预览原版',v.skin==='base'&&previewing)}
-          ${button('reset','恢复'+scopeName(),undefined,uniform(scope(),applied)==='base'?'disabled':'')}</div>
+        <div class="local">${extra()?'':button('skin:base','预览原版',v.skin==='base'&&(previewing||saved==='base'))}
+          ${button('reset',saved==='base'?(review?'确认原版':'✓ 原版'):'采用原版',saved==='base'&&!review,saved==='base'&&!review?'disabled':'')}</div>
         <div class="actions">${actions()}</div>
       </aside>
     </div>`;
@@ -171,7 +195,7 @@ function setArea(area:Area) {
   v.state=0;
   part=undefined;
   listing=false;
-  previewing=original();
+  previewing=false;
   sync();
 }
 
@@ -181,13 +205,18 @@ function report(message:string){
   timer=window.setTimeout(()=>notice.textContent='',3500);
 }
 function save(next:FieldSkin, parts?:readonly FieldPart[]) {
-  const ok=parts?applyFieldParts(parts,next):applyFieldSkin(next);
+  const affected=parts??FIELD_PARTS;
+  const unchanged=uniform(affected,readFieldPlan())===next;
+  const ok=unchanged||(parts?applyFieldParts(parts,next):applyFieldSkin(next));
   if(!ok) return report('未能保存界面选择，请检查本机存储权限');
   applied=readFieldPlan();
+  const recorded=uniform(affected,applied)===next&&confirmParts(affected,next);
+  reviews=readReviews();
   previewing=false;
   sync();
+  if(!recorded)return report('确认未保存，请检查存储权限');
   const where=parts?(parts.length===1?labels[parts[0]]:scopeName()):'全部 25 项';
-  report(where+(next==='base'?'已恢复原版':'已采纳 '+title(next)));
+  report(where+' · '+code(next)+' 已确认');
 }
 function act(action:string) {
   const [what,arg,variant]=action.split(':');
@@ -197,7 +226,7 @@ function act(action:string) {
   switch(what) {
     case 'mine': {
       const open=!listing;
-      if(open){setArea('all');previewing=false;sync();compare=false;}
+      if(open){rowsOrder=reviewOrder(applied,reviews);setArea('all');compare=false;}
       listing=open;break;
     }
     case 'part': {
@@ -232,7 +261,9 @@ function act(action:string) {
     case 'area': {
       const area=[...areas,...more].find(([id])=>String(id)===arg)?.[0];
       if(area===undefined) return;
-      setArea(area);break;
+      setArea(area);
+      v.state=firstState(area,outstanding());
+      sync();break;
     }
     case 'skin': {
       const next=choices().find(k=>k===arg);
@@ -244,8 +275,9 @@ function act(action:string) {
       if(!scenes[Number(arg)]) return;
       v.scene=Number(arg);
       break;
-    case 'state':if(!states(v.area,v.scene)[Number(arg)])return;v.state=Number(arg);
-      if(extra()){previewing=false;sync();}
+    case 'state':if(!states(v.area,v.scene)[Number(arg)])return;
+      if(targets(v.area,v.state)[0]!==targets(v.area,Number(arg))[0])previewing=false;
+      v.state=Number(arg);sync();
       break;
     case 'compare':
       compare=!compare;
@@ -283,8 +315,9 @@ large.addEventListener('cancel',e=>{e.preventDefault();act('close');});
 
 window.addEventListener('storage',()=>{
   const saved=readFieldPlan();
-  if(FIELD_PARTS.some(p=>saved[p]!==applied[p])) {
-    applied=saved;pending=undefined;sync();redraw();
+  const checked=readReviews();
+  if(FIELD_PARTS.some(p=>saved[p]!==applied[p]||checked[p]!==reviews[p])) {
+    applied=saved;reviews=checked;pending=undefined;sync();redraw();
   }
 });
 sync();
