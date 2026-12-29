@@ -133,7 +133,9 @@ it('keeps fractional time across home claim, commits only at blackout and contin
   advance(2);
   expect(w.remaining).toBeCloseTo(889.65);
   const before = structuredClone(w.night);
-  expect(w.tryInteract()).toBe(true);
+  expect(w.tryInteract()).toBe(false);
+  expect(w.sleeping).toBe(false);
+  use(room,room+'_bed');
   expect(w.tryInteract()).toBe(false);
   expect(w.saveManual()).toBe(false);
   advance(.3);
@@ -144,6 +146,7 @@ it('keeps fractional time across home claim, commits only at blackout and contin
   advance(.05);
   expect(w.sleepPhase).toBe('black');
   expect(w.sleepAlpha).toBe(1);
+  expect(w.night.flags.fn_rested).toBe(true);
   expect(w.night.completed).toBe(true);
   const auto = () => storage.getItem('frostleaf.first-night.v1.auto');
   const black = auto();
@@ -178,7 +181,7 @@ it('resets sleep on reload or restart and completes once on a natural dawn or a 
   w.night.clockMinutes = 1439.95;
   use(room,room+'_home');
   w.saveManual();
-  w.tryInteract();
+  use(room,room+'_bed');
   advance(.3);
   expect(w.continueGame('manual')).toBe(true);
   expect(w.sleeping).toBe(false);
@@ -186,8 +189,9 @@ it('resets sleep on reload or restart and completes once on a natural dawn or a 
   advance(1);
   expect(w.night.completed).toBe(true);
   expect(w.getClockString()).toBe('06:00');
+  expect(w.night.flags.fn_rested).toBe(false);
   w.continueGame('manual');
-  w.tryInteract();
+  use(room,room+'_bed');
   advance(.65);
   w.startNew(1217);
   expect(w.sleepAlpha).toBe(0);
@@ -206,19 +210,19 @@ it('guides timber pickups until the yard is clear without overriding cold, home 
   expect(w.hint).toContain('进入木屋');
   const yard = w.zones.fn_timber;
   w.enterZoneImmediate(yard.id,500,560);
-  expect(w.hint).toBe('拾取地上的木材 · 高台上有手斧');
+  expect(w.hint).toBe('拾取地上的木材 · 高台上有手斧 (0/13)');
   w.night.survival.temperature = 33;
   expect(w.hint).toContain('极寒');
   w.night.survival.temperature = 37;
   use(yard.id,yard.objects.find(o=>o.items?.some(i=>i.id==='axe'))!.id);
   const wood = yard.objects.filter(o=>o.items?.some(i=>i.id==='wood'));
   for (const o of wood) {
-    expect(w.hint).toBe('拾取地上的木材');
+    expect(w.hint).toBe('拾取地上的木材 (0/13)');
     use(yard.id,o.id);
   }
-  expect(w.hint).toBe('[M] 寻找空屋');
+  expect(w.hint).toBe('[M] 寻找空屋 (0/13)');
   w.night.home = {zoneId:room,x:306,z:527};
-  expect(w.hint).toContain('查看家的方向');
+  expect(w.hint).toContain('返回守林人木屋，在床上休息至清晨');
   w.night.completed = true;
   expect(w.hint).toContain('已度过第一夜');
 });

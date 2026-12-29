@@ -32,6 +32,11 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
     until(() => w.player.z <= z + 5, { moveZ: -1 });
     wait(0.2);
   }
+  function collected(id: string) {
+    frame();
+    expect(w.night.flags[id], id).toBe(true);
+    expect(w.getActiveInteractPrompt()?.id).not.toBe(id);
+  }
   function use(id: string) {
     expect(w.getActiveInteractPrompt()?.id).toBe(id);
     frame({ interactJustPressed: true });
@@ -82,7 +87,7 @@ function session(hz: number, zoom = 1.45, intensity = 1) {
       expect(w.player.aiming).toBe(false);
     }
   }
-  return { w, frame, wait, go, wall, until, use, leave, shoot };
+  return { w, frame, wait, go, wall, until, collected, use, leave, shoot };
 }
 
 describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
@@ -99,27 +104,26 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     w.enterZoneImmediate(hall.id, 1270, hall[side]);
     go(food.x);
     expect(w.getActiveInteractPrompt()).toBeNull();
-    expect(w.hint).toBe(foodArrow + ' 靠近值班口粮');
-    until(() => w.getActiveInteractPrompt()?.id === food.id, { moveZ });
-    expect(w.hint).toContain('E 领取值班口粮');
-    use(food.id);
+    expect(w.hint).toBe(foodArrow + ' 靠近值班口粮 · Tab 背包进食 (3/13)');
+    until(() => !!w.night.flags.fn_food, { moveZ });
+    expect(w.night.food).toBe(2);
     until(() => moveZ * (w.player.z - hall.floorY) >= 0, { moveZ });
     go(exit.x);
     expect(w.hint).toContain(doorHint);
     until(() => w.getActiveInteractPrompt()?.id === exit.id, { moveZ: -moveZ });
-    expect(w.hint).toBe('E ' + exit.label);
+    expect(w.hint).toBe('E ' + exit.label + ' (4/13)');
     use(exit.id);
     expect(w.currentZoneId).toBe('fn_range');
   });
 
   it('cools without frost damage on a half-intensity run to shelter', () => {
-    const { w, go, use } = session(hz, 1.45, 0.5);
+    const { w, go, collected } = session(hz, 1.45, 0.5);
     const entry = w.getZone('fn_control').exits[0];
     w.enterZoneImmediate(entry.targetZone, entry.targetX, entry.targetZ);
     const { hp } = w.player;
     const start = w.night.survival.temperature;
     go(1700);
-    use('fn_coat');
+    collected('fn_coat');
     go(w.getZone().exits[0].x);
     expect(w.night.survival.temperature).toBeLessThan(start);
     expect(w.night.survival.temperature).toBeGreaterThanOrEqual(36);
@@ -129,10 +133,11 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
   });
 
   it('walks from empty hands through a fatal fall, live fire, cold and snow exit without a manual save', () => {
-    const { w, frame, wait, go, wall, until, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45);
+    const { w, frame, wait, go, wall, until, collected, use, leave, shoot } = session(hz, hz === 20 ? 1 : hz === 120 ? 1.55 : 1.45);
     expect(w.night.weapons).toEqual([]);
     expect(w.inventory.slots.every(s => !s)).toBe(true);
     expect(w.hint).toContain('移动');
+    expect(w.hint).toMatch(/\(0\/13\)$/);
     expect(w.hint).not.toContain('口粮');
     const run = { moveX: 1, sprintHeld: true };
     const pit = w.getZone().pits![0];
@@ -163,14 +168,14 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     frame({ ...run, jumpJustPressed: true });
     until(() => w.player.x > pit.x + pit.width && w.player.onGround, run);
     expect(w.fallPit).toBeNull();
-    expect(w.hint).toContain('拿急救包 · Tab 背包治疗');
-    go(1270);
+    expect(w.hint).toContain('靠近急救包 · Tab 背包治疗 (2/13)');
     w.drainEvents();
-    use('fn_meds');
+    go(1270);
+    collected('fn_meds');
     expect(w.inventory.getCount('medicine')).toBe(2);
-    expect(w.hint).toContain('→ E 领取值班口粮 · Tab 背包进食');
+    expect(w.hint).toContain('→ 靠近值班口粮 · Tab 背包进食 (3/13)');
     go(1418);
-    use('fn_food');
+    collected('fn_food');
     expect(w.night.food).toBe(2);
     expect(w.drainEvents().filter(e => e.type === 'toast').map(e => e.payload?.source))
       .toEqual(['急救包', '值班口粮']);
@@ -179,7 +184,7 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.eat()).toBe(true);
     leave('fn_range');
     go(295);
-    use('fn_pistol');
+    collected('fn_pistol');
     go(535);
     shoot(660, false);
     expect(w.night.flags.fn_near).toBe(true);
@@ -192,11 +197,11 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     leave('fn_control');
     expect(w.getZone()).toMatchObject({ zMin:525, zMax:595, floorY:560 });
     expect(w.player.z).toBe(560);
+    expect(w.hint).toBe('→ 靠近步枪弹和手雷 (7/13)');
     go(430, false);
-    expect(w.hint).toBe('E 拿步枪弹和手雷');
-    use('fn_ordnance');
+    collected('fn_ordnance');
     expect(equippedGear(w)).toBe('pistol');
-    expect(w.hint).toBe('→ 风闸开关 · Tab 把手雷装入 1–4 槽');
+    expect(w.hint).toBe('→ 风闸开关 · Tab 把手雷装入 1–4 槽 (8/13)');
     expect(w.inventory.getCount('ammo_9mm')).toBe(30);
     expect(w.inventory.getCount('grenade')).toBe(2);
     expect(w.night.weapons).toEqual(['pistol']);
@@ -208,7 +213,7 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.night.flags.fn_power).toBe(true);
     leave('fn_crossing');
     go(1700);
-    use('fn_coat');
+    collected('fn_coat');
     expect(w.night.coat).toBe(true);
     go(2110);
     expect(w.night.survival.temperature).toBeLessThan(36);
@@ -229,6 +234,7 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
     expect(w.hint).toContain('→ 回到中央木门');
     leave(SNOW_ID);
     expect(w.night.stage).toBe('home');
+    expect(w.hint).toMatch(/\(11\/13\)$/);
   });
 
   it('restores a free-position second slot before warming and still requires the fire', () => {
@@ -249,9 +255,9 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
   });
 
   it('keeps the first left-click aim while walking and fires at the far target without toggling', () => {
-    const { w, use, go, shoot } = session(hz);
+    const { w, collected, go, shoot } = session(hz);
     w.enterZoneImmediate('fn_range', 295, 560);
-    use('fn_pistol');
+    collected('fn_pistol');
     go(535);
     expect(w.player.aiming).toBe(false);
     expect(w.hint).toContain('左键开火');
@@ -266,9 +272,9 @@ describe.each([20, 30, 60, 120])('first night training at %i Hz', hz => {
   });
 
   it('registers an unfocused impact without passing, refuses close shots and replenishes a depleted pistol', () => {
-    const { w, frame, use, go, shoot, wait } = session(hz);
+    const { w, frame, collected, go, shoot, wait } = session(hz);
     w.enterZoneImmediate('fn_range', 295, 560);
-    use('fn_pistol');
+    collected('fn_pistol');
     go(535);
     shoot(660, false);
     go(960);
@@ -354,7 +360,7 @@ it('reports only rounds that fit, retrying after a full bag without spamming rec
 });
 
 it('blocks skipped steps and never awards repeated pickups', () => {
-  const { w, use } = session(60);
+  const { w, collected } = session(60);
   for (const id of [TUTORIAL_ID, 'fn_range', 'fn_control', 'fn_crossing', 'fn_watch']) {
     const exit = w.getZone(id).exits[0];
     w.enterZoneImmediate(id, exit.x, exit.z);
@@ -367,7 +373,7 @@ it('blocks skipped steps and never awards repeated pickups', () => {
   expect(w.night.flags.fn_power).toBeFalsy();
   w.enterZoneImmediate('fn_control', 430, 560);
   w.drainEvents();
-  use('fn_ordnance');
+  collected('fn_ordnance');
   expect(w.tryInteract()).toBe(false);
   expect(w.inventory.getCount('grenade')).toBe(2);
   expect(w.drainEvents().filter(e => e.type === 'toast').map(e => e.payload?.source)).toEqual(['步枪弹与手雷']);
@@ -375,7 +381,7 @@ it('blocks skipped steps and never awards repeated pickups', () => {
 });
 
 it('recovers missed supplies on the landing side without confusing either pickup with the door', () => {
-  const { w, go, use, wall, leave } = session(60);
+  const { w, go, collected, wall, leave } = session(60);
   const hall = w.getZone(), exit = hall.exits[0];
   expect(hall.objects.find(o => o.id === 'fn_food')).toMatchObject({ x: 1418, z: 540 });
   expect(hall.lights.some(l => l.x === 1418)).toBe(true);
@@ -393,30 +399,30 @@ it('recovers missed supplies on the landing side without confusing either pickup
   expect(w.getActiveInteractPrompt()).toBeNull();
   w.enterZoneImmediate(hall.id, exit.x, exit.z);
   expect(w.tryInteract()).toBe(false);
-  expect(w.hint).toContain('← 拿急救包');
+  expect(w.hint).toContain('← 靠近急救包');
   w.enterZoneImmediate(hall.id, 1270, 560);
-  use('fn_meds');
-  go(exit.x);
+  collected('fn_meds');
   wall();
+  go(exit.x);
   expect(w.tryInteract()).toBe(false);
-  expect(w.hint).toContain('← 领取值班口粮');
+  expect(w.hint).toContain('← 靠近值班口粮');
   w.enterZoneImmediate(hall.id, 1418, 540);
-  use('fn_food');
+  collected('fn_food');
   expect(w.tryInteract()).toBe(false);
   expect(w.night.food).toBe(2);
   leave('fn_range');
 });
 
 it.each([1, 2, 3, 4] as const)('guides the player through both targets with the pistol in slot %i', slot => {
-  const { w, use, go, frame, shoot, leave } = session(60);
+  const { w, collected, go, frame, shoot, leave } = session(60);
   w.enterZoneImmediate('fn_range', 295, 560);
-  use('fn_pistol');
+  collected('fn_pistol');
   expect(assignGear(w, w.player.weaponSlot, null)).toBe(true);
-  expect(w.hint).toBe('Tab 把手枪装入 1–4 槽');
+  expect(w.hint).toContain('Tab 把手枪装入 1–4 槽');
   expect(assignGear(w, slot, 'pistol')).toBe(true);
   frame({ weaponSlotJustPressed: slot === 2 ? 1 : 2 });
   expect(equippedGear(w)).toBeNull();
-  expect(w.hint).toBe(slot + ' 切换手枪');
+  expect(w.hint).toContain(slot + ' 切换手枪');
   frame({ weaponSlotJustPressed: slot });
   expect(w.hint).toContain('蓝线');
   go(535);
@@ -429,23 +435,23 @@ it.each([1, 2, 3, 4] as const)('guides the player through both targets with the 
 });
 
 it('uses the bound key for each weapon and gives throwing advice only while holding a grenade', () => {
-  const { w, use, frame, go, wall } = session(60);
+  const { w, collected, use, frame, go, wall } = session(60);
   const label = settings.label.bind(settings);
   const remap = vi.spyOn(settings, 'label').mockImplementation(id => id === 'Digit4' ? 'P' : label(id));
   try {
     w.enterZoneImmediate('fn_range', 295, 560);
-    use('fn_pistol');
+    collected('fn_pistol');
     expect(assignGear(w, 4, 'pistol')).toBe(true);
     frame({ weaponSlotJustPressed: 1 });
-    expect(w.hint).toBe('P 切换手枪');
+    expect(w.hint).toContain('P 切换手枪');
     w.enterZoneImmediate('fn_control', 430, 560);
-    use('fn_ordnance');
+    collected('fn_ordnance');
     w.drainEvents();
     expect(assignGear(w, 4, 'grenade')).toBe(true);
     expect(equippedGear(w)).toBe('grenade');
     expect(w.hint).toContain('点右键瞄准，左键投雷');
     frame({ weaponSlotJustPressed: 1 });
-    expect(w.hint).toBe('→ 风闸开关 · P 切换手雷');
+    expect(w.hint).toContain('→ 风闸开关 · P 切换手雷');
     expect(assignGear(w, 3, 'grenade')).toBe(true);
     expect(gearSlots(w)).toEqual([null, null, 'grenade', null]);
     expect(w.inventory.getCount('grenade')).toBe(2);
@@ -459,9 +465,9 @@ it('uses the bound key for each weapon and gives throwing advice only while hold
 });
 
 it('follows tap-to-aim, focus and single throws until the grenade slot empties', () => {
-  const { w, use, frame, wait, until } = session(60);
+  const { w, collected, frame, wait, until } = session(60);
   w.enterZoneImmediate('fn_control', 430, 560);
-  use('fn_ordnance');
+  collected('fn_ordnance');
   expect(assignGear(w, 1, 'grenade')).toBe(true);
   const aimScreen = { x: 1030, y: 330 };
   const tap = { rightClickJustPressed: true, rightHeld: false, aimScreen };
@@ -487,22 +493,22 @@ it('follows tap-to-aim, focus and single throws until the grenade slot empties',
 });
 
 it.each([true, undefined])('restores the switch objective without repeating the grenade lesson (legacy flag %s)', legacy => {
-  const { w, use, wait } = session(60);
+  const { w, collected, wait } = session(60);
   w.enterZoneImmediate('fn_control', 430, 560);
-  use('fn_ordnance');
+  collected('fn_ordnance');
   if (legacy) w.night.flags.fn_throwHint = true;
   expect(w.saveManual()).toBe(true);
   expect(w.continueGame('manual')).toBe(true);
   w.drainEvents();
   wait(.5);
-  expect(w.hint).toBe('→ 风闸开关 · Tab 把手雷装入 1–4 槽');
+  expect(w.hint).toContain('→ 风闸开关 · Tab 把手雷装入 1–4 槽');
   expect(w.getActiveInteractPrompt()).toBeNull();
   expect(w.inventory.getCount('grenade')).toBe(2);
   expect(w.drainEvents().filter(e => e.type === 'toast')).toEqual([]);
 });
 
 it.each([true, undefined])('loads collected rations without replaying a lesson (legacy flag %s)', legacy => {
-  const { w, wait, use, leave } = session(60);
+  const { w, wait, collected, leave } = session(60);
   Object.assign(w.night.flags, { fn_food: true, got_food: true, fn_foodHint: legacy, fn_boards: true });
   w.night.food = 1;
   w.enterZoneImmediate(TUTORIAL_ID, 850, 560);
@@ -510,7 +516,7 @@ it.each([true, undefined])('loads collected rations without replaying a lesson (
   expect(w.continueGame('auto')).toBe(true);
   w.drainEvents();
   w.enterZoneImmediate(TUTORIAL_ID, 1270, 560);
-  use('fn_meds');
+  collected('fn_meds');
   w.enterZoneImmediate(TUTORIAL_ID, 1418, 540);
   expect(w.getActiveInteractPrompt()).toBeNull();
   expect(w.tryInteract()).toBe(false);

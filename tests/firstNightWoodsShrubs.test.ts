@@ -118,14 +118,19 @@ it('walks across all three clusters, collects every bundle and enters the cabin'
     for (let i = 0; i < 12; i++) w.step(1 / 60, idle);
     expect(Math.abs(target - w.player[axis])).toBeLessThan(16);
   }
-  for (const x of [640, 1370, 1690]) {
+  for (const [i,x] of [640, 1370, 1690].entries()) {
     walk('x', x);
+    expect(w.night.wood).toBe(i+1);
+    expect(w.night.flags['fn_woods_cache_'+x]).toBe(true);
     walk('z', 604);
-    expect(w.tryInteract()).toBe(true);
+    expect(w.tryInteract()).toBe(false);
     walk('z', 566);
+    expect(w.night.wood).toBe(i+1);
   }
   expect(w.night.wood).toBe(3);
   walk('x', 1050);
+  expect(w.night.wood).toBe(3);
+  expect(w.drainEvents().filter(e=>e.type==='sfx' && e.payload?.name==='pickup')).toHaveLength(3);
   walk('z', 474);
   expect(w.getActiveInteractPrompt()?.id).toBe('fn_woods_enter');
   expect(w.tryInteract()).toBe(true);

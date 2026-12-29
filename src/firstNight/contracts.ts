@@ -1,7 +1,7 @@
 import type { ZoneDef, ExitDef, WeaponId } from '../core/types';
 
 export type NightItem = WeaponId | 'food' | 'coat' | 'medicine' | 'grenade' | 'ammo_45' | 'ammo_9mm' | 'material' | 'wood';
-export type NightKind = 'loot' | 'switch' | 'shutter' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'hearth' | 'home' | 'sign' | 'log_pile' | 'chop_pile';
+export type NightKind = 'loot' | 'switch' | 'shutter' | 'barrier' | 'target_near' | 'target_far' | 'save' | 'fire' | 'hearth' | 'home' | 'bed' | 'sign' | 'log_pile' | 'chop_pile';
 export interface NightPoint { x:number; z:number; alt?:number }
 export interface NightObject extends NightPoint {
   id:string; kind:NightKind; label:string; hint?:string;

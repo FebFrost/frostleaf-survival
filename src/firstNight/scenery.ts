@@ -105,6 +105,28 @@ function supplies(root: Container, o: NightObject, tex: Art): Tick {
   };
 }
 
+function shelterGlint(root: Container, zone: NightZone, bed: boolean, glow: LightDef): Tick {
+  const star = pen(root);
+  star.label = bed ? 'bed-glint' : 'home-glint';
+  star.position.set((glow.x - root.x) / root.scale.x, (glow.y - root.y) / root.scale.y);
+  star.circle(0, 0, 12).fill({ color: gold, alpha: .12 })
+    .circle(0, 0, 7).fill({ color: gold, alpha: .32 })
+    .poly([0,-9, 2,-2, 8,0, 2,2, 0,9, -2,2, -8,0, -2,-2]).fill(0xfff7ce)
+    .circle(0, 0, 2.5).fill(0xffffff);
+  return (s, t) => {
+    star.visible = zone.id !== 'fn_camp_room' || !!s.flags.hunter_invited;
+    if (!star.visible) {
+      glow.intensity = 0;
+      return;
+    }
+    const active = (s.home?.zoneId === zone.id) === bed;
+    const pulse = .5 + .5 * Math.sin(t * 3.2);
+    star.alpha = active ? .64 + .34 * pulse : .26 + .15 * pulse;
+    star.scale.set(active ? .82 + .24 * pulse : .55 + .1 * pulse);
+    glow.intensity = active ? .32 + .22 * pulse : 0;
+  };
+}
+
 function device(root: Container, o: NightObject, zone: NightZone): Tick {
   const power = o.kind === 'switch', home = o.kind === 'home';
   foot(root, 35);
@@ -463,6 +485,15 @@ export class NightScenery {
           if (!trailSign(root, o, zone)) post(root, o, zone, l.tex);
           if (!zone.tutorial) light(root.x, root.y - 65, 84, gold, .46).nightOnly = true;
           break;
+        case 'bed': {
+          // The prop owns the mattress sprite. The walkable point is in front of it.
+          const bed = zone.props.find(p => p.type === 'bed');
+          if (bed?.z !== undefined) {
+            const glow = light(bed.x, bed.z - 36 * l.scale(bed.z), 70, gold, 0);
+            this.ticks.push(shelterGlint(root, zone, true, glow));
+          }
+          break;
+        }
         case 'hearth':
           this.ticks.push(hearthArt(root, o, light(o.x, root.y - 52 * root.scale.y, 235, 0xff933a, 0)));
           break;
@@ -475,6 +506,10 @@ export class NightScenery {
         }
         default: {
           const source = light(o.x, y - 74, 101, green, .6);
+          if (o.kind === 'home') {
+            this.ticks.push(shelterGlint(root, zone, false,
+              light(o.x + 18 * root.scale.x, y - 89 * root.scale.y, 58, gold, 0)));
+          }
           this.ticks.push(device(root, o, zone), s => {
             source.color = (o.kind === 'home' ? s.home?.zoneId === zone.id : s.flags[o.id]) ? green : o.kind === 'switch' ? red : o.kind === 'home' ? gold : 0x58efff;
           });

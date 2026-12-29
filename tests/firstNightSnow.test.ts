@@ -33,9 +33,15 @@ it('keeps every cardinal neighbour, landing and cache valid over 1024 seeds', ()
     expect(zones.fn_village.cell).toEqual({x:4,y:2});
     if (all.some(z=>z.objects.some(o=>String(o.kind)==='save'))) throw Error('Physical save point');
     const homes = all.filter(z=>z.objects.some(o=>o.kind==='home'));
+    expect(all.filter(z=>z.objects.some(o=>o.kind==='bed')).map(z=>z.id)).toEqual(homes.map(z=>z.id));
     expect(homes.map(z=>z.id).sort()).toEqual(['fn_siding_room','fn_snow_start_room','fn_woods_room']);
     expect(homes.some(z=>z.exits[0].targetZone===spawn.zoneId)).toBe(true);
     for (const z of homes) {
+      const terminal = z.objects.find(o=>o.kind==='home')!;
+      const bed = z.objects.find(o=>o.kind==='bed')!;
+      expect(terminal).toMatchObject({id:z.id+'_home',x:306,z:527});
+      expect(bed).toMatchObject({id:z.id+'_bed',x:152,z:554});
+      expect(terminal.x-bed.x).toBeGreaterThan(CONFIG.INTERACT_RADIUS+bed.radius!);
       expect(z.objects.map(o=>o.kind)).toContain('loot');
       const hearth = z.objects.find(o=>o.kind==='hearth')!;
       expect(hearth?.id).toBe(z.id+'_hearth');
@@ -190,7 +196,7 @@ function route(w: FirstNightWorld) {
 it('walks to every wood pile without an axe or jump and keeps each pile spent on load', () => {
   const w=new FirstNightWorld(new MemoryStorage());
   w.startNew(1217);
-  const {walk,use}=route(w);
+  const {walk}=route(w);
   const ids:string[]=[];
   for (const [id,xs] of Object.entries({
     fn_snow_start:[680], fn_road:[810], fn_woods:[640,1370,1690], fn_timber:[580,1090,1660],
@@ -202,9 +208,8 @@ it('walks to every wood pile without an axe or jump and keeps each pile spent on
       if (id==='fn_timber' && x===1660) { walk(1150,z.floorY); walk(x,z.floorY); }
       walk(x,z.floorY+38);
       const key=id+'_cache_'+x;
-      expect(w.getActiveInteractPrompt()?.id).toBe(key);
+      expect(w.night.flags[key]).toBe(true);
       expect(w.player.alt).toBe(0);
-      use(id);
       ids.push(key);
       expect(w.night.wood).toBe(ids.length);
       expect(w.tryInteract()).toBe(false);
@@ -233,6 +238,28 @@ it('allows a saved visitor to leave the occupied cabin but not enter again', () 
   expect(w.getActiveInteractPrompt()?.id).toBe(door.id);
   expect(w.tryInteract()).toBe(false);
   expect(w.transitionState).toBe('none');
+});
+
+it('walks between distinct terminal and bedside prompts and keeps the terminal as home on reload', () => {
+  const w = new FirstNightWorld(new MemoryStorage());
+  w.startNew(1217);
+  w.night.stage = 'home';
+  const id = 'fn_snow_start_room';
+  const {walk,use} = route(w);
+  w.enterZoneImmediate(id,440,560);
+  walk(152,554);
+  expect(w.getActiveInteractPrompt()?.id).not.toBe(id+'_bed');
+  walk(306,554);
+  expect(w.getActiveInteractPrompt()?.id).toBe(id+'_home');
+  use(id);
+  expect(w.sleeping).toBe(false);
+  expect(w.getActiveInteractPrompt()?.id).not.toBe(id+'_bed');
+  walk(152,554);
+  expect(w.getActiveInteractPrompt()?.id).toBe(id+'_bed');
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame('manual')).toBe(true);
+  expect(w.night.home).toMatchObject({zoneId:id,x:306,z:527});
+  expect(w.getActiveInteractPrompt()?.id).toBe(id+'_bed');
 });
 
 it('walks from the snow entrance to the first home, saves and returns via the village and north junction', () => {
@@ -265,7 +292,7 @@ it('walks from the snow entrance to the first home, saves and returns via the vi
   w.enterZoneImmediate('fn_ice',625,620);
   walk(1050,625); walk(1050,540); walk(1450,540);
   expect(w.night.deaths).toBe(0);
-  expect(w.getActiveInteractPrompt()?.kind).toBe('loot');
+  expect(w.night.flags.fn_ice_cache_1480).toBe(true);
 });
 
 it('keeps the workshop lanes walkable and limits A-01 to the back wall', () => {
@@ -334,10 +361,10 @@ it('walks the entire workshop detour and re-enters at the unlocked east door', (
     for (let frame=0;frame<360 && !w.night.flags.fn_works_gate;frame++) w.step(1/60,idle);
     expect(w.night.worksSeconds).toBe(0);
     expect(w.night.flags.fn_works_passed).toBeFalsy();
+    const food=w.night.food;
     walk(supply.x,supply.z);
     expect(w.night.flags.fn_works_passed).toBe(true);
-    const food=w.night.food;
-    use(works.id);
+    expect(w.night.flags[supply.id]).toBe(true);
     expect(w.night.food).toBeGreaterThan(food);
     expect(w.tryInteract()).toBe(false);
     walk(1680,works.floorY);
@@ -379,6 +406,7 @@ it('enters and leaves every snowfield cabin variant and reaches its supplies wit
       expect(w.saveManual()).toBe(true);
       expect(w.continueGame('manual')).toBe(true);
       expect(w.night.flags.hunter_invited).toBe(true);
+      expect(w.getZone('fn_camp_room').objects.find(o=>o.kind==='bed')?.id).toBe('fn_camp_room_bed');
     } else w.night.flags.hunter_invited=true;
     const {walk,use}=route(w);
     for (const room of Object.values(w.zones).filter(z=>!z.tutorial && z.background.endsWith('/cabin_room_v2.png'))) {
@@ -395,8 +423,7 @@ it('enters and leaves every snowfield cabin variant and reaches its supplies wit
       use(room.id);
       for (const o of room.objects.filter(o=>o.kind==='loot')) {
         walk(o.x,560);
-        expect(w.getActiveInteractPrompt()?.id,room.id).toBe(o.id);
-        use(room.id);
+        expect(w.getActiveInteractPrompt()?.id,room.id).not.toBe(o.id);
         expect(w.night.flags[o.id]).toBe(true);
       }
       walk(leave.x,560);
@@ -418,8 +445,8 @@ it.each(['fn_snow_start_room','fn_village_house'])('keeps the straight loft aisl
   walk(401,560);
   expect(w.player.alt).toBe(0);
   walk(299,560);
-  expect(w.getActiveInteractPrompt()?.kind).toBe('loot');
-  use(up.targetZone);
+  const reward=w.zones[up.targetZone].objects.find(o=>o.kind==='loot')!;
+  expect(w.night.flags[reward.id]).toBe(true);
   walk(725,560);
   use(id);
 });
@@ -432,7 +459,7 @@ it('uses the complete staircase both ways and preserves the original emergency c
   w.enterZoneImmediate(id,440,560);
   walk(725,524); use(loft);
   expect(w.getActiveInteractPrompt()).toBeNull();
-  walk(299,539); use(loft);
+  walk(299,539);
   expect(w.night.flags[id+'_cache_1290']).toBe(true);
   walk(725,524); use(id);
   expect(w.getActiveInteractPrompt()).toBeNull();
@@ -461,7 +488,7 @@ it.each([30,60,120])('climbs both missing stair sections with two running jumps 
   jumpTo(780,148);
   walk(780,522); use(loft);
   expect(w.getActiveInteractPrompt()).toBeNull();
-  walk(299,539); use(loft);
+  walk(299,539);
   expect(w.night.flags[id+'_cache_1230']).toBe(true);
   walk(725,524); use(id);
   expect(w.player.alt).toBe(148);

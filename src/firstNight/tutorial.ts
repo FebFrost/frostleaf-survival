@@ -116,6 +116,11 @@ export function tutorialHint(w: FirstNightWorld): string {
   const arrow = (x: number) => x < p.x - 44 ? '← ' : x > p.x + 44 ? '→ ' : '';
   const zone = w.getZone(), exit = zone.exits[0];
   const prompt = w.getActiveInteractPrompt();
+  const approach = (x:number, action:string, z = lane) => {
+    const direction = Math.abs(p.x-x) > 20 ? (p.x < x ? '→ ' : '← ')
+      : Math.abs(p.z-z) > 20 ? (p.z < z ? '↓ ' : '↑ ') : '';
+    return direction + '靠近' + action;
+  };
   const interact = (x: number, action: string, z = lane) => {
     const direction = prompt?.x === x ? '' : Math.abs(x - p.x) > 20 ? (x < p.x ? '← ' : '→ ') : (p.z > z ? '↑ ' : '↓ ');
     if (direction && prompt) return direction + action;
@@ -127,15 +132,11 @@ export function tutorialHint(w: FirstNightWorld): string {
       if (p.x < 270 && !f.fn_boards) return movementKeys() + ' 移动 · 留意左下生命值 · 向右走';
       if (!f.fn_boards) return '→ 贴近木障，指向木板点左键出拳';
       if (p.x < chasm.x + chasm.width) return '坠落致命 · 向右按住 ' + sprint + '，到边缘按 ' + jump;
-      if (!f.fn_meds) return interact(meds.x, '拿急救包 · Tab 背包治疗');
-      if (!f.fn_food) {
-        if (prompt?.id !== 'fn_food' && Math.abs(p.x - food.x) <= 20)
-          return (p.z < food.z ? '↓ ' : '↑ ') + '靠近值班口粮';
-        return interact(food.x, '领取值班口粮 · Tab 背包进食', food.z);
-      }
+      if (!f.fn_meds) return approach(meds.x, '急救包 · Tab 背包治疗');
+      if (!f.fn_food) return approach(food.x, '值班口粮 · Tab 背包进食', food.z);
       break;
     case 'fn_range':
-      if (!f.fn_pistol) return interact(295, '拿手枪和子弹');
+      if (!f.fn_pistol) return approach(295, '手枪和子弹');
       if (f.fn_near && f.fn_far) break;
       if (equippedGear(w) !== 'pistol') return gearHint(w, 'pistol');
       if (p.reloading) return '装弹中 · 留在射击线附近';
@@ -150,7 +151,7 @@ export function tutorialHint(w: FirstNightWorld): string {
       if (!p.aiming) return '点一次右键瞄准 · 松开后准星继续收紧';
       return p.crosshairSpread > 0.045 ? '等准星收紧 · 再点右键退出' : '对准靶心点左键 · 再点右键退出';
     case 'fn_control':
-      if (!f.fn_ordnance) return interact(430, '拿步枪弹和手雷');
+      if (!f.fn_ordnance) return approach(430, '步枪弹和手雷');
       if (!f.fn_power && p.x < 785 && w.inventory.getCount('grenade')) {
         if (equippedGear(w) === 'grenade')
           return p.aiming ? '→ 风闸 · 准星越小越准，左键投雷' : '→ 风闸 · 点右键瞄准，左键投雷';
@@ -160,7 +161,7 @@ export function tutorialHint(w: FirstNightWorld): string {
       break;
     case 'fn_crossing':
       if (p.x < 1320 && !f.fn_coat) return '风雪正在带走体温 · 按住 ' + sprint + ' 向右跑';
-      if (!f.fn_coat) return interact(1700, '穿防寒衣');
+      if (!f.fn_coat) return approach(1700, '防寒衣自动穿上');
       if (p.x < 1950) return '防寒衣减慢失温 · 进右侧小屋烤火';
       break;
     case 'fn_watch':

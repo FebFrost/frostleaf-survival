@@ -23,7 +23,7 @@ function setup(seed=1217, hz=60) {
   return {w,zone,piles,logs,at,tick,swing};
 }
 
-it.each([20,60,120])('blocks the rear route, leaves a ground aisle and both axe jumps at %i Hz', hz=>{
+it.each([20,30,60,120])('blocks the rear route, leaves a ground aisle and both axe jumps at %i Hz', hz=>{
   const {w,zone,logs,at,tick} = setup(1217,hz);
   const p = w.player;
   for (const z of [zone.zMin,logs.z]) {
@@ -38,12 +38,19 @@ it.each([20,60,120])('blocks the rear route, leaves a ground aisle and both axe 
   expect(p.alt).toBe(0);
   at(574,520);
   for (const [target,height] of [[776,84],[960,152]]) {
-    for(let i=0;i<hz;i++) tick(1,{jumpJustPressed:i===0,moveX:p.x<target-16?1:0,sprintHeld:true});
+    for(let i=0;i<hz;i++) {
+      tick(1,{jumpJustPressed:i===0,moveX:p.x<target-16?1:0,sprintHeld:true});
+      if (!p.onGround || p.alt<152) expect(w.night.weapons).not.toContain('axe');
+    }
     expect(p.alt).toBe(height);
     expect(p.onGround).toBe(true);
   }
-  expect(w.tryInteract()).toBe(true);
   expect(equippedId(w)).toBe('axe');
+  expect(w.night.flags.fn_timber_cache_960).toBe(true);
+  expect(w.tryInteract()).toBe(false);
+  tick(hz);
+  expect(w.night.weapons).toEqual(['axe']);
+  expect(w.drainEvents().filter(e=>e.type==='sfx' && e.payload?.name==='pickup')).toHaveLength(1);
 });
 
 it.each([20,60,120])('sheds descending feet at corners and centres without becoming a jump pad at %i Hz', hz=>{
@@ -122,16 +129,21 @@ it('rebuilds pending wood exactly once across partial, broken, collected and off
     expect(w.night.flags[o.id]).toBe(true);
     expect(w.activeCover().some(b=>b.id===o.id)).toBe(false);
     expect(w.night.wood).toBe(i*2);
-    expect(w.getActiveInteractPrompt()?.id).toBe(o.id+'_wood');
+    expect(w.getZone().objects.filter(a=>a.id===o.id+'_wood')).toHaveLength(1);
+    expect(w.getActiveInteractPrompt()?.id).not.toBe(o.id+'_wood');
     w.enterZoneImmediate('fn_woods',560,566);
     expect(w.saveManual()).toBe(true);
     expect(w.continueGame('manual')).toBe(true);
-    at(o.x,o.z);
+    at(o.x-66,o.z);
     expect(w.getZone().objects.filter(a=>a.id===o.id+'_wood')).toHaveLength(1);
-    expect(w.tryInteract()).toBe(true);
+    tick(30,{moveX:1});
+    expect(w.night.flags[o.id+'_wood']).toBe(true);
+    expect(w.night.wood).toBe((i+1)*2);
+    expect(w.tryInteract()).toBe(false);
     expect(w.night.unreadItems).toContain('wood');
     expect(w.saveManual('manual2')).toBe(true);
     expect(w.continueGame('manual2')).toBe(true);
+    tick(30);
     expect(w.tryInteract()).toBe(false);
     expect(w.night.wood).toBe((i+1)*2);
   }

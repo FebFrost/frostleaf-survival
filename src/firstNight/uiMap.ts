@@ -89,9 +89,11 @@ export function nightMapBody(w: FirstNightWorld): string {
   const indoor = current !== here;
   const roomNotes = (cells.get(here.id)?.rooms ?? []).map(r =>
     `${r.name} · ${r === current ? '当前' : visited(r.id) ? '已探索' : '未探索'}`).join('　');
-  const facilities = indoor ? current.objects.filter(o => (o.kind === 'home' && !occupied(current.id)) || o.kind === 'fire' || o.kind === 'hearth')
+  const facilities = indoor ? current.objects.filter(o => (o.kind === 'home' && !occupied(current.id)) ||
+    (o.kind === 'bed' && home === current) || o.kind === 'fire' || o.kind === 'hearth')
     .sort((a,b) => a.x-b.x).map(o => {
       if (o.kind === 'home') return home === current ? '家' : '可安家';
+      if (o.kind === 'bed') return '床铺 · 可休息';
       if (o.kind === 'hearth') return w.night.flags[o.id] ? '壁炉已点燃' : '壁炉未燃 · 需木材 ×1';
       return o.label;
     }).join('　') : '';

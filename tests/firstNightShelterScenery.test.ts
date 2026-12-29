@@ -31,6 +31,48 @@ function scene(id: string, world?: FirstNightWorld) {
   return { w, zone, depth, ground, lights, scenery, draw, flags: w.night.flags };
 }
 
+it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s pulses both markers and moves emphasis to the existing mattress', id => {
+  const { w, zone, depth, lights, scenery, draw } = scene(id);
+  const terminal = depth.getChildByLabel('home-glint', true)!;
+  const bed = depth.getChildByLabel('bed-glint', true)!;
+  const lamp = (x: number) => lights.find(l => l.x === x)!;
+  expect(zone.props.filter(p => p.type === 'bed')).toHaveLength(1);
+  expect(depth.getChildrenByLabel('terminal', true)).toHaveLength(1);
+  expect(bed.parent!.children).toEqual([bed]);
+  expect([bed.parent!.x + bed.x, bed.parent!.y + bed.y]).toEqual([152, 482]);
+  expect([terminal.visible, bed.visible]).toEqual([true, true]);
+  expect(terminal.alpha).toBeGreaterThan(bed.alpha);
+  expect(lamp(324).intensity).toBeGreaterThan(0);
+  expect(lamp(152).intensity).toBe(0);
+  const initial = terminal.alpha, weak = bed.alpha;
+  scenery.update(w.night, 1.5, 1/60);
+  expect(terminal.alpha).toBeLessThan(initial);
+  expect(bed.alpha).toBeLessThan(weak);
+  expect(bed.alpha).toBeGreaterThan(0);
+  w.night.home = { zoneId:id, x:306, z:527 };
+  draw();
+  expect([terminal.visible, bed.visible]).toEqual([true, true]);
+  expect(terminal.alpha).toBeLessThan(bed.alpha);
+  expect(lamp(324).intensity).toBe(0);
+  expect(lamp(152).intensity).toBeGreaterThan(0);
+  const lit = bed.alpha, dim = terminal.alpha;
+  scenery.update(w.night, 1.5, 1/60);
+  expect(bed.alpha).toBeLessThan(lit);
+  expect(terminal.alpha).toBeLessThan(dim);
+  expect(terminal.alpha).toBeGreaterThan(0);
+  w.night.home.zoneId = 'another_room';
+  draw();
+  expect(terminal.alpha).toBeGreaterThan(bed.alpha);
+  scenery.destroy();
+  expect(depth.children).toHaveLength(0);
+});
+
+it.each(['fn_clinic_room','fn_camp_room','fn_snow_start_room_loft','fn_village_house'])('%s has no shelter markers', id => {
+  const { depth } = scene(id);
+  expect(depth.getChildByLabel('home-glint', true)).toBeNull();
+  expect(depth.getChildByLabel('bed-glint', true)).toBeNull();
+});
+
 it.each([
   ['fn_snow_start', 'shelter_ranger', 767, 993],
   ['fn_siding', 'shelter_siding', 770, 998],

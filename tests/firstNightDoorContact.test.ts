@@ -12,6 +12,20 @@ function frames(w: GameWorld, count: number, patch: Partial<InputSnapshot> = {},
   for (let i=0;i<count;i++) w.step(1/fps, {...idle,...patch});
 }
 
+it('automatically collects the medical kit at its original 50-unit depth boundary',()=>{
+  const w=new FirstNightWorld(new MemoryStorage());
+  const loot=w.getZone(hall).objects.find(o=>o.id==='fn_meds')!;
+  w.enterZoneImmediate(hall,loot.x,loot.z+50.01);
+  frames(w,1);
+  expect(w.inventory.getCount('medicine')).toBe(0);
+  w.enterZoneImmediate(hall,loot.x,loot.z+50);
+  frames(w,1);
+  expect(w.night.flags.fn_meds).toBe(true);
+  expect(w.inventory.getCount('medicine')).toBe(2);
+  frames(w,30);
+  expect(w.inventory.getCount('medicine')).toBe(2);
+});
+
 it.each(SNOW_SAMPLES)('checks the actual sill, prompt, E and transition for every wall door in seed $seed', ({seed}) => {
   const w = new FirstNightWorld(new MemoryStorage());
   w.startNew(seed);

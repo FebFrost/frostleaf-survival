@@ -47,7 +47,7 @@ it('suppresses only routine hints in the two industrial rooms', () => {
     expect(w.objective).toBe(objective);
     expect(w.getActiveInteractPrompt()?.id).toBe(id);
     w.night.home = {zoneId:'fn_snow_start_room',x:355,z:585};
-    expect(w.hint).toBe('');
+    expect(w.hint).toBe('返回守林人木屋，在床上休息至清晨 (2/13)');
     w.night.completed = true;
     expect(w.hint).toBe('');
     w.night.survival.temperature = 33;

@@ -31,12 +31,14 @@ export function furnishRoom(out: NightZone, room: NightZone, x: number, homeLayo
     room.objects.push({id:room.id+'_cache_'+key,kind:'loot',label,x,z,items:[{id,count}]});
   }
   if (homeLayout) {
-    room.props.push({type:'bed',x:152,z:518,width:238,height:78});
+    const bed = {type:'bed' as const,x:152,z:518,width:238,height:78};
+    room.props.push(bed);
     // The ranger's stairs occupy this bay. Elsewhere keep the emergency kit
     // within reach on the floor in front of the breakable table.
     if (out.nodeType !== 'start') room.props.push({type:'table',x:734,z:516,width:157,height:68});
     if (home) room.objects.push(
       {id:room.id+'_home',kind:'home',x:306,z:527,label:'床边终端',hint:'免费安家 · 可更换'},
+      {id:room.id+'_bed',kind:'bed',x:bed.x,z:bed.z+36,radius:70,label:'床铺'},
       {id:room.id+'_hearth',kind:'hearth',x:569,z:521,label:'壁炉'},
     );
     cache(840,76,573,'储粮箱','food',1+roll(2));

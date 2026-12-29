@@ -115,8 +115,15 @@ it('reports wood on collection and ignition only, never on chopping, extinguishi
   equipWeapon(w,'axe');
   for (let i=0;i<120;i++) w.step(1/60,{...idle,leftClickJustPressed:i%60===0});
   expect(changes(w)).toEqual([]);
-  w.step(1/60,{...idle,interactJustPressed:true});
+  expect(w.night.flags[pile.id]).toBe(true);
+  expect(w.night.wood).toBe(0);
+  expect(pile.x-w.player.x).toBeCloseTo(66);
+  for (let i=0;i<20;i++) w.step(1/60,{...idle,moveX:1});
+  expect(w.night.wood).toBe(2);
   expect(changes(w)).toEqual([[{id:'wood',delta:2}]]);
+  for (let i=0;i<60;i++) w.step(1/60,idle);
+  expect(changes(w)).toEqual([]);
+  expect(w.night.wood).toBe(2);
   const room = w.zones.fn_snow_start_room;
   const hearth = room.objects.find(o=>o.kind==='hearth')!;
   w.enterZoneImmediate(room.id,hearth.x,hearth.z);

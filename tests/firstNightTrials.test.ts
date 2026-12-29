@@ -57,6 +57,18 @@ describe('local First Night trial checkpoints', () => {
     expect(start('cold').night.hasCoat).toBe(false);
   });
 
+  it('automatically equips the coat from the cold checkpoint without E', () => {
+    const w = start('cold');
+    const coat = w.getZone().objects.find(o=>o.id==='fn_coat')!;
+    expect(Math.abs(coat.x-w.player.x)).toBe(60);
+    const idle = new InputManager().sampleAndReset();
+    w.step(1/60,idle);
+    expect(w.night.flags.fn_coat).toBe(true);
+    expect(w.night.hasCoat && w.night.coat).toBe(true);
+    expect(equippedGear(w)).toBe('pistol');
+    expect(w.tryInteract()).toBe(false);
+  });
+
   it('arrives beside the trail sign after warming up', () => {
     const w = start('trail');
     expect(w.currentZoneId).toBe('fn_snow_start');

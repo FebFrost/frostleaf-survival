@@ -4,6 +4,7 @@ import { makeRime } from './rime';
 import { FROST_THRESHOLD } from './survival';
 import { equippedGear } from './combat';
 import { VIEWPORT } from '../data/config';
+import { createRestCue, tutorialFinished } from './tutorialProgress';
 import './effects.css';
 
 // Match the renderer's unshaken sight in viewport units. Both mask layers fill
@@ -56,8 +57,9 @@ export function nightEffects(world: FirstNightWorld, hud: HudController) {
   sleep.setAttribute('aria-hidden', 'true');
   sleep.addEventListener('contextmenu', e => e.preventDefault());
   document.body.append(sleep);
+  const restCue = createRestCue(world);
   let previous = world.night;
-  let finished = previous.completed;
+  let finished = tutorialFinished(previous);
   let hp = world.player.hp;
   let hurt = 0;
   let celebration = 0;
@@ -138,7 +140,7 @@ export function nightEffects(world: FirstNightWorld, hud: HudController) {
     }
     if (previous !== n) {
       previous = n;
-      finished = n.completed;
+      finished = tutorialFinished(n);
       hp = p.hp;
       hurt = celebration = 0;
     }
@@ -150,10 +152,11 @@ export function nightEffects(world: FirstNightWorld, hud: HudController) {
       if (dock) sizes.observe(dock);
     }
     clearSightLine();
-    if (n.completed && !finished) celebration = 5;
-    finished = n.completed;
-    celebration = Math.max(0, celebration - dt);
-    dawn.hidden = celebration === 0;
+    const complete = tutorialFinished(n);
+    if (complete && !finished) celebration = 5;
+    finished = complete;
+    if (!world.sleeping) celebration = Math.max(0, celebration - dt);
+    dawn.hidden = world.sleeping || celebration === 0;
     const temperature = n.survival.temperature;
     const freeze = Math.sqrt(Math.min(1,Math.max(0,(36-temperature)/4)));
     if (p.hp < hp && temperature <= FROST_THRESHOLD) hurt = .85;
@@ -162,7 +165,8 @@ export function nightEffects(world: FirstNightWorld, hud: HudController) {
     frost.style.opacity = String(freeze);
     frost.style.setProperty('--depth', (12+148*freeze)/12.8+'cqw');
     layer.style.setProperty('--hurt',String(hurt));
-    const cue = p.dead ? '返回' + (n.home ? '家' : '安全点') + ' · ' + Math.ceil(p.respawnTimer) + ' 秒' : world.hint;
+    const dawnCue = restCue(dt);
+    const cue = p.dead ? '返回' + (n.home ? '家' : '安全点') + ' · ' + Math.ceil(p.respawnTimer) + ' 秒' : dawnCue || world.hint;
     if (hint.textContent !== cue) hint.textContent = cue;
     feed.hidden = world.sleeping || p.dead || world.falling || world.transitionState !== 'none';
     if (!feed.hidden) hud.itemFeed.show(feed,n,dt);

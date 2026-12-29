@@ -4,6 +4,7 @@ import { mountBag, type BagItem, type BagModel } from '../ui/bag';
 import { assignGear, equippedGear, gearSlots, swapGear, NIGHT_WEAPONS, type NightGear } from './combat';
 import { NIGHT_ITEM_NAMES as names } from './pickupReceipt';
 import { NIGHT_MANUAL_SLOTS, NIGHT_SLOTS, type NightManualSlot, type NightSlot } from './contracts';
+import { tutorialFinished } from './tutorialProgress';
 import { FOOD_HEAL } from './survival';
 import type { FirstNightWorld } from './world';
 import { acknowledgeItem } from './unreadItems';
@@ -79,7 +80,9 @@ export function nightBag(w: FirstNightWorld): BagModel {
 }
 
 function quests(w: FirstNightWorld) {
-  const { flags, home, completed, stage } = w.night;
+  const { flags, home, stage } = w.night;
+  const finished = tutorialFinished(w.night);
+  const detail = finished ? '第一夜已结束，可以自由探索。' : w.hint.replace(/ \(\d+\/\d+\)$/, '');
   const supplies = (['food','medicine','coat'] as const)
     .map(id => (flags['got_' + id] ? '✓ ' : '○ ') + names[id]).join('　');
   const row = (title: string, detail: string, status: string, done: boolean) =>
@@ -89,10 +92,10 @@ function quests(w: FirstNightWorld) {
       <span class="night-progress">${done ? '✓ ' : ''}${escape(status)}</span>
     </div>`;
   return `<div class="quest-list night-records">
-    ${row('第一夜 · ' + w.getZone().name, w.hint, w.objective, completed)}
+    ${row('第一夜 · ' + w.getZone().name, detail, w.objective, finished)}
     ${row('收集物资', supplies, stage === 'collect' ? '进行中' : '已集齐', stage !== 'collect')}
-    ${row('设立第一个家', home ? w.zones[home.zoneId].name : '进入雪原木屋，靠近床边的屋标。', home ? '已设立' : '待设立', !!home)}
-    ${row('活到次日清晨', '拾柴点燃壁炉取暖，安家后可在床边睡到天亮。', completed ? '已完成' : home ? '清晨 06:00' : '待安家', completed)}
+    ${row('设立第一个家', home ? w.zones[home.zoneId].name : '进入雪原空屋，在闪光的终端设家。', home ? '已设立' : '待设立', !!home)}
+    ${row('睡到次日清晨', finished ? '已度过第一夜。' : '安家后走到家里的床边，休息至次日 06:00。', finished ? '已完成' : home ? '去床边' : '待安家', finished)}
   </div>`;
 }
 

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../src/core/save';
 import { InputManager } from '../src/engine/input';
 import { FirstNightWorld } from '../src/firstNight/world';
-import { assignGear } from '../src/firstNight/combat';
+import { assignGear, equippedGear } from '../src/firstNight/combat';
 import { nightEffects, throwSight } from '../src/firstNight/effects';
 import type { HudController } from '../src/ui/hud';
 
@@ -24,10 +24,12 @@ class Layer {
   addEventListener(){}
 }
 
-function setup(width:number,height:number){
+function setup(width:number,height:number,{ordnanceClaimed=false}={}){
   const w=new FirstNightWorld(new MemoryStorage());
   w.setCameraZoom(1.45);
   w.enterZoneImmediate('fn_control',430,560);
+  // The sight regression stands directly on the two-grenade tutorial pickup.
+  if(ordnanceClaimed) w.night.flags.fn_ordnance=true;
   w.inventory.addItem('grenade',2);
   assignGear(w,4,'grenade');
   const idle=new InputManager().sampleAndReset();
@@ -153,7 +155,8 @@ it('lifts a receipt only during overlap and restores after pause, HUD rebuild, a
 });
 
 it('accepts a canvas throw and right-click release at the obstructed sight',()=>{
-  const {w,aim,dock,frame}=setup(643,360.8125);
+  const {w,aim,dock,frame}=setup(643,360.8125,{ordnanceClaimed:true});
+  expect(equippedGear(w)).toBe('grenade');
   aim(-45,23);
   const canvas=Object.assign(new EventTarget(),{
     getBoundingClientRect:()=>({left:1,top:214,width:643,height:360.8125}),
@@ -173,6 +176,7 @@ it('accepts a canvas throw and right-click release at the obstructed sight',()=>
   expect(w.player.aiming).toBe(false);
   expect(dock.parentElement.inert).toBe(false);
   aim(-45,23);
+  expect(w.inventory.getCount('grenade')).toBe(2);
   tap(0);
   expect(w.inventory.getCount('grenade')).toBe(1);
   expect(w.projectiles.filter(p=>p.kind==='grenade')).toHaveLength(1);
