@@ -69,7 +69,7 @@ function lessonIcon(state:number,c:string) {
 // Split the receipt and lesson into separate rows, so a pickup never replaces the next action.
 function message(v:string,s:number,p:Paint) {
   const title = ['远靶射击','装填手枪','壁炉已点燃','第一夜完成'][s];
-  const cue = ['点右键瞄准，准星收紧后点左键','按 R 装弹，回到黄色射击线','靠近炉火，等体温回升','次日 06:00　雪原天亮了'][s];
+  const cue = ['瞄准远靶后点左键 (6/13)','按 R 装填手枪 (5/13)','靠近炉火回暖 (11/13)','天亮了 · 自由探索 (13/13)'][s];
   const icon = (x:number,y:number,c:string) => at(x,y,lessonIcon(s,c));
   const gain = s===1;
   const name = gain ? '手枪弹' : '木材', source = gain ? '靶场补给' : '壁炉点火';
@@ -127,10 +127,13 @@ function message(v:string,s:number,p:Paint) {
 // The pointer ends above the object, clear of the actor's head at (640,345).
 function bubble(v:string,s:number,p:Paint) {
   const label=['木材','守林人木屋','前哨补给箱','战术制作台'][s];
-  const verb=['拾取','进入','搜寻','制作'][s];
+  const automatic=s===0||s===2;
+  const verb=['拾取','进入','拾取','制作'][s];
   const asset=['firstNight/firewood','firstNight/cabin','ui/scavenge_crate','props/workbench'][s];
   const image=(x:number,y:number,n:number)=>art(asset,x,y,n,n*.84);
-  const key=(x:number,y:number,base:string,c:string)=>at(x,y,box(-16,-14,32,31,5,base,c,2)
+  const key=(x:number,y:number,base:string,c:string)=>automatic
+    ? at(x,y,box(-20,-12,40,26,7,base)+text(0,7,'自动',17,c))
+    : at(x,y,box(-16,-14,32,31,5,base,c,2)
     +line('M-13 12H13',c,1.2)+text(0,8,'E',23,c,'middle',true));
   const tip= (x:number,y:number,c:string)=>at(x,y,path('M-10 -9L0 3L10 -9L0 -5Z',c,ink,1.5));
   let body='';
@@ -159,7 +162,7 @@ function bubble(v:string,s:number,p:Paint) {
       +path('M-97 -39H99L141 0L100 40H-97Z',p.leather,p.copper,4)
       +line('M-72 -29H97M-72 29H97',brass,1.4,'stroke-dasharray="4 4"')
       +dial(-110,-3,64)+image(-110,-3,92)+text(23,9,label,23,paper)
-      +at(131,0,dot(0,0,35,hide,p.copper,4)+dot(0,0,27,'#804429',brass,2)+text(0,10,'E',32,paper,'middle',true))
+      +at(131,0,dot(0,0,35,hide,p.copper,4)+dot(0,0,27,'#804429',brass,2)+(automatic?text(0,7,'自动',18,paper):text(0,10,'E',32,paper,'middle',true)))
       +box(56,40,100,34,12,hide,brass,2)+text(106,64,verb,20,paper)+rivet(68,56)+rivet(144,56);
   } else {
     body = terrain(-77,-6)+line('M-45 99V60L-109 -4H151',navy,6)+line('M-45 99V60L-109 -4H151',white,2)

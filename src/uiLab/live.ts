@@ -90,7 +90,11 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
   const hp = danger ? 19 : 86;
   const task = rail
     ? questNotification({title:'白线 01 · 没有车头的末班车',location:'荒废公路西口 → 白线编组场'},false,13)
-    : objectiveCard(s===2?'在雪原设立第一个家':'活到次日清晨',s===2?'':danger?'距天亮 6时52分':'距天亮 10时35分');
+    : objectiveCard(s===2?'在雪原设立第一个家':indoor?'到床边休息至清晨':'回家上床休息',
+      s===2?'':danger?'距天亮 6时52分':'距天亮 10时35分');
+  // Same clearance as placeCue() above the dock on the fixed 1280×720 sample.
+  const bedCue = indoor && s===3
+    ? '<div class="journey-effects"><div class="journey-guide-layer"><div class="journey-guidance" style="bottom:99px"><div class="journey-cue">走到床边 · [E] 休息至清晨 (12/13)</div></div></div></div>' : '';
   const left = fieldLeft(3,62,15,rail?null:danger?'<span class="danger">饥饿</span>':'',task,'');
   const right = fieldRight({
     zone:{name,threatLevel:rail?ZONE_DEFS[railId].threatLevel:indoor?0:danger?3:1},
@@ -105,6 +109,7 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
     <div class="fit" ${attribute} data-focus="${mode}">
       <div id="game-stage">
         <svg viewBox="0 0 1280 720">${sceneArt(backdrop,s,highway)}</svg>
+        ${bedCue}
         <div id="hud-root" class="${rail?'':'night-hud'}">${left}${healthSilhouette(hp,100,hp,hp+9,1,false)}${right}${dock(rail)}</div>
         <div id="toast-root"></div>
         <div id="modal-root">${mode==='pause'?pausePanel(true):''}</div>
@@ -121,8 +126,8 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
     const messages = [
       [arrival],
       ['极寒失温 · 靠近火源回暖'],
-      [arrival,stairs?'沿后墙连续跳上两段断梯，站稳后即可进入阁楼。':'捡起屋外的木材，找到空屋后可在壁炉旁点火取暖。','已保存至手动存档 2'],
-      [highway?'白线入口 · 西侧路灯左边，靠近后墙':rail?'站口打票机 · 寻找岑铆':'已设为家 · '+name],
+      [arrival,stairs?'沿后墙连续跳上两段断梯，站稳后即可进入阁楼。':'靠近屋外的木材自动拾取，进屋后可在壁炉旁点火取暖。','已保存至手动存档 2'],
+      [highway?'白线入口 · 西侧路灯左边，靠近后墙':rail?'站口打票机 · 寻找岑铆':'家已设在'+name+' · 倒下后在此醒来'],
     ];
     for (const message of messages[s]) stack.append(toastItem(message));
   }

@@ -128,9 +128,9 @@ export function renderHud(id:number,style:string,state:number,prefix:string):str
       box(6,92,310,6,'#fff')+box(6,92,310*v,6,col)+ruler(6,99,310,25);
   }
   if(id===6){
-    const small=s===2, title=['设立第一个家','活到次日清晨','第一夜','迎来清晨'][s];
-    const detail=['进入木屋，找到床边终端','留在家中，保持体温','任务已收起','已在庇护所度过第一夜'][s];
-    const tag=['新任务','倒计时','追踪中','已完成'][s], value=['01 / 03','03:42','01 / 03','03 / 03'][s];
+    const small=s===2, title=['设立第一个家','到床边休息至清晨','第一夜','迎来清晨'][s];
+    const detail=['进入木屋，在闪光的终端设家','在床边按 E 睡到次日 06:00','任务已收起','已在庇护所度过第一夜'][s];
+    const tag=['新任务','待休息','追踪中','已完成'][s], value=['11/13','12/13','11/13','13/13'][s];
     const sign=(x:number,y:number)=>icon((['flag','time','flag','check'] as const)[s],x,y,accent);
     if(a) body=paper(5,9,small?212:316,small?61:148)+group(32,4,box(0,0,84,29,accent)+mid(42,21,tag,16,'#fff2ce'),-2)+
       txt(33,small?59:73,title,small?18:23)+txt(small?121:205,small?57:39,value,17)+

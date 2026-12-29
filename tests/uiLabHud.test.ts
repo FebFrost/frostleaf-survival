@@ -31,7 +31,8 @@ describe('常驻 HUD 选样', () => {
     const sample = (id:number,state=0) => renderHud(id,style,state,'demo');
     expect(sample(4)).toContain('frostleaf_portrait.png');
     expect(sample(5,2)).toContain('14');
-    expect(sample(6,1)).toContain('03:42');
+    expect(sample(6,1)).toContain('到床边休息至清晨');
+    expect(sample(6,1)).toContain('12/13');
     expect(sample(6,2)).not.toContain('进入木屋');
     expect(sample(7,2)).toContain('A-01');
     for (const [i,icon] of ['axe','pistol','pistol','grenade'].entries()) {

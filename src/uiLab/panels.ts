@@ -201,15 +201,15 @@ export function renderPanels(id:number,style:string,state:number,prefix:string):
     const title=['任务日志','第一夜存档','原型旅程','覆盖存档'][n]
     let main='',side=''
     if(!n){
-      const tasks=['收集过夜物资','设立第一个家','活到次日清晨']
-      main=t(2,34,'第一夜',30)+t(604,33,'主线     2 / 3',19,accent,'end')+
+      const tasks=['收集过夜物资','设立第一个家','睡到次日清晨']
+      main=t(2,34,'第一夜',30)+t(604,33,'教程     12/13',19,accent,'end')+
         rule('M3 54H604M27 99V325')
       tasks.forEach((label,i)=>{
         const y=[108,208,312][i]
         main+=dot(27,y-8,19,i===2?shade:accent,accent,2)+
           (i===2?dot(27,y-8,7,accent):path('M18 '+(y-8)+'l7 7 12-15',s===0?light:dark,3))+
           t(69,y,label,25,i===2?accent:ink)+
-          t(70,y+34,['口粮、急救包与防寒衣已备齐','守林人木屋已登记为住所','在屋内生起炉火，或到床边休息'][i],19,dim)+
+          t(70,y+34,['口粮、急救包与防寒衣已备齐','已在终端将守林人木屋设为家','到床边按 E 休息至次日 06:00'][i],19,dim)+
           t(604,y,i===2?'进行中':'完成',18,dim,'end')
       })
       main+=ticks(69,384,532)
@@ -231,7 +231,7 @@ export function renderPanels(id:number,style:string,state:number,prefix:string):
           t(583,h/2+7,i>2?'—':old?['00:12:34','01:15:08','02:33:45'][i]:['第 1 天   22:40','第 1 天   15:06','第 1 天   20:12'][i],18,dim,'end'))
       })
       side=scene(old?'backgrounds/bg_bunker':confirm?'firstNight/woods':'firstNight/cabin_room_v2',366,154)+
-        t(14,143,files[selected],19,light)+t(0,202,confirm?'覆盖手动存档 01？':old?'回收加密黑匣子':'活到次日清晨',25,accent)+
+        t(14,143,files[selected],19,light)+t(0,202,confirm?'覆盖手动存档 01？':old?'回收加密黑匣子':'到床边休息至清晨',25,accent)+
         t(0,248,confirm?'树林   15:06   →   木屋   22:40':old?'金库已开启   ·   返回办事处':'生命 86 / 100    ·    体温 36.8 ℃',19)+
         t(0,289,confirm?'原有进度将无法恢复。':old?'难度   标准':'住所   守林人木屋',19,dim)+
         tag(0,347,169,confirm?'确认覆盖':'读取进度')+tag(190,347,165,'取消',false)
@@ -319,7 +319,7 @@ export function renderPanels(id:number,style:string,state:number,prefix:string):
     return spread('情报档案','撤离记录    /    原型旅程','北境侦察队          Esc    合上',main,side,5)
   }
   function journey() {
-    const main=t(3,28,'当前目标',19,dim)+t(2,94,'活到次日清晨',40,accent)+
+    const main=t(3,28,'当前目标',19,dim)+t(2,94,'回家上床休息',40,accent)+
       rule('M0 128H600M0 304H600')+
       icon(4,22,174)+t(62,182,'树林',24)+t(591,182,'第 1 天    22:40',23,ink,'end')+
       icon(0,22,259)+t(62,266,'家',24)+t(591,266,'守林人木屋',23,ink,'end')+

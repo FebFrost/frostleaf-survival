@@ -33,7 +33,7 @@ it('shares gameplay fragments across skins and stages without mounting a game or
       const html=markup();
       expect(html.includes('data-field-skin=')).toBe(skin!=='base');
       expect(html).toContain('inert aria-hidden="true"');
-      expect(html).toContain(objectiveCard('活到次日清晨','距天亮 10时35分'));
+      expect(html).toContain(objectiveCard(scene===1?'到床边休息至清晨':'回家上床休息','距天亮 10时35分'));
       expect(html).toContain(healthSilhouette(86,100,86,95,1,false));
       expect(html).toContain('id="hud-minimap-btn"');
       expect(html).toContain('data-mark="home"');
@@ -60,6 +60,17 @@ it.each(['all','left','right','toast'])('matches each long notification location
     expect(append.mock.calls[0][0].textContent).toBe('进入区域 · '+name);
     expect(shadow.innerHTML).not.toMatch(/#toast-root\s*\{\s*visibility:hidden/);
   }
+});
+
+it.each(['A','C','E','base'] as const)('guides the player to bed after setting home in %s',skin=>{
+  const {host,markup,append}=fixture();
+  mountLive(host,skin,1,'all',3);
+  expect(markup()).toContain('到床边休息至清晨');
+  expect(markup()).toContain('走到床边 · [E] 休息至清晨 (12/13)');
+  expect(append.mock.calls[0][0].textContent).toContain('家已设在守林人木屋');
+  mountLive(host,skin,1,'all',2);
+  expect(markup()).toContain('在雪原设立第一个家');
+  expect(markup()).not.toContain('(12/13)');
 });
 
 it('uses highway art for the route clue and the yard art at dusk',()=>{

@@ -44,7 +44,14 @@ it.each(variants)('keeps receipts above the lesson and uses real game art in %s'
     expect(out).toContain('translate(640 396)');
     expect(out).toContain('translate(640 480)');
   }
-  for (const state of [0,1,2,3]) expect(renderEvents(11,v,state,'K')).toContain('>E</text>');
+  for (const state of [0,2]) {
+    const popup=renderEvents(11,v,state,'K');
+    expect(popup).toContain('>自动</text>');
+    expect(popup).toContain('>拾取</text>');
+    expect(popup).not.toContain('>E</text>');
+  }
+  for (const state of [1,3]) expect(renderEvents(11,v,state,'K')).toContain('>E</text>');
+  expect(renderEvents(10,v,3,'Dawn')).toContain('天亮了 · 自由探索 (13/13)');
   expect(renderEvents(12,v,1,'S')).toContain('wisp_cast.png');
   expect(renderEvents(12,v,2,'S')).toContain('>03s</text>');
   expect(renderEvents(12,v,3,'S')).toContain('>1.2s</text>');
