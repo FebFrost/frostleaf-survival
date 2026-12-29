@@ -24,6 +24,35 @@ function session() {
   return {w,storage,at,press,tick};
 }
 
+it.each([room,'fn_siding_room',other])('rests directly below the pillow in %s before and after food pickup',id=>{
+  const {w,at,press,tick}=session();
+  const pillow=(x=80,z=554)=>w.enterZoneImmediate(id,x,z);
+  const prompt=()=>w.getActiveInteractPrompt()?.id;
+  pillow();
+  expect(prompt()).toBe(id+'_cache_840');
+  at('home',id);
+  press();
+  expect(w.night.home?.zoneId).toBe(id);
+  pillow();
+  expect(prompt()).toBe(id+'_bed');
+  tick(1);
+  expect(w.night.flags[id+'_cache_840']).toBe(true);
+  for (const [x,z] of [[80,554],[80.18,560],[80,570],[152,554]]) {
+    pillow(x,z);
+    expect(prompt()).toBe(id+'_bed');
+  }
+  pillow(228,554);
+  expect(prompt()).not.toBe(id+'_bed');
+  pillow(306,527);
+  expect(prompt()).toBe(id+'_home');
+  pillow();
+  press();
+  expect(w.sleepPhase).toBe('fade_out');
+  tick(12);
+  expect(w.night.flags.fn_rested).toBe(true);
+  expect(w.getClockString()).toBe('06:00');
+});
+
 it('only the current home bed starts sleep, with grounded contact and a separate key press',()=>{
   const {w,at,press}=session();
   at('bed');
