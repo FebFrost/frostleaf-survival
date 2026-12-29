@@ -1,0 +1,19 @@
+/* Offline UI samples. Sources and OFL notices are in ./fonts/. */
+@font-face {
+  font-family: 'FL Sans';
+  src: url('./fonts/sans.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FL Serif';
+  src: url('./fonts/serif.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'FL Kai';
+  src: url('./fonts/kai.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
