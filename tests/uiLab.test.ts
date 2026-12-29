@@ -203,8 +203,61 @@ it('reopens the existing plan without accepting a revised weapon or replacing or
   expect(root.innerHTML).toContain('已选 · 原版');
 });
 
+it('shows the project mix on first visit and only records an explicit edit',async()=>{
+  const {root,click,frame,data,setItem,removeItem,sync}=await page();
+  const defaults=readFieldPlan();
+  const key='frostleaf.field-skin.v1';
+  expect(fieldTrial(defaults)).toBe('?ui=mix1-EECAAAECC0AEEEEACAAEEEEEE');
+  expect(frame(0)).toContain('data-focus="all"');
+  expect(frame(0)).toContain('data-field-weapon="C"');
+  expect(frame(0)).not.toContain('data-field-temperature=');
+  expect(root.innerHTML).toContain('项目默认');
+  click('mine');
+  expect(root.innerHTML).not.toMatch(/旧选|未选择|待复核|新版重选|核对入口/);
+  click('part:weapon');
+  expect(root.innerHTML).toContain('默认 · C');
+  expect(root.innerHTML).toContain('✓ 默认');
+  click('area:14');click('state:1');
+  expect(root.innerHTML).toContain('默认 · C');
+  click('area:9');
+  expect(root.innerHTML).toContain('默认 · 原版');
+  expect(removeItem).not.toHaveBeenCalled();
+  expect(setItem).not.toHaveBeenCalled();
+  click('area:toast');click('adopt:A');
+  expect(readFieldPlan()).toEqual({...defaults,toast:'A'});
+  vi.resetModules();
+  await import('../src/uiLab/main');
+  expect(frame(0)).toContain('data-focus="all"');
+  expect(root.innerHTML).not.toMatch(/旧选|待核对/);
+  data.set(key,'base');sync();
+  expect(frame(0)).not.toContain('data-field-weapon=');
+  data.delete(key);sync();
+  expect(root.innerHTML).toContain('项目默认');
+  expect(frame(0)).toContain('data-field-weapon="C"');
+  click('restore');click('confirm');
+  expect(data.get(key)).toBe('base');
+  vi.resetModules();
+  await import('../src/uiLab/main');
+  expect(frame(0)).not.toContain('data-field-weapon=');
+  expect(root.innerHTML).not.toMatch(/项目默认|待核对/);
+});
+
+it('distinguishes a local selection equal to the release from an implicit default',async()=>{
+  const key='frostleaf.field-skin.v1';
+  const {root,frame,data,setItem,removeItem,sync}=await page('mix1-EECAAAECC0AEEEEACAAEEEEEE');
+  expect(frame(0)).toContain('data-focus="weapon"');
+  expect(root.innerHTML).toContain('旧选 C');
+  data.delete(key);sync();
+  expect(root.innerHTML).toContain('项目默认');
+  expect(root.innerHTML).not.toMatch(/旧选|未选择|新版重选/);
+  data.set(key,'mix1-invalid');sync();
+  expect(root.innerHTML).toContain('项目默认');
+  expect(setItem).not.toHaveBeenCalled();
+  expect(removeItem).not.toHaveBeenCalled();
+});
+
 it('never writes from preview, compare or zoom and only applies explicit actions via the field key',async()=>{
-  const {root,large,notice,click,frame,base,data,setItem,removeItem,sync,current}=await page(undefined,'?style=C&scene=1&state=2');
+  const {root,large,notice,click,frame,base,data,setItem,removeItem,sync,current}=await page('base','?style=C&scene=1&state=2');
   expect(root.innerHTML).toContain('first-night.html'+fieldTrial(project(base,targets('all',0),'C')));
   expect(frame(0)).toContain('data-field-task="C"');
   expect(frame(0)).not.toMatch(/data-field-(weapon|temperature)=/);
@@ -279,7 +332,8 @@ it('never writes from preview, compare or zoom and only applies explicit actions
   click('restore');click('cancel');
   expect(removeItem).not.toHaveBeenCalled();
   click('restore');click('confirm');
-  expect(removeItem).toHaveBeenCalledExactlyOnceWith('frostleaf.field-skin.v1');
-  expect([...data.keys()]).toEqual(['frostleaf.ui-lab.3.1.v1','frostleaf.first-night.v1.manual',reviewKey]);
+  expect(removeItem).not.toHaveBeenCalled();
+  expect(data.get('frostleaf.field-skin.v1')).toBe('base');
+  expect([...data.keys()]).toEqual(['frostleaf.ui-lab.3.1.v1','frostleaf.first-night.v1.manual','frostleaf.field-skin.v1',reviewKey]);
   expect([...data.values()].slice(0,2)).toEqual(['old picks','player save']);
 });

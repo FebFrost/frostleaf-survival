@@ -68,7 +68,6 @@ export class FirstNightWorld extends GameWorld {
   override throwGrenade(moveZ = 0) {
     if (!this.canAct || this.transitionState !== 'none' || equippedGear(this) !== 'grenade' ||
         !super.throwGrenade(moveZ)) return false;
-    this.emit('toast',itemReceipt('grenade',-1));
     if (!this.inventory.getCount('grenade')) {
       // Ordinary selection would also erase the final throw animation.
       this.night.gearSlots = [...gearSlots(this)];

@@ -1,5 +1,5 @@
 import './lab.css';
-import { FIELD_PARTS, applyFieldParts, applyFieldSkin, readFieldPlan, fieldTrial,
+import { FIELD_PARTS, applyFieldParts, applyFieldSkin, readFieldSelection, fieldTrial,
   type FieldSkin, type FieldPart } from '../ui/field/theme';
 import { areaPriority, firstState, labels, locate, project, targets, uniform } from './selection';
 import { areas, more, names, finishes, scenes, skins, start, states, isStudy, weaponFinishes, type Area } from './catalog';
@@ -9,8 +9,9 @@ import { paint } from './preview';
 const root=document.querySelector<HTMLElement>('#lab')!;
 const large=document.querySelector<HTMLDialogElement>('#large')!;
 const notice=document.querySelector<HTMLElement>('#notice')!;
-let applied=readFieldPlan();
-let reviews=readReviews();
+let {plan:applied,projectDefault}=readFieldSelection();
+const reviewsFor=(project:boolean)=>project?{fromProject:true as const}:readReviews();
+let reviews:ReturnType<typeof readReviews>=reviewsFor(projectDefault);
 let rowsOrder=reviewOrder(applied,reviews);
 const issue=(p:FieldPart)=>reviewLabel(p,applied,reviews);
 const outstanding=()=>reviewOrder(applied,reviews).filter(issue);
@@ -60,6 +61,7 @@ function button(action:string,body:string,active?:boolean,attr='') {
 }
 
 function summaryText() {
+  if(projectDefault)return '项目默认';
   const k=uniform(FIELD_PARTS,applied);
   const count=FIELD_PARTS.filter(issue).length;
   return count?count+' 项待核对':k?names[k]:'混搭';
@@ -128,7 +130,7 @@ function swatches(){
   return skins.map(k=>`<div class="option">${button('skin:'+k,
     `<b>${k}</b><span>${weapon?weaponFinishes[k]:names[k]}<small>${weapon?names[k]:finishes[k]}</small></span>`,
     v.skin===k,`class="swatch ${k}${weapon?' dock-sample':''}" aria-label="预览${title(k)}"`)}
-    ${button('adopt:'+k,saved!==k?'采纳':review?(weapon?'✓ 旧选':'✓ 确认'):'✓ 已选',saved===k,
+    ${button('adopt:'+k,saved!==k?'采纳':review?(weapon?'✓ 旧选':'✓ 确认'):projectDefault?'✓ 默认':'✓ 已选',saved===k,
       `class="adopt" aria-label="${scopeName()}${saved===k&&review?'确认新版':'采纳'}${title(k)}"`)}
   </div>`).join('');
 }
@@ -160,7 +162,7 @@ function redraw(focus='') {
           <div>${compareButton()}${button('expand',icon('expand')+'放大')}</div></div>
       </article>
       <aside>
-        <h2>${scopeName()} <small>${review||'已选'} · ${code(saved)}</small></h2>
+        <h2>${scopeName()} <small>${review||(projectDefault?'默认':'已选')} · ${code(saved)}</small></h2>
         <div class="pick">${swatches()}</div>
         <div class="local">${extra()?'':button('skin:base','预览原版',v.skin==='base'&&(previewing||saved==='base'))}
           ${button('reset',saved==='base'?(review?'确认原版':'✓ 原版'):'采用原版',saved==='base'&&!review,saved==='base'&&!review?'disabled':'')}</div>
@@ -206,12 +208,13 @@ function report(message:string){
 }
 function save(next:FieldSkin, parts?:readonly FieldPart[]) {
   const affected=parts??FIELD_PARTS;
-  const unchanged=uniform(affected,readFieldPlan())===next;
+  const latest=readFieldSelection();
+  const unchanged=!latest.projectDefault&&uniform(affected,latest.plan)===next;
   const ok=unchanged||(parts?applyFieldParts(parts,next):applyFieldSkin(next));
   if(!ok) return report('未能保存界面选择，请检查本机存储权限');
-  applied=readFieldPlan();
-  const recorded=uniform(affected,applied)===next&&confirmParts(affected,next);
-  reviews=readReviews();
+  ({plan:applied,projectDefault}=readFieldSelection());
+  const recorded=!projectDefault&&uniform(affected,applied)===next&&confirmParts(affected,next,latest.projectDefault);
+  reviews=reviewsFor(projectDefault);
   previewing=false;
   sync();
   if(!recorded)return report('确认未保存，请检查存储权限');
@@ -314,9 +317,10 @@ document.addEventListener('keydown',e=>{
 large.addEventListener('cancel',e=>{e.preventDefault();act('close');});
 
 window.addEventListener('storage',()=>{
-  const saved=readFieldPlan();
-  const checked=readReviews();
-  if(FIELD_PARTS.some(p=>saved[p]!==applied[p]||checked[p]!==reviews[p])) {
+  const {plan:saved,projectDefault:project}=readFieldSelection();
+  const checked=reviewsFor(project);
+  if(project!==projectDefault||checked.fromProject!==reviews.fromProject||FIELD_PARTS.some(p=>saved[p]!==applied[p]||checked[p]!==reviews[p])) {
+    projectDefault=project;
     applied=saved;reviews=checked;pending=undefined;sync();redraw();
   }
 });

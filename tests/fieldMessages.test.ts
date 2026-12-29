@@ -32,14 +32,19 @@ const branches = rules.flatMap(({selector,body}) => {
   return selectors.map(text => ({selector:text.trim(), body}));
 });
 
-it('isolates all rules from unskinned, title and inventory surfaces, including narrow stages', () => {
+const landingRoot='#game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root';
+it('isolates palettes and only shares stair geometry with unskinned messages', () => {
   expect(branches.length).toBeGreaterThan(0);
   for (const {selector,body} of branches) {
     const owners = parts.filter(p => selector.includes(targets[p]));
     expect(owners,selector).toHaveLength(1);
     const guard = (skin:string) => '[data-field-'+owners[0]+'="'+skin+'"]';
     const prefix = selector.split('#game-stage')[0].trim();
-    expect([...['A','C','E'].map(guard),':is('+['A','C','E'].map(guard).join(', ')+')']).toContain(prefix);
+    if (selector===landingRoot) expect(body.trim()).toBe('container-type:inline-size;');
+    else if (selector===landingRoot+' > .toast-item') {
+      const props=body.split(';').map(d=>d.trim().split(':')[0]).filter(Boolean);
+      for(const prop of props) expect(['position','--msg-stair-left','--msg-stair-right','max-width','translate','top']).toContain(prop);
+    } else expect([...['A','C','E'].map(guard),':is('+['A','C','E'].map(guard).join(', ')+')']).toContain(prefix);
     expect(selector).toContain('#game-stage:not(:has(.bag-shell))');
     expect(selector).not.toMatch(/#title-root|#hud-root|#modal-root|data-field-skin/);
     expect(body).not.toMatch(/\b(?:display|visibility|opacity|animation|transition|font|font-family|pointer-events|line-clamp|z-index)\s*:|!important/);
@@ -110,22 +115,22 @@ it('keeps four complete notifications, ignores adjacent repeats and fades out on
 });
 
 it('fits stair notifications between the objective and the two-column map at each HUD scale', () => {
-  const stair = rules.filter(r => r.selector.includes(':has(.stair-hud)'));
+  const stair = rules.filter(r => r.selector.trim()===landingRoot+' > .toast-item');
   expect(stair.every(r => r.selector.includes('#toast-root > .toast-item'))).toBe(true);
   expect(stair[0].body).toContain('min(42cqw, 510px, 100cqw - var(--msg-stair-left) - var(--msg-stair-right))');
   expect(stair[0].body).toContain('clamp(var(--msg-stair-left) + 50% - 50cqw, 0px, 50cqw - var(--msg-stair-right) - 50%)');
   const bands = stair.map(({selector,body}) => {
-    const query = css.slice(0,css.indexOf(selector+'{'+body)).match(/@container \(width (<=?) (\d+)px\)\s*\{$/);
+    const query = css.slice(0,css.indexOf(selector+'{'+body)).match(/@container \(width (<=?|>=) (\d+)px\)\s*\{$/);
     const pixels = (key:string) => Number(body.match(new RegExp(key+': (\\d+)px'))?.[1] ?? 0);
     return {
-      applies:(w:number) => !query || (query[1]==='<' ? w<Number(query[2]) : w<=Number(query[2])),
+      applies:(w:number) => !query || (query[1]==='>=' ? w>=Number(query[2]) : query[1]==='<' ? w<Number(query[2]) : w<=Number(query[2])),
       left:pixels('--msg-stair-left'), right:pixels('--msg-stair-right'), top:pixels('top'),
     };
   });
   // Model upper.css and hudExtras.css without discounting perspective foreshortening.
-  for (const w of [320,375,439,440,480,519,520,535,536,575,600,601,640,789,790,960,1029,1030,1280,1600]) {
+  for (const w of [320,375,439,440,480,519,520,535,536,575,600,601,640,789,790,960,1029,1030,1169,1170,1200,1278,1280,1600]) {
     const {left,right,top} = bands.filter(b => b.applies(w)).at(-1)!;
-    const scale = w<520 ? .54 : w<790 ? .69 : w<1030 ? .82 : 1;
+    const scale = w<520 ? .54 : w<790 ? .69 : w<1030 ? .82 : w<1170 ? 1 : 1.25;
     const inset = w<1030 ? 10 : 20;
     const taskEnd = inset + scale*(w<=535 ? 180 : w<790 ? 190 : 202);
     const map = w<790 ? 164 : 196;

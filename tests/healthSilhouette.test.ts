@@ -52,25 +52,23 @@ function geometry(w:number) {
   const dock=declarations('.night-hud .hud-bottom-compact');
   const ds=Number(dock.transform?.match(/scale\((.+)\)/)?.[1]??1);
   const dockTop=parseFloat(dock.bottom??'10')+ds*parseFloat(declarations('.night-hud .active-weapon-dock').height??'46');
-  return {s,left,bottom,font,max,cold,size,limit,ds,dockTop,offset};
+  const shift=declarations('.night-hud .hp-sil-max-row').translate??baseRule('.hp-sil-max-row','translate');
+  return {s,left,bottom,font,max,cold,size,limit,ds,dockTop,offset,maxShift:shift==='none'?0:parseFloat(shift)};
 }
 
-it('places the visible current value near the neck, accounting for the transparent mask and numeral bearings',()=>{
+it('keeps horizontal placement and numeral bearings for one to three digits',()=>{
   const {size,font,max,offset}=geometry(1280);
   expect([size,font,max]).toEqual([177,87,27]);
   expect(baseRule('.hud-bottom-left','gap')).toBe('0');
   expect(baseRule('.hp-sil-readout','align-self')).toBe('flex-start');
-  const top=parseFloat(baseRule('.hp-sil-readout','padding-top'));
   // 512px JK-05 PNG at alpha >=128, projected to 177px. Right edge
-  // at y=60..70 is 116px; at the previous y=110..130 it was 129px.
+  // at y=90..100 is 116px; at the original y=110..130 it was 129px.
   // Bahnschrift tnum glyphs 951..960: xMin 90..208 / 2048 em.
   for(const bearing of [90,135,208]){
     const before=size+12+58*bearing/2048-129;
     const after=size*(1+offset)+font*bearing/2048-116;
     expect(Math.abs(after-before/2)).toBeLessThan(3);
   }
-  expect(top+font/2).toBeGreaterThan(40);
-  expect(top+font/2).toBeLessThan(65);
   for(const hp of [1,24,120]){
     const html=healthSilhouette(hp,120,hp/1.2,100,1,true);
     expect(html).toContain(`class="hp-sil-cur">${hp}<`);
@@ -78,17 +76,57 @@ it('places the visible current value near the neck, accounting for the transpare
   }
 });
 
+function readoutTop(size:number) {
+  const css=baseRule('.hp-sil-readout','padding-top');
+  const [,cap,slope,subtract]=css.match(/^min\((\d+)px, var\(--hp-size\) \* ([\d.]+) - (\d+)px\)$/)!;
+  return Math.min(+cap,size*Number(slope)-Number(subtract));
+}
+
+it('lowers the full readout 40 CSS px on the capped stage without moving the mask',()=>{
+  const stageWidth=parseFloat(baseRule('#game-stage','max-width'));
+  const stageHeight=parseFloat(baseRule('#game-stage','max-height'));
+  expect([stageWidth,stageHeight]).toEqual([1280,720]);
+  const border=parseFloat(baseRule('#game-stage','border'));
+  for(const [width,height] of [[1920,1080],[1280,720],[1920,540],[960,540],[790,444]]){
+    const inner=Math.min(width,height*16/9,stageWidth)-2*border;
+    const {size,font,max,bottom,s}=geometry(inner);
+    const top=readoutTop(size);
+    const divider=parseFloat(baseRule('.hp-sil-divider','height'))+2*parseFloat(baseRule('.hp-sil-divider','margin'));
+    const gap=bottom+(size-top-font-divider-max)*s;
+    expect(size).toBe(177);
+    expect((top-10)*s).toBeCloseTo(inner>=1030?40:inner>=790?32.8:27.6);
+    expect(gap).toBeGreaterThanOrEqual(bottom);
+    if(height>=720) expect(gap).toBeCloseTo(16.97);
+  }
+  for(let size=118;size<=177;size++){
+    const height=readoutTop(size)+Math.min(87,size*.5)+10.5+Math.min(27,size*.16);
+    expect(height).toBeLessThanOrEqual(size);
+  }
+});
+
+it('clears the silhouette tip with only the maximum row and preserves the compact layout',()=>{
+  const {maxShift}=geometry(1278);
+  expect(maxShift).toBe(8);
+  expect([318,390,600,601].map(w=>geometry(w).maxShift)).toEqual([0,0,0,8]);
+  for(const selector of ['.hp-sil-readout','.hp-sil-cur','.hp-sil-divider']){
+    expect(base.split(selector+' {')[1].split('}')[0]).not.toContain('translate:');
+  }
+  expect(base.split('.hp-sil-max-row {')[1].split('}')[0]).not.toMatch(/margin|padding|width/);
+});
+
 it('leaves room for the dock, freeze warning and wide tutorial through the compact breakpoints',()=>{
   expect(night).toContain('.journey-effects:has(.journey-cue:not(:empty)) ~ .night-hud .hud-bottom-left');
   const failures:number[]=[];
   for(let w=318;w<=1280;w++){
-    const {s,left,bottom,font,max,cold,size,limit,ds,dockTop,offset}=geometry(w);
+    const {s,left,bottom,font,max,cold,size,limit,ds,dockTop,offset,maxShift}=geometry(w);
     // Reserve 3 tabular digits including italic overhang, plus hit displacement.
-    const x=left+(size*(1+offset)+3)*s, digits=(1.98*font+4)*s;
+    const x=left+(size*(1+offset)+3)*s;
+    const digits=Math.max(1.98*font+4,maxShift+20+1.98*max)*s;
     const height=(font+max+(w<=405?4.5:w<=600?9.5:13.5))*s;
     const alert=w/2-(Math.max(101,.12*w)+6.4*Math.max(13,.0123*w))*ds;
     const cue=dockTop+(w<=460?23:26)*ds+2;
-    if(x+digits>w/2-133*ds || x>alert ||
+    const overflow=w>600 && readoutTop(size)+font+10.5+max>size;
+    if(overflow || x+digits>w/2-133*ds || x>alert ||
       (x+digits*cold>alert && bottom+height*cold+2*s>dockTop) ||
       (w<=600 ? bottom+Math.max(Math.min(size,limit)*s,height)+2*s>cue : x+digits>w*.27))
       failures.push(w);

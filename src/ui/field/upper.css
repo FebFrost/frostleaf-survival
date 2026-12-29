@@ -281,3 +281,53 @@
   [data-field-zone="C"] #hud-root .hud-top-right .zone-card::before { width:15px; height:15px; margin-top:-8px; }
   :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .icon-key-btn { gap:2px; padding-inline:3px; }
 }
+
+/* Shared corner geometry. The fixed 16:9 stage may be much smaller than
+   the window. First Night already establishes this container in hudExtras.
+   Individual scale preserves the two perspective transforms and hit areas. */
+#hud-root:not(.night-hud) { container-type:inline-size; }
+
+#hud-root > .hud-top-left .line-guide { max-width:248px; overflow-wrap:anywhere; }
+#hud-root > .hud-top-right .zone-card { max-width:240px; overflow-wrap:anywhere; }
+#hud-root > .hud-top-right .hud-quick-btns {
+  max-width:244px; flex-wrap:wrap; justify-content:flex-end;
+}
+
+/* Reserve 42% in the middle. tan(atan2(length,length)) gives a unitless
+   ratio even on engines without calc division between two lengths. */
+#hud-root:not(:has(> .stair-hud)) > :is(.hud-top-left,.hud-top-right) {
+  scale:min(1.25,tan(atan2(29cqw - 28px,248px)));
+}
+
+@container (width < 1030px) {
+  #hud-root:not(.night-hud) > .hud-top-left { top:9px; left:10px; gap:9px; }
+  #hud-root:not(.night-hud) > .hud-top-right { top:9px; right:10px; }
+  #hud-root:not(:has(> .stair-hud)) > :is(.hud-top-left,.hud-top-right) {
+    scale:tan(atan2(29cqw - 17px,248px));
+  }
+}
+
+@container (width < 790px) {
+  #hud-root > .hud-top-right .hud-quick-btns { max-width:202px; gap:3px; }
+}
+
+@container (width <= 600px) {
+  /* The central column narrows on these stages (messages.css). */
+  #hud-root:not(:has(> .stair-hud)) > :is(.hud-top-left,.hud-top-right) {
+    scale:tan(atan2(max(31cqw,min(35cqw,151px)) - 16px,248px));
+  }
+}
+
+@container (width <= 535px) {
+  #hud-root > .stair-hud .zone-card { min-width:170px; max-width:192px; }
+}
+
+/* On a raised landing keep the map beside both rows. Move up and trim
+   button gutters instead of letting the quick controls wrap over the player. */
+@container (width >= 1170px) {
+  #hud-root:has(> .stair-hud) > :is(.hud-top-left,.hud-top-right) { scale:1.25; }
+  #hud-root > .hud-top-right.stair-hud { top:6px; row-gap:2px; }
+  #hud-root > .hud-top-right.stair-hud .zone-card { padding-block:4px; }
+  #hud-root > .hud-top-right.stair-hud .hud-quick-btns { gap:3px; }
+  #hud-root > .hud-top-right.stair-hud .hud-quick-btns .icon-key-btn { padding-inline:3px; gap:2px; }
+}

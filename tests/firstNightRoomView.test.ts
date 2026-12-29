@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Texture, TextureSource } from 'pixi.js';
+import { TextStyle, Texture, TextureSource } from 'pixi.js';
 import { FirstNightWorld } from '../src/firstNight/world';
 import { backgroundTravel, roomKey } from '../src/firstNight/roomView';
 import { RoomPainting } from '../src/firstNight/roomPainting';
@@ -15,8 +15,9 @@ it('moves the elevated loft prompt off the minimap without moving ground prompts
   const w = new FirstNightWorld(new MemoryStorage());
   const renderer = new HD2DRenderer();
   // Supply deterministic text metrics without requiring canvas font APIs.
-  const label = () => ({ text: '', width: 48, position: { set() {} } });
-  Object.assign(renderer, { promptTitle: label(), promptSub: label() });
+  const label = () => ({ text: '', width: 48, style: new TextStyle(), position: { set() {} } });
+  const promptTitle = label(), promptSub = label();
+  Object.assign(renderer, { promptTitle, promptSub });
   const prompt = renderer['promptContainer'];
   for (const x of [730, 780, 825]) {
     w.enterZoneImmediate('fn_village_house', x, 522, 148);
@@ -25,6 +26,8 @@ it('moves the elevated loft prompt off the minimap without moving ground prompts
     expect(prompt.x + 36).toBeLessThan(960);
     expect(prompt.x + 36).toBeLessThan(x * w.cameraZoom - 80);
     expect(prompt.y).toBeLessThan(225);
+    expect(promptTitle.style.fill).toBe(0x102c36);
+    expect(promptSub.style.fill).toBe(0x185862);
   }
   w.enterZoneImmediate('fn_snow_start_room', 725, 524);
   renderer['renderScreenOverlay'](w, w.cameraX, w.cameraY);

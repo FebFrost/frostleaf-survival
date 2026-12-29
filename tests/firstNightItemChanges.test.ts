@@ -3,7 +3,7 @@ import { MemoryStorage } from '../src/core/save';
 import { GameWorld } from '../src/core/world';
 import { InputManager } from '../src/engine/input';
 import { FirstNightWorld } from '../src/firstNight/world';
-import { assignGear, equipWeapon } from '../src/firstNight/combat';
+import { assignGear, equippedGear, equipWeapon, gearSlots } from '../src/firstNight/combat';
 import { nightBag } from '../src/firstNight/nightBag';
 
 const idle = new InputManager().sampleAndReset();
@@ -84,10 +84,11 @@ it('ignores gameplay quick-use actions, but reports each successful bag use once
   expect(w.throwGrenade()).toBe(true);
   expect(w.throwGrenade()).toBe(false);
   expect(w.projectiles).toHaveLength(1);
-  expect(changes(w)).toEqual([[{id:'grenade',delta:-1}]]);
+  expect(w.inventory.getCount('grenade')).toBe(0);
+  expect(changes(w)).toEqual([]);
 });
 
-it('sends one debit per bag consumable and only charges grenades on an equipped throw',()=>{
+it('reports bag consumables but uses equipped grenades silently',()=>{
   const w = setup();
   w.player.hp = 30;
   w.night.food = 1;
@@ -104,7 +105,30 @@ it('sends one debit per bag consumable and only charges grenades on an equipped 
   expect(w.projectiles).toHaveLength(0);
   expect(changes(w)).toEqual([]);
   expect(w.throwGrenade()).toBe(true);
-  expect(changes(w)).toEqual([[{id:'grenade',delta:-1}]]);
+  expect(w.inventory.getCount('grenade')).toBe(0);
+  expect(changes(w)).toEqual([]);
+});
+
+it.each([false,true])('throws one grenade per click without a debit, aiming=%s', aiming=>{
+  const w = setup();
+  w.inventory.addItem('grenade',2);
+  expect(assignGear(w,3,'grenade')).toBe(true);
+  const aimScreen = {x:900,y:410};
+  w.step(1/60,{...idle,aimScreen,rightClickJustPressed:aiming});
+  expect(w.player.aiming).toBe(aiming);
+  for (const remaining of [1,0]) {
+    w.drainEvents();
+    w.step(1/60,{...idle,aimScreen,leftClickJustPressed:true});
+    expect(w.player.actionPose?.kind).toBe('throw');
+    expect(w.throwGrenade()).toBe(false);
+    expect(w.inventory.getCount('grenade')).toBe(remaining);
+    expect(w.projectiles.filter(p=>p.kind==='grenade')).toHaveLength(2-remaining);
+    expect(w.drainEvents().filter(e=>e.type==='toast')).toEqual([]);
+    expect(equippedGear(w)).toBe(remaining?'grenade':null);
+    expect(gearSlots(w)[2]).toBe(remaining?'grenade':null);
+    expect(w.player.aiming).toBe(remaining>0 && aiming);
+    if (remaining) for(let i=0;i<30;i++) w.step(1/60,{...idle,aimScreen});
+  }
 });
 
 it('reports wood on collection and ignition only, never on chopping, extinguishing or failure',()=>{
@@ -173,6 +197,8 @@ it('keeps prototype recovery and throwing outside the night receipt stream',()=>
   w.inventory.addItem('medicine',1);
   w.inventory.addItem('grenade',1);
   expect(w.useQuickHeal()).toBe(true);
+  const before = w.inventory.getCount('grenade');
   expect(w.throwGrenade()).toBe(true);
+  expect(w.inventory.getCount('grenade')).toBe(before-1);
   expect(changes(w)).toEqual([]);
 });

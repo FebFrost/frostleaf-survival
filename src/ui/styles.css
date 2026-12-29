@@ -578,11 +578,12 @@ body {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  /* The head/neck reaches x=116 in the 177px mask. Allow for the
-     italic numeral's side bearing, not the transparent square edge. */
+  /* Align to the painted silhouette, including the italic side bearing. */
   margin-left: calc(var(--hp-size) * -.2);
   align-self: flex-start;
-  padding-top: 10px;
+  /* The HUD is in CSS pixels even on a 1920px display. Keep the whole
+     readout within the mask as the original journey reduces its size. */
+  padding-top: min(50px, var(--hp-size) * .5 - 38px);
   line-height: 1;
 }
 
@@ -626,6 +627,8 @@ body {
   display: flex;
   align-items: baseline;
   gap: 5px;
+  /* Clear the projecting hem without widening the divider or moving current HP. */
+  translate: 8px;
   font-family: var(--font-display);
   font-style: italic;
   color: rgba(240, 245, 252, 0.88);

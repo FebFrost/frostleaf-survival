@@ -23,12 +23,69 @@ const rules = [...raw.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]
 const selectors = rules.flatMap(([,head,body]) => head.trim().split(/,\s*(?=(?:\[data-field-[^\]]+\]|:is\(\[data-field-[^)]+\)) #hud-root )/)
   .map(selector => ({selector,body})));
 
+const both = '#hud-root:not(:has(> .stair-hud)) > :is(.hud-top-left,.hud-top-right)';
+const landing = '#hud-root:has(> .stair-hud) > :is(.hud-top-left,.hud-top-right)';
+const geometry = new Map<string,string[]>([
+  ['#hud-root:not(.night-hud)', ['container-type:inline-size;']],
+  ['#hud-root > .hud-top-left .line-guide', ['max-width:248px; overflow-wrap:anywhere;']],
+  ['#hud-root > .hud-top-right .zone-card', ['max-width:240px; overflow-wrap:anywhere;']],
+  ['#hud-root > .hud-top-right .hud-quick-btns', [
+    'max-width:244px; flex-wrap:wrap; justify-content:flex-end;', 'max-width:202px; gap:3px;',
+  ]],
+  ['#hud-root:not(.night-hud) > .hud-top-left', ['top:9px; left:10px; gap:9px;']],
+  ['#hud-root:not(.night-hud) > .hud-top-right', ['top:9px; right:10px;']],
+  ['#hud-root > .stair-hud .zone-card', ['min-width:170px; max-width:192px;']],
+  [both, ['scale:min(1.25,tan(atan2(29cqw - 28px,248px)));',
+    'scale:tan(atan2(29cqw - 17px,248px));',
+    'scale:tan(atan2(max(31cqw,min(35cqw,151px)) - 16px,248px));']],
+  [landing, ['scale:1.25;']],
+  ['#hud-root > .hud-top-right.stair-hud', ['top:6px; row-gap:2px;']],
+  ['#hud-root > .hud-top-right.stair-hud .zone-card', ['padding-block:4px;']],
+  ['#hud-root > .hud-top-right.stair-hud .hud-quick-btns', ['gap:3px;']],
+  ['#hud-root > .hud-top-right.stair-hud .hud-quick-btns .icon-key-btn', ['padding-inline:3px; gap:2px;']],
+]);
+
+it('allows only corner geometry outside the per-part palettes',()=>{
+  for (const [target,values] of geometry) {
+    expect(selectors.filter(s=>s.selector===target).map(s=>s.body.trim())).toEqual(values);
+  }
+});
+
+it('fits both projected corners beside a full centre lane at all supported widths',()=>{
+  const base=readFileSync(new URL('../src/ui/styles.css',import.meta.url),'utf8');
+  for(const side of ['left','right']){
+    const block=base.split('.hud-top-'+side+' {')[1].split('}')[0];
+    expect(block).toContain('transform-origin: '+side+' top');
+    expect(block).toContain('perspective(660px)');
+  }
+  const scale=(w:number)=>w<=600 ? (Math.max(.31*w,Math.min(.35*w,151))-16)/248
+    : Math.min(1.25,(.29*w-(w<1030?17:28))/248);
+  // A 1920x1080 window has a 1280px stage and two 1px borders.
+  expect(scale(1278)).toBe(1.25);
+  for(let w=318;w<=1278;w++){
+    const inset=w<1030?10:20;
+    const toast=w<=600?Math.max(.30*w, Math.min(w-302,.38*w)):Math.min(.42*w,510);
+    const edge=inset+248*scale(w);
+    expect(edge+5).toBeLessThan((w-toast)/2);
+    if(w>=1170) expect(scale(w)).toBe(1.25);
+  }
+});
+
+it('keeps desktop landing controls above a standing player at the back of the upper step',()=>{
+  expect(raw.replaceAll('\r','')).toContain('@container (width >= 1170px) {\n  '+landing);
+  // roomView, roomLayout and renderer: include the transparent top of the sprite.
+  const top = .69*720 - (148 + 242*.51*.88)*1280/880;
+  const rows = Math.max(82, 21+2+24+8 + 2 + 28);
+  expect(6+rows*1.25).toBeLessThan(top-5);
+});
+
 it('keeps each selector and its tokens on the owning component, including compact layouts', () => {
   expect(raw).toContain('paper.png');
   expect(raw).toContain('radio.png');
   expect(raw).toContain('--up-contours');
   expect(raw).not.toMatch(/font(-family)?\s*:|data-field-skin|#title-root|\.hud-bottom|\.hp-sil|\.modal-|\.night-thermo/);
   for (const {selector} of selectors) {
+    if (geometry.has(selector)) continue;
     const [gate, target] = selector.split(' #hud-root ');
     const part = gate.match(/data-field-(\w+)/)?.[1] as Part;
     expect(parts).toContain(part);

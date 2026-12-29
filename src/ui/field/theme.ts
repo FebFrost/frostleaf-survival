@@ -14,13 +14,21 @@ export const FIELD_PARTS = Object.freeze([
 ] as const);
 export type FieldPart = typeof FIELD_PARTS[number];
 export type FieldPlan = Record<FieldPart, FieldSkin>;
+// Named parts keep the release design independent of the frozen mix1 wire order.
+export const DEFAULT_FIELD_PLAN:Readonly<FieldPlan> = Object.freeze({
+  status:'E', task:'E', toast:'C', zone:'A', minimap:'A', quick:'A', pause:'E',
+  settings:'C', weapon:'C', temperature:'base', cue:'A', items:'E', dawn:'E',
+  prompt:'E', danger:'E', quests:'A', saves:'C', map:'A', craft:'A', board:'E',
+  passcode:'E', story:'E', shop:'E', lore:'E', travel:'E',
+});
 export const fieldCSS = [upper, messages, pause, surfaces, records].join('\n');
 
 const key = 'frostleaf.field-skin.v1';
+export const fieldReviewKey = 'frostleaf.ui-lab.review.v1';
 const attribute = 'data-field-skin';
 let mounted: Document | undefined;
 let preview: FieldPlan | undefined;
-let current = uniformFieldPlan('base');
+let current:FieldPlan = {...DEFAULT_FIELD_PLAN};
 let active: FieldSkin = 'base';
 
 /** Frame-safe lookup for Pixi. Only the mounted page's display changes it. */
@@ -87,11 +95,26 @@ export function fieldAttributes(plan: FieldPlan): Record<string,string> {
   return attrs;
 }
 
-export function readFieldPlan(): FieldPlan {
+// The old lab removed the theme key on a full restore. Only a complete
+// confirmation of all 25 original parts distinguishes that from a fresh page.
+function storedPlan(raw:string|null):FieldPlan|undefined {
+  if(raw!==null) return decode(raw);
   try {
-    return decode(storage().getItem(key)) ?? uniformFieldPlan('base');
+    const reviews=JSON.parse(storage().getItem(fieldReviewKey)??'null');
+    if(FIELD_PARTS.every(p=>reviews?.[p]==='base'))return uniformFieldPlan('base');
+  } catch { /* Missing or corrupt legacy reviews do not override the release. */ }
+}
+
+export function readFieldSelection() {
+  try {
+    const plan=storedPlan(storage().getItem(key));
+    if(plan)return {plan,projectDefault:false};
   } catch { /* Storage may be disabled. */ }
-  return uniformFieldPlan('base');
+  return {plan:{...DEFAULT_FIELD_PLAN},projectDefault:true};
+}
+
+export function readFieldPlan(): FieldPlan {
+  return readFieldSelection().plan;
 }
 
 export function readFieldSkin(): FieldSkin {
@@ -112,8 +135,7 @@ function display(plan: FieldPlan) {
 function save(plan: FieldPlan): boolean {
   const value = encode(plan);
   try {
-    if (value === 'base') storage().removeItem(key);
-    else storage().setItem(key, value);
+    storage().setItem(key, value);
   } catch {
     return false;
   }
@@ -131,7 +153,7 @@ export function applyFieldParts(parts: readonly FieldPart[], skin: FieldSkin): b
   let plan: FieldPlan;
   try {
     // A denied read must not replace another tab's choices with defaults.
-    plan = decode(storage().getItem(key)) ?? uniformFieldPlan('base');
+    plan = storedPlan(storage().getItem(key)) ?? {...DEFAULT_FIELD_PLAN};
   } catch { return false; }
   for (const part of parts) {
     if (!validPart(part)) return false;
@@ -141,11 +163,13 @@ export function applyFieldParts(parts: readonly FieldPart[], skin: FieldSkin): b
 }
 
 function sync(event: StorageEvent) {
-  if (preview || (event.key !== key && event.key !== null)) return;
+  if (preview || (event.key !== key && event.key !== null && event.key !== fieldReviewKey)) return;
   try {
     if (event.storageArea && event.storageArea !== storage()) return;
+    if (event.key===fieldReviewKey && storage().getItem(key)!==null) return;
   } catch { return; }
-  display(decode(event.newValue) ?? uniformFieldPlan('base'));
+  const saved=event.key===null?undefined:storedPlan(event.key===key?event.newValue:null);
+  display(saved ?? {...DEFAULT_FIELD_PLAN});
 }
 
 export function mountFieldSkin(): void {

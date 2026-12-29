@@ -109,6 +109,14 @@ it('anchors both camera modes to the measured dock across compact and regular wi
   }
 });
 
+it('shows the actual grenade pickup even though throwing is silent',()=>{
+  const {w,frame} = setup();
+  const supply = w.zones.fn_control.objects.find(o=>o.id==='fn_ordnance')!;
+  w.enterZoneImmediate('fn_control',supply.x,supply.z);
+  expect(w.tryInteract()).toBe(true);
+  expect(frame()).toContain('手榴弹+2');
+});
+
 it('defers bag consumption, freezes on pause, and separates a later ignition',()=>{
   const {w,hud,frame,node,feed} = setup();
   w.night.food=1;
@@ -126,7 +134,9 @@ it('defers bag consumption, freezes on pause, and separates a later ignition',()
   expect(node('journey-effects').hidden).toBe(true);
   Object.assign(hud,{activeModal:null});
   expect(frame(1.7)).toBe('口粮−1急救包−1');
-  expect(frame(1)).toBe('手榴弹−1');
+  // With no queued grenade debit the single receipt keeps its full duration.
+  expect(frame(1)).toBe('口粮−1急救包−1');
+  expect(frame()).toBe('');
   w.night.wood=1;
   const z = w.zones.fn_snow_start_room;
   const fire = z.objects.find(o=>o.kind==='hearth')!;

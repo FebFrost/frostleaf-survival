@@ -144,6 +144,7 @@
     align-self:flex-end; padding:0 0 3px; margin-left:calc(var(--hp-size) * -.16);
   }
   .night-hud .hp-sil-divider { margin-block:2px }
+  .night-hud .hp-sil-max-row { translate:none }
   /* Only the wide tutorial layout can cross the silhouette. Respect the
      dock's height while guidance is present; give exploration the space back. */
   .journey-effects:has(.journey-cue:not(:empty)) ~ .night-hud .hud-bottom-left {

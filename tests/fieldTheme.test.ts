@@ -13,6 +13,7 @@ afterEach(() => {
 });
 
 const key = 'frostleaf.field-skin.v1';
+const release='mix1-EECAAAECC0AEEEEACAAEEEEEE';
 async function fixture(search = '', saved?: string) {
   const values = new Map([['unrelated', 'untouched']]);
   if (saved) values.set(key, saved);
@@ -49,7 +50,75 @@ it('imports CSS as inert text and keeps the sample page unmounted even on explic
   expect(f.listen).not.toHaveBeenCalled();
 });
 
-it('mounts one stylesheet and listener, supports explicit choices and deletes only its own key', async () => {
+it('installs the exact release plan on DOM and Pixi without writing a preference',async()=>{
+  const f=await fixture();
+  f.mountFieldSkin();
+  expect(f.fieldTrial(f.readFieldPlan())).toBe('?ui='+release);
+  expect(f.readFieldSelection().projectDefault).toBe(true);
+  expect(f.attributes.size).toBe(24);
+  expect(f.current()).toBeUndefined();
+  for(const [i,p] of f.FIELD_PARTS.entries()){
+    const code=release.slice(5)[i];
+    expect(f.attributes.get('data-field-'+p)).toBe(code==='0'?undefined:code);
+    expect(f.getActiveFieldSkin(p)).toBe(code==='0'?'base':code);
+  }
+  expect(f.attributes.get('data-field-weapon')).toBe('C');
+  expect(f.attributes.get('data-field-quests')).toBe('A');
+  expect(f.attributes.get('data-field-saves')).toBe('C');
+  expect(f.attributes.has('data-field-temperature')).toBe(false);
+  expect(f.getActiveFieldSkin('prompt')).toBe('E');
+  expect(f.getActiveFieldSkin('danger')).toBe('E');
+  f.readFieldPlan().weapon='base';
+  expect(f.readFieldPlan().weapon).toBe('C');
+  expect(f.localStorage.setItem).not.toHaveBeenCalled();
+  expect(f.localStorage.removeItem).not.toHaveBeenCalled();
+});
+
+it('keeps every unchanged release part on the first edit, even after a corrupt record',async()=>{
+  const f=await fixture();
+  for(const bad of [null,'mix1-invalid']){
+    if(bad)f.values.set(key,bad);
+    expect(f.applyFieldParts(['toast'],'base')).toBe(true);
+    expect(f.readFieldPlan()).toEqual({...f.DEFAULT_FIELD_PLAN,toast:'base'});
+    expect(f.readFieldSelection().projectDefault).toBe(false);
+  }
+});
+
+it('honours an old trial exactly even when only saves differs from the release',async()=>{
+  const prior='mix1-EECAAAECC0AEEEEAEAAEEEEEE';
+  const f=await fixture('?ui='+prior);
+  f.mountFieldSkin();
+  expect(f.getActiveFieldSkin('saves')).toBe('E');
+  expect(f.readFieldPlan().saves).toBe('C');
+  f.notify('base');
+  expect(f.attributes.get('data-field-saves')).toBe('E');
+  expect(f.localStorage.setItem).not.toHaveBeenCalled();
+});
+
+it('keeps an explicit old full restore without inferring it from partial review data',async()=>{
+  const f=await fixture();
+  f.values.set(f.fieldReviewKey,JSON.stringify({weapon:'base'}));
+  expect(f.readFieldPlan()).toEqual(f.DEFAULT_FIELD_PLAN);
+  f.values.set(f.fieldReviewKey,JSON.stringify(f.uniformFieldPlan('base')));
+  f.mountFieldSkin();
+  expect(f.attributes.size).toBe(0);
+  expect(f.localStorage.setItem).not.toHaveBeenCalled();
+  expect(f.applyFieldParts(['weapon'],'C')).toBe(true);
+  expect(f.readFieldPlan()).toEqual({...f.uniformFieldPlan('base'),weapon:'C'});
+});
+
+it('uses the release when preference storage is unavailable',async()=>{
+  const f=await fixture();
+  Object.defineProperty(window,'localStorage',{get(){throw Error('denied');}});
+  f.mountFieldSkin();
+  expect(f.readFieldPlan()).toEqual(f.DEFAULT_FIELD_PLAN);
+  expect(f.getActiveFieldSkin('danger')).toBe('E');
+  expect(f.attributes.get('data-field-saves')).toBe('C');
+  expect(f.applyFieldParts(['task'],'C')).toBe(false);
+  expect(f.applyFieldSkin('base')).toBe(false);
+});
+
+it('mounts once and persists the explicit original without touching unrelated values', async () => {
   const f = await fixture();
   f.mountFieldSkin();
   f.mountFieldSkin();
@@ -65,8 +134,9 @@ it('mounts one stylesheet and listener, supports explicit choices and deletes on
   expect(f.applyFieldSkin('base')).toBe(true);
   expect(f.getActiveFieldSkin()).toBe('base');
   expect(f.current()).toBeUndefined();
-  expect([...f.values]).toEqual([['unrelated','untouched']]);
-  expect(f.localStorage.getItem.mock.calls.every(([k]) => k === key)).toBe(true);
+  expect([...f.values]).toEqual([['unrelated','untouched'],[key,'base']]);
+  expect(f.readFieldPlan()).toEqual(f.uniformFieldPlan('base'));
+  expect(f.localStorage.getItem.mock.calls.every(([k]) => k === key || k===f.fieldReviewKey)).toBe(true);
 });
 
 it.each(['A','C','E','base'])('honours temporary %s even across storage events and local changes', async skin => {
@@ -107,10 +177,12 @@ it('syncs only local preferences, including removal and clear', async () => {
   expect(f.current()).toBe('C');
   expect(f.getActiveFieldSkin()).toBe('C');
   f.notify(null);
+  expect(f.getActiveFieldSkin('weapon')).toBe('C');
   expect(f.getActiveFieldSkin()).toBe('base');
   expect(f.current()).toBeUndefined();
   f.notify('A');
   f.notify(null,null);
+  expect(f.getActiveFieldSkin('prompt')).toBe('E');
   expect(f.getActiveFieldSkin()).toBe('base');
   expect(f.current()).toBeUndefined();
   expect(f.localStorage.setItem).not.toHaveBeenCalled();
@@ -148,7 +220,7 @@ it('tolerates missing DOM and partial game fixtures', async () => {
 });
 
 it('adopts and restores each individual region without changing its neighbours', async () => {
-  const f = await fixture();
+  const f = await fixture('', 'base');
   f.mountFieldSkin();
   expect(new Set(f.FIELD_PARTS).size).toBe(25);
   for (const part of f.FIELD_PARTS) {
@@ -159,7 +231,7 @@ it('adopts and restores each individual region without changing its neighbours',
       expect(f.getActiveFieldSkin()).toBe('base');
       expect(Object.fromEntries(f.attributes)).toEqual(skin==='base'?{}:{['data-field-'+part]:skin});
     }
-    expect(f.values.has(key)).toBe(false);
+    expect(f.values.get(key)).toBe('base');
   }
 });
 
@@ -182,7 +254,7 @@ it('merges the newest persisted plan before each edit and collapses uniform choi
   expect(f.values.get(key)).toBe('E');
   expect(f.applyFieldSkin('base')).toBe(true);
   expect(f.attributes.size).toBe(0);
-  expect([...f.values]).toEqual([['unrelated','untouched']]);
+  expect([...f.values]).toEqual([['unrelated','untouched'],[key,'base']]);
 });
 
 it('round-trips mixed trial URLs without writing or letting storage replace the preview', async () => {
@@ -215,11 +287,11 @@ it('syncs mixed plans and removes stale per-region attributes on clear', async (
   expect(f.getActiveFieldSkin('danger')).toBe('E');
   expect(f.attributes.size).toBe(2);
   f.notify(null,null);
-  expect(f.attributes.size).toBe(0);
-  expect(f.getActiveFieldSkin('danger')).toBe('base');
+  expect(Object.fromEntries(f.attributes)).toEqual(f.fieldAttributes(f.DEFAULT_FIELD_PLAN));
+  expect(f.getActiveFieldSkin('danger')).toBe('E');
 });
 
-it('rejects unknown parts atomically and keeps mixed state if read/write/remove is denied', async () => {
+it('rejects unknown parts atomically and keeps mixed state if reading, saving or restoring is denied', async () => {
   const f = await fixture('', 'E');
   f.mountFieldSkin();
   f.applyFieldParts(['zone'],'A');
@@ -235,7 +307,7 @@ it('rejects unknown parts atomically and keeps mixed state if read/write/remove 
   expect(f.applyFieldParts(['map'],'C')).toBe(false);
   f.localStorage.setItem.mockImplementationOnce(denied);
   expect(f.applyFieldParts(['task'],'C')).toBe(false);
-  f.localStorage.removeItem.mockImplementationOnce(denied);
+  f.localStorage.setItem.mockImplementationOnce(denied);
   expect(f.applyFieldSkin('base')).toBe(false);
   expect(f.values.get(key)).toBe(saved);
   expect(f.getActiveFieldSkin('zone')).toBe('A');
@@ -245,7 +317,7 @@ it('rejects unknown parts atomically and keeps mixed state if read/write/remove 
 it.each(['mix1-A','mix1-'+ 'E'.repeat(26),'mix1-B'+'0'.repeat(24),'{"__proto__":{"status":"C"}}',
   'mix1-'+ 'C'.repeat(25)+'&ui=A'])('ignores malformed plan %s in storage and preview', async bad => {
   const f = await fixture('?ui='+bad,bad);
-  expect(f.readFieldPlan()).toEqual(f.uniformFieldPlan('base'));
+  expect(f.readFieldPlan()).toEqual(f.DEFAULT_FIELD_PLAN);
   f.values.set(key,'E');
   f.mountFieldSkin();
   expect(f.getActiveFieldSkin('status')).toBe('E');

@@ -302,46 +302,50 @@
   }
 }
 
+/* The unthemed stack needs the same stage reference for this one layout. */
+#game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root { container-type:inline-size; }
+
 /* Stairs place the map beside the location and actions. Reserve both columns
-   at the scales in hudExtras.css, plus room for the left objective and shadows.
+   at the scales in upper.css and hudExtras.css, plus room for the left objective and shadows.
    Keep the centre whenever the actual toast fits. translate leaves toastIn intact. */
-:is([data-field-toast="A"], [data-field-toast="C"], [data-field-toast="E"])
 #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
+  position: relative;
   --msg-stair-left: 232px;
   --msg-stair-right: 478px;
   max-width: min(42cqw, 510px, 100cqw - var(--msg-stair-left) - var(--msg-stair-right));
   translate: clamp(var(--msg-stair-left) + 50% - 50cqw, 0px, 50cqw - var(--msg-stair-right) - 50%) 0;
 }
+@container (width >= 1170px) {
+  #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
+    --msg-stair-left: 284px;
+    --msg-stair-right: 588px;
+  }
+}
 @container (width < 1030px) {
-  :is([data-field-toast="A"], [data-field-toast="C"], [data-field-toast="E"])
   #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
     --msg-stair-left: 185px;
     --msg-stair-right: 386px;
   }
 }
 @container (width < 790px) {
-  :is([data-field-toast="A"], [data-field-toast="C"], [data-field-toast="E"])
   #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
     --msg-stair-left: 153px;
     --msg-stair-right: 302px;
   }
 }
 @container (width <= 535px) {
-  :is([data-field-toast="A"], [data-field-toast="C"], [data-field-toast="E"])
   #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
     --msg-stair-left: 149px;
     --msg-stair-right: 276px;
   }
 }
 @container (width < 520px) {
-  :is([data-field-toast="A"], [data-field-toast="C"], [data-field-toast="E"])
   #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
     --msg-stair-left: 120px;
     --msg-stair-right: 220px;
   }
 }
 @container (width < 440px) {
-  :is([data-field-toast="A"], [data-field-toast="C"], [data-field-toast="E"])
   #game-stage:not(:has(.bag-shell)):has(.stair-hud) #toast-root > .toast-item {
     --msg-stair-left: 115px;
     --msg-stair-right: 12px;
