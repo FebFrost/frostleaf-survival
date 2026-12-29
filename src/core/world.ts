@@ -12,6 +12,7 @@ import { CRAFTING_RECIPES, ITEM_DEFS, MERCHANT_OFFERS, SLOT_TO_WEAPON, WEAPON_DE
 import { QUEST_DEFS } from '../data/quests';
 import { ZONE_DEFS } from '../data/zones';
 import { InventorySystem } from './inventory';
+import { ordinaryCache, rollContents, takeAvailable } from './autoLoot';
 import { WhiteLine, railLock } from './whiteLine';
 import { applyDamageToMonster, createMonster, MONSTER_SPECS, rollMonsterDrops } from './monster';
 import { tickRailEnemy } from './railEnemies';
@@ -19,6 +20,7 @@ import { advanceMask, aid, isCivilian, isInfected, northStrike, travellerHint } 
 import { advanceCivilian, northWalks } from './civilianPatrol';
 import { SaveManager, type StorageBackend } from './save';
 import type {
+  CostEntry,
   ExitDef,
   GameEvent,
   LootNodeDef,
@@ -34,6 +36,7 @@ import type {
   StationDef,
   SupplyDropState,
   WeaponDef,
+  WorldDropEntity,
   ZoneDef,
   ZoneRuntime,
 } from './types';
@@ -81,7 +84,16 @@ const MAIN_VAULT = 'bunker_vault_safe';
 const BLACKBOX_TAKEN = 'bunker_vault_safe:blackbox';
 
 
+type CampaignSave = SaveSlotPayload & {
+  pendingLoot?: Record<string, CostEntry[]>;
+  activeSupply?: SupplyDropState;
+  supplyDropTimer?: number;
+  groundDrops?: Record<string, WorldDropEntity[]>;
+};
+
 export class GameWorld {
+  private pendingLoot: Record<string, CostEntry[]> = {};
+  private lootReceipt?: { prompt: InteractPrompt; until: number };
   player: PlayerState;
   inventory: InventorySystem;
   saveManager: SaveManager;
@@ -281,6 +293,8 @@ export class GameWorld {
   }
 
   protected resetSession(zones: Record<string, ZoneDef>): void {
+    this.pendingLoot = {};
+    this.lootReceipt = undefined;
     this.rail = new WhiteLine(this);
     this.quests = {};
     this.player = this.createInitialPlayer();
@@ -445,6 +459,7 @@ export class GameWorld {
   enterZoneImmediate(zoneId: string, spawnX: number, spawnZ?: number, spawnAlt = 0): void {
     const zone = this.getZone(zoneId);
     this.currentZoneId = zone.id;
+    this.lootReceipt = undefined;
     if (this.prototypeCampaign) this.rail.enter(zone.id);
     this.projectiles = [];
     this.player.x = Math.max(40, Math.min(zone.width - 40, spawnX));
@@ -574,6 +589,7 @@ export class GameWorld {
     if (this.prototypeCampaign) this.rail.update(safeDt);
     this.updateDrops(safeDt);
     if (this.prototypeCampaign) {
+      this.collectNearby();
       this.updateNightSpawns(safeDt);
       this.updateSupplyDrop(safeDt);
     }
@@ -1287,6 +1303,61 @@ export class GameWorld {
     return true;
   }
 
+  private withinPickup(x: number, z: number, alt: number): boolean {
+    const p = this.player;
+    return Math.abs(p.alt - alt) <= 8 &&
+      Math.hypot(p.x - x, (p.z - z) * CONFIG.PICKUP_Z_SCALE) <= CONFIG.PICKUP_RADIUS;
+  }
+
+  private collectNearby(manualNode?: LootNodeDef): boolean {
+    if (!this.prototypeCampaign || this.player.dead || this.transitionState !== 'none') return false;
+    const zone = this.getZone(), rt = this.getRuntime();
+    let received = false;
+    for (const node of manualNode ? [manualNode] : zone.lootNodes) {
+      if (!ordinaryCache(node) || rt.lootedNodes[node.id]) continue;
+      const z = node.z ?? zone.floorY, alt = node.alt ?? 0;
+      if (!this.withinPickup(node.x, z, alt)) continue;
+      const key = zone.id + ':' + node.id;
+      const remaining = this.pendingLoot[key] ??= rollContents(node);
+      // Direct callers of tryInteract historically expect an atomic crate transaction.
+      if (manualNode && !this.inventory.canAddItems(remaining)) continue;
+      const taken = takeAvailable(this.inventory, remaining);
+      if (!remaining.length) {
+        rt.lootedNodes[node.id] = true;
+        delete this.pendingLoot[key];
+      }
+      if (!taken.length) continue;
+      received = true;
+      this.lootReceipt = {
+        until: this.time + 2,
+        prompt: { kind: 'loot', id: node.id, label: node.label, x: node.x, y: z - alt, z, alt,
+          sublabel: taken.map(g => `+${g.count} ${ITEM_DEFS[g.id].name}`).join('、') },
+      };
+      this.emit('sfx', { name: 'pickup' });
+    }
+    if (manualNode) return received;
+    const supply = this.supplyDrop;
+    if (supply.active && !supply.looted && supply.zoneId === zone.id &&
+        this.withinPickup(supply.x, supply.z, 0)) {
+      const remaining = this.pendingLoot.supply_drop ??= [
+        { id: 'material', count: 6 }, { id: 'ammo_9mm', count: 24 },
+        { id: 'medicine', count: 1 }, { id: 'grenade', count: 1 },
+      ];
+      const taken = takeAvailable(this.inventory, remaining);
+      if (!remaining.length) {
+        supply.looted = true;
+        supply.active = false;
+        delete this.pendingLoot.supply_drop;
+      }
+      if (taken.length) {
+        received = true;
+        this.emit('sfx', { name: 'pickup' });
+        this.emit('toast', { text: '已回收空投：' + taken.map(g => `${ITEM_DEFS[g.id].name}×${g.count}`).join('、') });
+      }
+    }
+    return received;
+  }
+
   getActiveInteractPrompt(): InteractPrompt | null {
     const p = this.player;
     const zone = this.getZone();
@@ -1306,25 +1377,7 @@ export class GameWorld {
       return Math.hypot(p.x - tx, (p.z - tz) * CONFIG.INTERACT_Z_SCALE);
     };
 
-    // 1. Supply Drop
-    if (this.supplyDrop.active && !this.supplyDrop.looted && this.supplyDrop.zoneId === zone.id) {
-      const d = dist25D(this.supplyDrop.x, this.supplyDrop.z, 0);
-      consider(
-        {
-          kind: 'supply',
-          id: 'supply_drop',
-          x: this.supplyDrop.x,
-          y: this.supplyDrop.z,
-          z: this.supplyDrop.z,
-          alt: 0,
-          label: '空投补给信标',
-          sublabel: '[E] 开启空投补给',
-        },
-        d,
-      );
-    }
-
-    // 2. Neutral Survivor NPCs
+    // Neutral Survivor NPCs
     for (const m of rt.monsters) {
       if (m.state !== 'dead' && m.neutral) {
         const d = dist25D(m.x, m.z, m.alt);
@@ -1344,7 +1397,7 @@ export class GameWorld {
       }
     }
 
-    // 3. Base Stations
+    // Base Stations
     for (const st of zone.stations) {
       if (st.id === 'wl_radio' && this.rail.hold) continue;
       const sz = st.z ?? zone.zMin + 14;
@@ -1365,13 +1418,14 @@ export class GameWorld {
       );
     }
 
-    // 4. Loot Nodes (crates, safes, floorboards, lore terminals)
+    // Manual loot interactions only. Ordinary caches have lower-priority status text.
     for (const node of zone.lootNodes) {
+      if (this.prototypeCampaign && ordinaryCache(node)) continue;
       if (rt.lootedNodes[node.id] && node.kind !== 'lore') continue;
       const nz = node.z ?? zone.floorY;
       const nAlt = node.alt ?? 0;
       const d = dist25D(node.x, nz, nAlt);
-      let sub = '[E] 搜刮';
+      let sub = '[E] 交互';
       if (node.id === MAIN_VAULT && rt.lootedNodes[BLACKBOX_TAKEN]) sub = '[E] 补领金库物资';
       else if (node.kind === 'safe') sub = '[E] 输入密码解锁';
       else if (node.kind === 'floorboard') sub = '[E] 用撬棍 [4] 撬开';
@@ -1391,7 +1445,7 @@ export class GameWorld {
       );
     }
 
-    // 5. Exits (edge exits span full depth plane; wall doors/stairs/hatches check 2.5D Z proximity!)
+    // Edge exits span the full depth plane. Doors, stairs and hatches check Z proximity.
     for (const ex of zone.exits) {
       const dx = Math.abs(p.x - ex.x);
       const eAlt = ex.alt ?? 0;
@@ -1438,12 +1492,29 @@ export class GameWorld {
       }
     }
 
-    return best;
+    // A short receipt is informational only. Real interactions always take priority.
+    if (best) return best;
+    const receipt = this.lootReceipt;
+    if (receipt && receipt.until > this.time) {
+      const { x, z, alt } = receipt.prompt;
+      if (this.withinPickup(x, z, alt)) return receipt.prompt;
+    }
+    if (this.prototypeCampaign) {
+      for (const node of zone.lootNodes) {
+        if (!ordinaryCache(node) || rt.lootedNodes[node.id]) continue;
+        const z = node.z ?? zone.floorY, alt = node.alt ?? 0;
+        if (this.withinPickup(node.x, z, alt)) {
+          return { kind: 'loot', id: node.id, x: node.x, z, alt, y: z - alt, label: node.label,
+            sublabel: this.pendingLoot[zone.id + ':' + node.id] ? '背包空间不足' : '自动拾取' };
+        }
+      }
+    }
+    return null;
   }
 
   tryInteract(): boolean {
     const prompt = this.getActiveInteractPrompt();
-    if (!prompt) return false;
+    if (!prompt || prompt === this.lootReceipt?.prompt) return false;
     const zone = this.getZone();
     const rt = this.getRuntime();
 
@@ -1495,30 +1566,14 @@ export class GameWorld {
       }
     }
 
-    if (prompt.kind === 'supply') {
-      const rewards = [
-        { id: 'material', count: 6 },
-        { id: 'ammo_9mm', count: 24 },
-        { id: 'medicine', count: 1 },
-        { id: 'grenade', count: 1 },
-      ];
-      if (!this.inventory.canAddItems(rewards)) {
-        this.emit('sfx', { name: 'error' });
-        this.emit('toast', { text: '背包空间不足，请先清理后再收取空投！' });
-        return false;
-      }
-      for (const r of rewards) this.inventory.addItem(r.id, r.count);
-      this.supplyDrop.looted = true;
-      this.supplyDrop.active = false;
-      this.playActionPose('loot');
-      this.emit('sfx', { name: 'loot_open' });
-      this.emit('toast', { text: '已回收空投补给：材料×6、9mm×24、急救包×1、手榴弹×1！' });
-      return true;
-    }
-
     if (prompt.kind === 'loot') {
       const node = zone.lootNodes.find((n) => n.id === prompt.id) as LootNodeDef | undefined;
       if (!node) return false;
+      if (this.prototypeCampaign && ordinaryCache(node)) {
+        const taken = this.collectNearby(node);
+        if (taken) this.playActionPose('loot');
+        return taken;
+      }
 
       if (node.kind === 'lore') {
         if (!rt.lootedNodes[node.id] && node.id.startsWith('wl_tag_')) this.rail.recordTag();
@@ -1574,29 +1629,8 @@ export class GameWorld {
     if (rt.lootedNodes[node.id]) return false;
 
     const collectingRemainder = node.id === MAIN_VAULT && rt.lootedNodes[BLACKBOX_TAKEN];
-    let granted: Array<{ id: string; count: number }> = [];
-    if (node.guaranteedItems) {
-      for (const g of node.guaranteedItems) {
-        if (collectingRemainder && g.id === 'rhodes_blackbox') continue;
-        granted.push({ ...g });
-      }
-    } else if (node.lootTable && node.lootTable.length > 0) {
-      const rolls = 2;
-      const totalWeight = node.lootTable.reduce((acc, e) => acc + e.weight, 0);
-      for (let i = 0; i < rolls; i++) {
-        let r = Math.random() * totalWeight;
-        for (const entry of node.lootTable) {
-          r -= entry.weight;
-          if (r <= 0) {
-            const cnt = entry.min + Math.floor(Math.random() * (entry.max - entry.min + 1));
-            const existing = granted.find((g) => g.id === entry.id);
-            if (existing) existing.count += cnt;
-            else granted.push({ id: entry.id, count: cnt });
-            break;
-          }
-        }
-      }
-    }
+    let granted = rollContents(node);
+    if (collectingRemainder) granted = granted.filter(item => item.id !== 'rhodes_blackbox');
 
     let partial = false;
     if (!this.inventory.canAddItems(granted)) {
@@ -2162,7 +2196,6 @@ export class GameWorld {
 
     for (let i = rt.drops.length - 1; i >= 0; i--) {
       const d = rt.drops[i];
-      d.age += dt;
       d.bobPhase += dt * 4;
       const sup = this.getSupportHeight(d.x, d.z, d.alt, zone);
       d.vAlt -= CONFIG.GRAVITY * 0.7 * dt;
@@ -2173,14 +2206,16 @@ export class GameWorld {
       }
       d.y = d.z - d.alt;
 
+      const nearby = this.prototypeCampaign
+        ? !p.dead && this.transitionState === 'none' && this.withinPickup(d.x, d.z, d.alt)
+        : Math.abs(p.alt - d.alt) <= 56 &&
+          Math.hypot(p.x - d.x, (p.z - d.z) * CONFIG.PICKUP_Z_SCALE) <= CONFIG.PICKUP_RADIUS;
+      if (!this.prototypeCampaign || !nearby) d.age += dt;
       if (d.age > CONFIG.DROP_LIFETIME) {
         rt.drops.splice(i, 1);
         continue;
       }
-
-      // 3-axis pickup check: X + scaled Z ellipse + Altitude!
-      const dist25 = Math.hypot(p.x - d.x, (p.z - d.z) * CONFIG.PICKUP_Z_SCALE);
-      if (dist25 <= CONFIG.PICKUP_RADIUS && Math.abs(p.alt - d.alt) <= 56) {
+      if (nearby) {
         const added = this.inventory.addItem(d.itemId, d.count);
         if (added > 0) {
           this.emit('sfx', { name: 'pickup' });
@@ -2231,9 +2266,13 @@ export class GameWorld {
 
   private updateSupplyDrop(dt: number): void {
     if (this.supplyDrop.active) {
+      // Do not expire a cache under a player who is making inventory space.
+      if (this.pendingLoot.supply_drop && this.currentZoneId === this.supplyDrop.zoneId &&
+          this.withinPickup(this.supplyDrop.x, this.supplyDrop.z, 0)) return;
       this.supplyDrop.timeRemaining -= dt;
       if (this.supplyDrop.timeRemaining <= 0) {
         this.supplyDrop.active = false;
+        delete this.pendingLoot.supply_drop;
         this.emit('toast', { text: '空投补给信标信号已消失' });
       }
       return;
@@ -2354,7 +2393,7 @@ export class GameWorld {
   }
 
   // ── Save & Load (18 Slots) ──────────────────────────────────────────────
-  captureSave(): SaveSlotPayload {
+  captureSave(): CampaignSave {
     const zones: SaveSlotPayload['zones'] = {};
     for (const [id, rt] of Object.entries(this.zoneRuntimes)) {
       zones[id] = {
@@ -2367,6 +2406,11 @@ export class GameWorld {
     }
     return {
       version: 2,
+      pendingLoot: structuredClone(this.pendingLoot),
+      activeSupply: this.supplyDrop.active ? { ...this.supplyDrop } : undefined,
+      supplyDropTimer: this.supplyDropTimer,
+      groundDrops: Object.fromEntries(Object.entries(this.zoneRuntimes)
+        .filter(([, rt]) => rt.drops.length).map(([id, rt]) => [id, structuredClone(rt.drops)])),
       savedAt: new Date().toLocaleString('zh-CN', { hour12: false }),
       zoneId: this.currentZoneId,
       zoneName: this.getZone().name,
@@ -2405,13 +2449,16 @@ export class GameWorld {
   }
 
   loadFromSlot(slot: number): boolean {
-    const data = this.saveManager.load(slot);
+    const data: CampaignSave | null = this.saveManager.load(slot);
     if (!data) {
       this.emit('sfx', { name: 'error' });
       this.emit('toast', { text: `槽位 #${slot} 为空或存档损坏` });
       return false;
     }
     this.resetNewGame();
+    this.pendingLoot = data.pendingLoot ?? {};
+    if (data.activeSupply) this.supplyDrop = data.activeSupply;
+    this.supplyDropTimer = data.supplyDropTimer ?? this.supplyDropTimer;
     this.dayCount = data.dayCount;
     this.dayNightCycle = data.dayNightCycle;
     this.player.hp = data.player.hp;
@@ -2432,6 +2479,7 @@ export class GameWorld {
     for (const [id, zData] of Object.entries(data.zones)) {
       if (this.zoneRuntimes[id]) {
         this.zoneRuntimes[id].visited = zData.visited;
+        this.zoneRuntimes[id].drops = (data.groundDrops?.[id] ?? []).map(d => ({ ...d, uid: `d_${uidCounter++}` }));
         this.zoneRuntimes[id].lootedNodes = { ...zData.lootedNodes };
         this.zoneRuntimes[id].barricadeHp = { ...zData.barricadeHp };
         for (const box of coverForZone(this.getZone(id))) {
