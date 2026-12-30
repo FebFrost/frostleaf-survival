@@ -459,7 +459,7 @@ export class SoundEngine {
   play(name: string, volume = 0.65): void {
     if (this.muted || !settings.volume.effects || !settings.volume.master || !this.ctx) return;
     if (name === 'weapon_pickup') {
-      if (this.mix) void this.pickup.play(this.ctx,this.mix.effects,selectedPickup() ?? 'A',volume);
+      if (this.mix) void this.pickup.play(this.ctx,this.mix.effects,selectedPickup(),volume);
       return;
     }
     if (name === 'breach_break' && !this.buffers.has(name)) name = 'explosion';

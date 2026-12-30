@@ -1,11 +1,11 @@
-import { adoptPickup, pickupAudible, pickupKey, pickupTakes, selectedPickup, type PickupTake } from '../engine/weaponPickup';
+import { adoptPickup, defaultPickup, pickupAudible, pickupKey, pickupTakes, selectedPickup, type PickupTake } from '../engine/weaponPickup';
 
 export const pickupPicker = `
   <div class="pickup-picker" role="group" aria-label="武器拾取音效">
     <strong>武器拾取音效</strong>
     ${Object.entries(pickupTakes).map(([key,name])=>`
       <div class="pickup-option">
-        <span>${key} · ${name}</span>
+        <span>${key} · ${name}${key===defaultPickup?'（默认）':''}</span>
         <button type="button" data-listen="${key}" aria-label="试听 ${key} ${name}">试听</button>
         <button type="button" data-adopt="${key}" aria-label="采纳 ${key} ${name}">采纳</button>
       </div>`).join('')}
@@ -27,7 +27,7 @@ export function bindPickupPicker(root:HTMLElement, preview:(take:PickupTake)=>Pr
       button.textContent = active ? '已选' : '采纳';
     }
     status.textContent = message || (!pickupAudible() || !hasLevel() ? '静音或音量为零，无法试听' :
-      choice ? '已选 '+choice+' · 下次获得武器时生效' : '暂用 A · 试听不会更改选择');
+      '已选 '+choice+' · 下次获得武器时生效');
   }
   for (const button of listens) button.onclick = async () => {
     if (!pickupAudible() || !hasLevel()) return refresh();

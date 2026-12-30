@@ -36,15 +36,24 @@ function setup() {
 }
 
 const file=(id:string)=>'./audio/weapon-pickup/message-'+id+'.wav';
-it('uses the new bell provisionally without recording a choice or stacking previews',async()=>{
+it('defaults to the water drop without recording a choice or stacking previews',async()=>{
   const {sound,values,heard,stop}=setup();
   sound.play('weapon_pickup');
-  await vi.waitFor(()=>expect(heard).toEqual([file('a')]));
-  await sound.previewPickup('C');
+  await vi.waitFor(()=>expect(heard).toEqual([file('c')]));
+  await sound.previewPickup('A');
   await sound.previewPickup('B');
   expect(stop).toHaveBeenCalledOnce();
-  expect(heard).toEqual([file('a'),file('c'),file('b')]);
+  expect(heard).toEqual([file('c'),file('a'),file('b')]);
   expect(values.has(pickupKey)).toBe(false);
+});
+it('uses C without writing when reading preferences fails',async()=>{
+  const {sound,heard}=setup();
+  const setItem=vi.fn();
+  vi.stubGlobal('localStorage',{getItem(){throw new Error('blocked')},setItem});
+  expect(selectedPickup()).toBe('C');
+  sound.play('weapon_pickup');
+  await vi.waitFor(()=>expect(heard).toEqual([file('c')]));
+  expect(setItem).not.toHaveBeenCalled();
 });
 it.each(['A','B','C'])('keeps the previously adopted letter %s without rewriting it',async letter=>{
   const {sound,values,heard}=setup();
@@ -57,19 +66,19 @@ it.each(['A','B','C'])('keeps the previously adopted letter %s without rewriting
 it('loads only the requested take and routes each grant once through effects',async()=>{
   const {sound,values,heard,fetched,ctx,effects,connect,gain}=setup();
   values.set(pickupKey,'../invalid');
-  expect(selectedPickup()).toBeUndefined();
+  expect(selectedPickup()).toBe('C');
   expect(fetched).not.toHaveBeenCalled();
   sound.play('weapon_pickup');
   sound.play('weapon_pickup');
-  await vi.waitFor(()=>expect(heard).toEqual([file('a'),file('a')]));
+  await vi.waitFor(()=>expect(heard).toEqual([file('c'),file('c')]));
   expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
-  expect(fetched).toHaveBeenCalledExactlyOnceWith(file('a'));
+  expect(fetched).toHaveBeenCalledExactlyOnceWith(file('c'));
   expect(gain.value).toBe(.65);
   expect(connect.mock.calls).toEqual([[effects],[effects]]);
   expect(values.get(pickupKey)).toBe('../invalid');
-  values.set(pickupKey,'C'); // another tab adopted while this game was running
+  values.set(pickupKey,'A'); // another tab adopted while this game was running
   sound.play('weapon_pickup',.37);
-  await vi.waitFor(()=>expect(heard).toEqual([file('a'),file('a'),file('c')]));
+  await vi.waitFor(()=>expect(heard).toEqual([file('c'),file('c'),file('a')]));
   expect(gain.value).toBe(.37);
 });
 
@@ -124,7 +133,10 @@ it('offers three separate preview and adoption controls before play, even in a m
   settings.muted=true;
   openSettings(sound,()=>{});
   expect(listen.every(b=>b.disabled)).toBe(true);
-  expect(adopt.every(b=>b.textContent==='采纳')).toBe(true);
+  expect(adopt.map(b=>b.textContent)).toEqual(['采纳','采纳','已选']);
+  expect(adopt[2].setAttribute).toHaveBeenCalledWith('aria-pressed','true');
+  expect(dialog.innerHTML).toContain('C · 水滴（默认）');
+  expect(values.has(pickupKey)).toBe(false);
   expect(dialog.innerHTML.match(/data-listen=/g)).toHaveLength(3);
   expect(dialog.innerHTML.match(/data-adopt=/g)).toHaveLength(3);
   for(const label of ['A 清铃','B 双音','C 水滴']){
@@ -206,7 +218,7 @@ it('cancels an outstanding unlock when returning to the game',async()=>{
   expect(fetched).not.toHaveBeenCalled();
 });
 
-it('plays the adopted take once for a real first-night mixed loot grant',async()=>{
+it.each([undefined,'B'] as const)('plays one take for a real first-night mixed loot grant with choice %s',async choice=>{
   const {FirstNightWorld}=await import('../src/firstNight/world');
   const {MemoryStorage}=await import('../src/core/save');
   const {InputManager}=await import('../src/engine/input');
@@ -217,14 +229,14 @@ it('plays the adopted take once for a real first-night mixed loot grant',async()
   world.drainEvents();
   world.getZone().objects.push({kind:'loot',id:'pickup_audio',label:'手斧',x:990,z:560,
     items:[{id:'food',count:1},{id:'axe',count:1}]});
-  adoptPickup('C');
+  if (choice) adoptPickup(choice);
   const idle=new InputManager().sampleAndReset();
   for(let i=0;i<60;i++) world.step(1/60,idle);
   const cues=world.drainEvents().filter(e=>e.type==='sfx')
     .map(e=>String(e.payload?.name)).filter(name=>['weapon_pickup','pickup','weapon_switch'].includes(name));
   expect(cues).toEqual(['weapon_pickup']);
   cues.forEach(name=>sound.play(name));
-  await vi.waitFor(()=>expect(heard).toEqual([file('c')]));
+  await vi.waitFor(()=>expect(heard).toEqual([file(choice ? 'b' : 'c')]));
 });
 
 it('resolves every requested path to a complete non-silent local PCM file without audio output',async()=>{

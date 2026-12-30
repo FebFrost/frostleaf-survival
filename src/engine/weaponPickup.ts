@@ -2,15 +2,17 @@ import { settings } from './settings';
 
 export const pickupTakes = { A:'清铃', B:'双音', C:'水滴' } as const;
 export type PickupTake = keyof typeof pickupTakes;
+export const defaultPickup: PickupTake = 'C';
 export const pickupKey = 'frostleaf.weapon-pickup.v1';
 let temporary: PickupTake | undefined;
 
-export function selectedPickup(): PickupTake | undefined {
+export function selectedPickup(): PickupTake {
   if (temporary) return temporary;
   try {
     const value = localStorage.getItem(pickupKey);
     if (value === 'A' || value === 'B' || value === 'C') return value;
   } catch { /* Storage can be disabled. */ }
+  return defaultPickup;
 }
 
 export function adoptPickup(take: PickupTake) {
