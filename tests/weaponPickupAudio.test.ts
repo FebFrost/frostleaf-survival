@@ -35,7 +35,25 @@ function setup() {
   return {sound,values,heard,fetched,ctx,effects,connect,gain,stop};
 }
 
-const file=(id:string)=>'./audio/weapon-pickup/'+id+'.wav';
+const file=(id:string)=>'./audio/weapon-pickup/message-'+id+'.wav';
+it('uses the new bell provisionally without recording a choice or stacking previews',async()=>{
+  const {sound,values,heard,stop}=setup();
+  sound.play('weapon_pickup');
+  await vi.waitFor(()=>expect(heard).toEqual([file('a')]));
+  await sound.previewPickup('C');
+  await sound.previewPickup('B');
+  expect(stop).toHaveBeenCalledOnce();
+  expect(heard).toEqual([file('a'),file('c'),file('b')]);
+  expect(values.has(pickupKey)).toBe(false);
+});
+it.each(['A','B','C'])('keeps the previously adopted letter %s without rewriting it',async letter=>{
+  const {sound,values,heard}=setup();
+  values.set('frostleaf.weapon-pickup.v1',letter);
+  expect(selectedPickup()).toBe(letter);
+  sound.play('weapon_pickup');
+  await vi.waitFor(()=>expect(heard).toEqual([file(letter.toLowerCase())]));
+  expect([...values]).toEqual([['frostleaf.weapon-pickup.v1',letter]]);
+});
 it('loads only the requested take and routes each grant once through effects',async()=>{
   const {sound,values,heard,fetched,ctx,effects,connect,gain}=setup();
   values.set(pickupKey,'../invalid');
@@ -109,6 +127,10 @@ it('offers three separate preview and adoption controls before play, even in a m
   expect(adopt.every(b=>b.textContent==='采纳')).toBe(true);
   expect(dialog.innerHTML.match(/data-listen=/g)).toHaveLength(3);
   expect(dialog.innerHTML.match(/data-adopt=/g)).toHaveLength(3);
+  for(const label of ['A 清铃','B 双音','C 水滴']){
+    expect(dialog.innerHTML).toContain('aria-label="试听 '+label+'"');
+    expect(dialog.innerHTML).toContain('aria-label="采纳 '+label+'"');
+  }
   await adopt[1].onclick();
   expect(values.get(pickupKey)).toBe('B');
   expect(fetched).not.toHaveBeenCalled();
@@ -148,6 +170,7 @@ it('keeps the direct page silent until requested, with its own volume below the 
   const root={innerHTML:'',querySelector:()=>({}),querySelectorAll:(q:string)=>q==='[data-listen]'?[listen]:[adopt]};
   vi.stubGlobal('document',{querySelector:(q:string)=>q==='#sounds'?root:q==='#level'?level:output});
   await import('../src/weaponPickupPreview');
+  for(const label of ['A · 清铃','B · 双音','C · 水滴']) expect(root.innerHTML).toContain(label);
   expect(created).not.toHaveBeenCalled();
   adopt.onclick();
   expect(values.get(pickupKey)).toBe('A');
@@ -208,7 +231,7 @@ it('resolves every requested path to a complete non-silent local PCM file withou
   const fsModule='node:fs';
   const {readFileSync}=await import(fsModule);
   const {sound,fetched,heard}=setup();
-  const sizes=new Set<number>();
+  const samples=new Set<string>();
   for(const id of ['A','B','C'] as const) {
     await sound.previewPickup(id);
     const path=heard.at(-1);
@@ -227,8 +250,8 @@ it('resolves every requested path to a complete non-silent local PCM file withou
     for(let i=start;i<start+size;i+=2) peak=Math.max(peak,Math.abs(wav.readInt16LE(i)));
     expect(peak).toBeGreaterThan(0);
     expect(peak).toBeLessThan(32767);
-    sizes.add(size);
+    samples.add(wav.toString('base64',start,start+size));
   }
-  expect(sizes.size).toBe(3);
+  expect(samples.size).toBe(3);
   expect(fetched).toHaveBeenCalledTimes(3);
 });

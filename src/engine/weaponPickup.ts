@@ -1,6 +1,6 @@
 import { settings } from './settings';
 
-export const pickupTakes = { A:'收纳扣', B:'机械双响', C:'短波确认' } as const;
+export const pickupTakes = { A:'清铃', B:'双音', C:'水滴' } as const;
 export type PickupTake = keyof typeof pickupTakes;
 export const pickupKey = 'frostleaf.weapon-pickup.v1';
 let temporary: PickupTake | undefined;
@@ -52,7 +52,7 @@ export class PickupPlayer {
       }
       let pending = this.cache.get(take);
       if (!pending) {
-        pending = fetch('./audio/weapon-pickup/'+take.toLowerCase()+'.wav').then(async response=>{
+        pending = fetch('./audio/weapon-pickup/message-'+take.toLowerCase()+'.wav').then(async response=>{
           if (!response.ok) throw new Error('Weapon pickup audio unavailable');
           return ctx.decodeAudioData(await response.arrayBuffer());
         });
