@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>从反馈到改动 · 第一夜 · 霜叶开发志</title>
+  <link rel="stylesheet" href="./assets-site/site.css">
+  <link rel="stylesheet" href="./assets-site/iterations.css">
+</head>
+<body data-page="iterations">
+<div class="shell">
+  <main class="main">
+    <header class="page-hero">
+      <a class="inline-link" href="./index.html">← 返回更新日志</a>
+      <div class="edition">3.1 · 第一夜　<time datetime="2026-12-30">2026-12-30</time>　游戏版本 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/4c4137b">4c4137b</a></div>
+      <h1>从反馈到改动</h1>
+      <p class="lead">按反馈顺序摘编 74 轮对话，保留补充与改口，记到选定武器提示音为止。下文概述需求和处理经过，未逐字转录。</p>
+      <div class="picks">
+        <a href="#round-17">17 · 右键瞄准为何变成长按？</a>
+        <a href="#round-63">63 · 星标移了，交互位置呢？</a>
+        <a href="#round-74">74 · 水滴声会覆盖原来的选择吗？</a>
+      </div>
+    </header>
+    <div id="directory">
+      <div class="finder" role="search" hidden>
+        <label for="query">检索</label>
+        <input id="query" type="search" placeholder="关键词、轮次或提交号">
+        <button type="button" disabled>清空</button>
+        <span role="status"></span>
+      </div>
+      <nav aria-label="按轮次跳转">
+        <a href="#part-01"><span>01–07</span>接手项目与第一夜</a>
+        <a href="#part-08"><span>08–17</span>菜单试做与回退</a>
+        <a href="#part-18"><span>18–26</span>关卡、瞄准与生存</a>
+        <a href="#part-27"><span>27–37</span>测试分工与雪原采集</a>
+        <a href="#part-38"><span>38–51</span>武器、故事与协作</a>
+        <a href="#part-52"><span>52–60</span>界面选样与教程</a>
+        <a href="#part-61"><span>61–70</span>采纳、背包与存档</a>
+        <a href="#part-71"><span>71–74</span>交互收尾与提示音</a>
+      </nav>
+    </div>
+    <section id="part-01" aria-labelledby="topic-1">
+      <h2 id="topic-1"><span>01–07</span>接手项目与第一夜</h2>
+      <article id="round-01">
+        <div class="round-heading">
+          <h3><a href="#round-01"><span>第 01 轮</span>接续三组开发</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先读交接，再让原来的三组接着做。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按交接文档保留游戏机制、静物和人物三条分工，各组再拆出三个子任务。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 核对交接范围</li><li>三组负责人 · 分派各自子任务</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>原来的工作分散在三个对话里，只看一份交接容易漏项。分别确认负责人和子任务归属后，再由各组按需细分。</p></div>
+      </article>
+      <article id="round-02">
+        <div class="round-heading">
+          <h3><a href="#round-02"><span>第 02 轮</span>拉近镜头，补齐北境</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>游戏常开，镜头近些，猎犬快些，怪物动作也要补齐。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>保留常驻游戏，允许另用端口测试。阶段成果覆盖双皮肤 212 帧、13 个区域、8 项任务和 45 个设计节点。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>机制组 · 调整视野和猎犬速度</li><li>人物组 · 补齐怪物动作帧</li><li>美术组 · 对照本地与在线素材</li><li>设计组 · 梳理谱系和地图</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>早期对比页把本地 MOSS 和在线 Nano Banana 的行走帧放在一起逐帧检查，在线样本有两帧迈腿姿势重复。在线奔跑样本受额度限制，没能做同样的对照。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-03">
+        <div class="round-heading">
+          <h3><a href="#round-03"><span>第 03 轮</span>设置有两个入口</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>主菜单和暂停时都能改按键、调声音。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>单设设置负责人，让两个入口共用同一套设置，避免进游戏后还得退回标题。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>设置组 · 接入主菜单与暂停菜单</li><li>设置组 · 整理改键和音量选项</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>两处入口需要操作同一份配置。历史版本可核对共用设置界面与按键测试，音量听感仍以实际播放为准。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-04">
+        <div class="round-heading">
+          <h3><a href="#round-04"><span>第 04 轮</span>明确谁来改代码</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>总控只分工、看进度、验收。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把具体开发和定向测试交还各模块负责人，总控收集进度并安排返修。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 划分范围并验收结果</li><li>模块负责人 · 实现并回报证据</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>多人同时改同一处容易覆盖彼此的调整。按模块明确责任，遇到共用接口先对齐再接入。</p></div>
+      </article>
+      <article id="round-05">
+        <div class="round-heading">
+          <h3><a href="#round-05"><span>第 05 轮</span>分清跳台与易碎掩体</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>跳台要挡人，高处能上去，易碎障碍能挡弹也能打坏。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>分开处理跳台的通行边界和易碎掩体的耐久。另查常驻运行、角色白边与高处路线，主线图标清必经与选玩。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>预览组 · 检查常驻进程</li><li>机制组 · 核对掩体与弹道</li><li>场景组 · 排查高台和白边</li><li>设计组 · 绘制主线流程图</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>台上的油桶会挡住台下行人，碰撞判断漏掉了高度差。修正后核验了 14 张地图、29 个出口和 39 个跳台。双皮肤 212 帧的亮色边减少 52.1%，透明度不变。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-06">
+        <div class="round-heading">
+          <h3><a href="#round-06"><span>第 06 轮</span>空手开始第一夜</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>保留原型，另开一段从空手找物资到安家过夜的旅程。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>共用引擎，分开入口和存档。教程串起两类弹药、远近靶、开闸和坠落，再进稀疏的 5×5 雪原，留固定出口接村庄。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>原型组 · 修楼梯、工人动作和平台阻挡</li><li>战斗组 · 安排空手起步与射靶</li><li>雪原组 · 布置空屋和村庄出口</li><li>生存组 · 接入体温、饥饿和存档</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>负伤工人一直追着缓慢移动的目标，刚停又走，看起来像在抽动。改为沿可行走区间往返、到端点休息后，20 秒内走停切换从 230 次降到 6 次。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-07">
+        <div class="round-heading">
+          <h3><a href="#round-07"><span>第 07 轮</span>对话归到同一组</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>游戏相关的对话都放在一起。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把新增的五个对话并入现有游戏工作区，保留原来的分工。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 核对对话归属和数量</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>同一项目的对话分散，跟进时不容易找到负责人。归组后共 15 个对话，这次整理不涉及游戏内容。</p></div>
+      </article>
+    </section>
+    <section id="part-08" aria-labelledby="topic-8">
+      <h2 id="topic-8"><span>08–17</span>菜单试做与回退</h2>
+      <article id="round-08">
+        <div class="round-heading">
+          <h3><a href="#round-08"><span>第 08 轮</span>背包先看图标</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>空格灰、实格黑，选中分类才显示文字，数量放左下，键鼠都能用。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>分类栏以图标为主，只展开当前分类的名称。物品格用底色区分占用状态，把数量放进左下角框。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>背包组 · 设计格子和数量角标</li><li>交互组 · 接入键盘选择与鼠标操作</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>分类名全部展开会挤占图标空间。切换分类时，文字跟随当前选择，物品数量仍留在各自格子的左下角。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-09">
+        <div class="round-heading">
+          <h3><a href="#round-09"><span>第 09 轮</span>沿用熟悉的游戏界面</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>点一次开始就进教程，标题、血条、武器、背包和地图都用旧版。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>让第一夜复用原版界面，开局参数自动确定。地图和背包读取新旅程自己的地点与物品。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>集成组 · 恢复共用标题与开局流程</li><li>界面组 · 复用生命和武器显示</li><li>背包组 · 对接真实物品</li><li>地图组 · 显示雪原与屋内位置</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>独立界面让同一套操作有了两种外观，开局还要先选参数。改为直接进入教程，底层生存机制与独立存档继续保留。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-10">
+        <div class="round-heading">
+          <h3><a href="#round-10"><span>第 10 轮</span>让开始按钮看得出能点</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>第一项像张图片，鼠标移上去得有反应。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>保留首项的醒目外观，给悬停和键盘选中增加反馈，先试清楚能否辨认。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 区分默认和选中状态</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>首项原本就有高亮，移入时变化不够明显。试版增加了文字和箭头反馈，后续又按观感调整。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-11">
+        <div class="round-heading">
+          <h3><a href="#round-11"><span>第 11 轮</span>说明压成一行</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>提示别堆成一片，键帽排一行，颜色也统一。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>先把操作说明收成一行，按同一套键帽样式排版，交互和下穿提示暂列候选。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 精简说明和键帽配色</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>即使只排一行，列出所有操作仍会抢走菜单的注意力。下一轮重新确认哪些键确实需要提醒。</p></div>
+      </article>
+      <article id="round-12">
+        <div class="round-heading">
+          <h3><a href="#round-12"><span>第 12 轮</span>只留下背包提示</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>只提醒我按 Tab 开背包，熟悉的操作就不用列了。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按口述更正删去常用键和交互清单，只保留不容易发现的背包入口。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>标题组 · 保留 Tab 键帽和背包图示</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>先前把口述理解成了补齐操作说明，范围过大。精简后的标题只提示如何打开背包。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-13">
+        <div class="round-heading">
+          <h3><a href="#round-13"><span>第 13 轮</span>试做文字故障效果</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>菜单文字能不能像信号受干扰一样扭曲？</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把故障效果作为单独试验，先看悬停时的短暂变化是否合适。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 试做菜单文字动效</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>试版能看到文字位置抖动，但字形本身的变化不明显。这个区别成为下一轮回退的依据。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-14">
+        <div class="round-heading">
+          <h3><a href="#round-14"><span>第 14 轮</span>撤下抖动试验</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>抖起来像出了错，把这版留好再退回去。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>停止继续加重动效，先保留试版，再找出改动前的菜单样式。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 确认回退范围</li><li>界面组 · 梳理动效改动</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>抖动让人误以为菜单位置不稳定。要恢复的是标题观感，不应连带撤掉同期的游戏进度。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a></div>
+      </article>
+      <article id="round-15">
+        <div class="round-heading">
+          <h3><a href="#round-15"><span>第 15 轮</span>找回原初的标题</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>我要最早那种图片感，保存和恢复分两次提交。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>先保存双入口试版，再单独恢复共用标题和首项高亮，让动效试验与恢复结果都能回看。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 选定历史参照</li><li>界面组 · 恢复菜单和首项高亮</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>文字位移会移动整行，和改变字形的效果不同。分开保存后，两种菜单状态都有独立版本可以对照。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b9eaea1">b9eaea1</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/783a86b">783a86b</a></div>
+      </article>
+      <article id="round-16">
+        <div class="round-heading">
+          <h3><a href="#round-16"><span>第 16 轮</span>辨认背包图标</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>Tab 旁边像购物袋，缩小一点，找个更像背包的参照。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把键帽和背包轮廓分开调整，先找外形参照，再看缩小后是否还能认出背包。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>美术组 · 寻找背包外形参照</li><li>界面组 · 调整图标占位</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>原图标容易被看成购物袋，改用候选预览来比较轮廓和大小。背包图示只在指定预览中出现，默认标题没有加上它。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/dec0254">dec0254</a></div>
+      </article>
+      <article id="round-17">
+        <div class="round-heading">
+          <h3><a href="#round-17"><span>第 17 轮</span>对照截图纠正两处回归</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>标题照原图还原，右键改回点一下就能瞄准。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>界面负责人按截图复核标题，战斗负责人对照五个历史版本核实瞄准操作。总控先前误把点按派成了长按，按原操作纠正。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 核对标题底栏和小屏布局</li><li>战斗组 · 恢复点按切换瞄准</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>小屏规则隐藏了标题底栏，造成截图差异。修正后，1280×720 下的标题与参照逐像素一致。右键也恢复为点按切换。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/dec0254">dec0254</a></div>
+      </article>
+    </section>
+    <section id="part-18" aria-labelledby="topic-18">
+      <h2 id="topic-18"><span>18–26</span>关卡、瞄准与生存</h2>
+      <article id="round-18">
+        <div class="round-heading">
+          <h3><a href="#round-18"><span>第 18 轮</span>重新安排候车室动线</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>隐藏操作栏留公告位，口粮放门前，木栅两边别像能走，掉下去要知道原因。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>保留整条通道的阻挡范围，把斜木栅画到两边。门贴合上下墙边，断桥安排真实坠落和复活。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>标题组 · 留出公告区域</li><li>关卡组 · 调整门前物资和斜木栅</li><li>机制组 · 补全坠落反馈</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>原木栅两侧看着有空隙，实际整条路都被挡住了。补齐两侧画面后，木栅外观与碰撞范围一致，断桥也会提示坠落致命。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/5807440">5807440</a></div>
+      </article>
+      <article id="round-19">
+        <div class="round-heading">
+          <h3><a href="#round-19"><span>第 19 轮</span>先认清当前版本</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先理清现在是哪一版，再动手。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把已经恢复的标题、点按瞄准和待改的候车室分开列，确认下一步从哪里开始。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 核对当前玩法和待改范围</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>标题试版和恢复版相邻，仅凭外观描述容易认错。以原版标题和右键点按同时存在的状态为准。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/dec0254">dec0254</a></div>
+      </article>
+      <article id="round-20">
+        <div class="round-heading">
+          <h3><a href="#round-20"><span>第 20 轮</span>给候车室改动留退路</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>开改前先提交，别丢了已有进度。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把确认过的标题和右键操作保存为独立版本，候车室改动另存。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 核对改前版本和后续差异</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>改前和改后各有提交，可以直接比较候车室调整。这里保护的是游戏代码与素材版本，不涉及玩家存档。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/dec0254">dec0254</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/5807440">5807440</a></div>
+      </article>
+      <article id="round-21">
+        <div class="round-heading">
+          <h3><a href="#round-21"><span>第 21 轮</span>绕道给远端闸门送电</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>别总能一路直走，让我绕去开机关，听得见、看得出哪扇门开了。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>在机修车间安排 A-01 配电绕路，通电后等 6 秒解锁。地图显示倒计时，屏边轻箭头和闸门声辅助辨向。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>关卡组 · 安排配电与返程路线</li><li>地图组 · 标记闸门状态和方向</li><li>音效组 · 提示远端开闸</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>人在配电处时看不到远端闸门，单看场景难判断变化。地图和左右箭头补足方向信息，文字弹窗方案没有启用。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/765b0c3">765b0c3</a></div>
+      </article>
+      <article id="round-22">
+        <div class="round-heading">
+          <h3><a href="#round-22"><span>第 22 轮</span>切枪后先待机</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>换枪别自动瞄准，右键点按出准星，左键直接朝鼠标开火。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把装备枪械、进入瞄准和发射首弹拆成三个动作。左键首发按鼠标方向射击，之后保持瞄准。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>战斗组 · 调整切枪和首发状态</li><li>输入组 · 核对右键切换与左键射击</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>切枪就举枪会打断普通移动时的待机姿态。修正后切枪先待机，右键点按切换瞄准，当轮共 731 项测试通过。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/f376dff">f376dff</a></div>
+      </article>
+      <article id="round-23">
+        <div class="round-heading">
+          <h3><a href="#round-23"><span>第 23 轮</span>让小屋一屏看完</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>屋里别跟着人晃，门窗家具要对得上，新物品标红，脚步和降温都慢些。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>小屋收窄纵深并固定镜头，按房间用途摆放家具和窗景。阁楼保留完整梯与断梯两种走法，大厂房仍用原尺度。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>场景组 · 对齐门窗和家具</li><li>关卡组 · 设置断梯与阁楼收益</li><li>背包组 · 标记新物品</li><li>生存组 · 调整脚步间隔和降温节奏</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>小屋沿用长关卡的镜头，走到边缘会推动画面。固定后整屋同屏，村屋断梯需连续两跳才能取到阁楼行李。跑步脚步间隔调为 0.28 秒。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/886f2a8">886f2a8</a></div>
+      </article>
+      <article id="round-24">
+        <div class="round-heading">
+          <h3><a href="#round-24"><span>第 24 轮</span>不必回到存档点</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>随时打开菜单选位置存档，没存过也能走完教程。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>撤掉实体记录仪，让背包和暂停菜单进入同一存档界面。保留原有手动档和自动档，手动位置扩至三个。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>集成组 · 兼容原存档并增加槽位</li><li>界面组 · 统一存读入口</li><li>教程组 · 去掉存档前置条件</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>死亡、坠落或切区时，角色还没有稳定落点。这些状态暂不允许写入，正常游玩可选三个手动槽，自动档独立保留。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/886f2a8">886f2a8</a></div>
+      </article>
+      <article id="round-25">
+        <div class="round-heading">
+          <h3><a href="#round-25"><span>第 25 轮</span>看清高靶和风闸</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>高靶和门要同屏，打中要闪，体温改横条，降温再慢些。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>重画路障和靶子，缩小背景画面，让射击位置能同时看清高靶与出口。补齐风闸地面、电线、防寒衣、路牌，放慢体温下降速度。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>美术组 · 重画木障、靶场和控制室</li><li>关卡组 · 对齐高靶与出口视野</li><li>界面组 · 横向显示体温</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>高靶与门分处视野两端时，很难把射击和通行联系起来。调整构图并加入命中闪烁后，靶场仍按近靶、远靶的顺序放行。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/39b1f27">39b1f27</a></div>
+      </article>
+      <article id="round-26">
+        <div class="round-heading">
+          <h3><a href="#round-26"><span>第 26 轮</span>拾柴生火，睡到清晨</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>猎人家别随便进，让我去树林找柴，在废屋生火过夜。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把猎人屋留给住户，空屋可设家并用木材点燃壁炉。树林和伐木场增加拾柴点，路牌与小地图帮助认路，武器名缩成手斧。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>雪原组 · 设置猎屋门禁和拾柴点</li><li>地图组 · 区分家、村庄、树林和伐木场</li><li>生存组 · 接通壁炉与室内外时钟</li><li>界面组 · 处理入睡渐黑和武器短名</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>有人居住的猎屋不能和可安家的废屋混为一谈，门禁和地图提示要一致。室外每 10 秒、室内每 20 秒推进一个游戏分钟，休息在画面全黑时切到次日清晨。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/f04bb0c">f04bb0c</a></div>
+      </article>
+    </section>
+    <section id="part-27" aria-labelledby="topic-27">
+      <h2 id="topic-27"><span>27–37</span>测试分工与雪原采集</h2>
+      <article id="round-27">
+        <div class="round-heading">
+          <h3><a href="#round-27"><span>第 27 轮</span>单独核查浏览器异常</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>单开一条对话，查清异常报告和影响。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把异常核查和游戏试玩分开，先确认报告能证明什么，再决定后续检查方式。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>核查负责人 · 梳理异常记录与影响范围</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>现有记录不足以确认浏览器引发了异常。总 Agent 保留了原因未明的结论，没有把怀疑写成定论。</p></div>
+      </article>
+      <article id="round-28">
+        <div class="round-heading">
+          <h3><a href="#round-28"><span>第 28 轮</span>暂停本机浏览器，统一排队</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先存一版，所有浏览器任务统一排队，本机先停用。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>先保留可回退版本，再把单队列、一次一项写进项目约定，通知 16 条对话。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总 Agent · 统一项目规则</li><li>验收负责人 · 串行安排浏览器任务</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>同一批任务可以复用一个实例，每次只跑一项，各项单独隔离。本机继续停用，缺少获准的隔离环境就留在队列里。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/f04bb0c">f04bb0c</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/2cb6582">2cb6582</a></div>
+      </article>
+      <article id="round-29">
+        <div class="round-heading">
+          <h3><a href="#round-29"><span>第 29 轮</span>大原木挡路，小木堆劈柴</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>大原木要挡人，小堆能砍柴，近门柱要遮住角色。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把能否穿过、砍后掉什么和画面先后顺序分开，让门柱的遮挡规则也能用在别处。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>集成与存档 · 处理碰撞和掉落</li><li>静物素材 · 画带砍口的短原木</li><li>场景美术 · 接入受击和裂开画面</li><li>游戏机制 · 调整近门柱遮挡</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>大堆原先能直接穿过，改后正面挡人、前方可绕。小堆砍两斧掉一捆，拾取增加两份木材。近柱一度遮住换弹环，调整绘制顺序后能挡住枪焰，白环仍可见。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/e354280">e354280</a></div>
+      </article>
+      <article id="round-30">
+        <div class="round-heading">
+          <h3><a href="#round-30"><span>第 30 轮</span>先存版本，再试灌木遮挡</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先保存，再试能穿过的灌木。AgentMouse 能帮忙发布吗？</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>确认木堆和闸门已保存，让机制负责人用现有贴图试三簇灌木，发布问题单独确认。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>游戏机制 · 按站位切换遮挡</li><li>场景美术 · 对照三处构图</li><li>总 Agent · 确认发布意图</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>东侧低株挤在雪边，调整两株间距后重新检查。程序模拟穿行 36 次均能通过，连续移动时的实际观感还需在游戏窗口核对。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/e354280">e354280</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-31">
+        <div class="round-heading">
+          <h3><a href="#round-31"><span>第 31 轮</span>只给 AgentMouse 上游来源</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>给我原项目链接就好，不用代发。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按更正后的要求停止代发，直接给出 Mint-hfut 维护的 AgentMouse 上游项目。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总 Agent · 核对项目归属并给出来源</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>AgentMouse 是第三方项目。此次只做来源指引，没有代替项目作者发布。</p></div>
+        <div class="refs">相关资料 <a class="inline-link" href="https://github.com/Mint-hfut/AgentMouse">AgentMouse 上游</a></div>
+      </article>
+      <article id="round-32">
+        <div class="round-heading">
+          <h3><a href="#round-32"><span>第 32 轮</span>把调度方法和游戏实践分篇</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>讲清总控怎么分工，通用方法和游戏实践分开写。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把其他项目也能照做的步骤放在前篇，后篇用游戏里的任务说明为何拆分、怎样返修。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>文稿负责人 · 整理通用做法</li><li>总 Agent · 挑选有结果可核对的游戏案例</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>两篇原稿分别保留了协作方法和游戏案例。读者可以先查方法，需要看具体取舍时再翻游戏篇。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-33">
+        <div class="round-heading">
+          <h3><a href="#round-33"><span>第 33 轮</span>追踪物资去向，标出断路</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>忙完这批再查木工包和应急箱里的东西去了哪，断路也要看得出来。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把新反馈排在手头工作之后，分别处理物资入包和道路尽头的提示。另行询问「先慢后快」具体指哪个过程。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>背包负责人 · 对照入包内容和分类未读</li><li>场景负责人 · 检查两侧断路标记</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>只报容器名看不出实际拿到什么，提示改为列出入包物品和数量。道路两端分别判断是否通行，只在断头处放雪覆铁丝网。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-34">
+        <div class="round-heading">
+          <h3><a href="#round-34"><span>第 34 轮</span>只搁置「先慢后快」</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>「先慢后快」先放一放，其他照常。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>只暂停这一项，物资提示和断路标记仍由原负责人继续做。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总 Agent · 更新本轮范围和验收项</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>这次答复只确定了搁置范围。「先慢后快」指哪个过程仍未明确，暂不列入验收。</p></div>
+      </article>
+      <article id="round-35">
+        <div class="round-heading">
+          <h3><a href="#round-35"><span>第 35 轮</span>离开游戏时自动暂停</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>页面失去焦点时，弹出按 Esc 会看到的暂停菜单。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>让界面负责人沿用原有暂停菜单，分开检查鼠标移出、窗口失焦和标签页隐藏。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面负责人 · 复用暂停与继续操作</li><li>测试负责人 · 核对离开页面后的输入状态</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>早期版本在鼠标移出或窗口失焦时就会暂停。后来触发条件收窄到标签页隐藏，单纯移开鼠标不再触发。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b539c81">b539c81</a></div>
+      </article>
+      <article id="round-36">
+        <div class="round-heading">
+          <h3><a href="#round-36"><span>第 36 轮</span>给协作指南独立入口</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>把协作指南发到知识站，单独一页就能看。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把《总 Agent 如何分工、开对话和验收》作为独立页面发布到知识站，保留分篇原稿，方便分别修订。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>正文负责人 · 整理正文和配图</li><li>入口负责人 · 接入知识站导航</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>知识站提供了独立阅读入口，另有 12 页合订版。游戏仓库保留的是分篇原稿。</p></div>
+        <div class="refs">相关资料 <a class="inline-link" href="https://febfrost.github.io/local-ai-knowledge/agent-dispatch.html">总 Agent 协作指南</a></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-37">
+        <div class="round-heading">
+          <h3><a href="#round-37"><span>第 37 轮</span>用红绿图标提示物资增减</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>指引上方用红绿图标报得失，去掉 T、Q、H 和静止回血，点火提示耗木。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把物资提示、按键显示和回血规则分开改。第一夜去掉三项快捷提示，经典模式保留原有操作。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面负责人 · 用图标和红绿增减提示物资变化</li><li>生存机制 · 关闭静止回血并核对点火耗木</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>连续获得和消耗同种物资时，合并成一个数会漏掉变化。检查确认增减分别保留，点火单独提示，缺图标时仍有文字。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+    </section>
+    <section id="part-38" aria-labelledby="topic-38">
+      <h2 id="topic-38"><span>38–51</span>武器、故事与协作</h2>
+      <article id="round-38">
+        <div class="round-heading">
+          <h3><a href="#round-38"><span>第 38 轮</span>确认哪些美术用过本地模型</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>除了 ImageGen，游戏里还有本地生成的素材吗？</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>有本地制作的内容。霜叶两套皮肤都用本地 Illustrious 管线精修，另有素材由 ImageGen 重画。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总 Agent · 比对素材记录和游戏引用</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>模型对比页同时收录了候选图和实用素材。核对角色制作记录后确认双皮肤采用了本地精修，其他样图不能仅凭展示就算作游戏用图。</p></div>
+        <div class="refs">相关资料 <a class="inline-link" href="./model-comparison.html">素材对照</a></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/cbe3d88">cbe3d88</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-39">
+        <div class="round-heading">
+          <h3><a href="#round-39"><span>第 39 轮</span>重画像手掌的拳头</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>现在像翻过来的手掌，再试一次。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把问题交回人物素材负责人，先用 ImageGen 分别重做裸手和冬装两种出拳形态。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>人物素材 · 重画两种衣着下的握拳轮廓</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>只翻转手掌仍然看不出握拳。初稿之后又收到缩小拳头、弱化手指的反馈，这一轮没有定稿。</p></div>
+      </article>
+      <article id="round-40">
+        <div class="round-heading">
+          <h3><a href="#round-40"><span>第 40 轮</span>缩小拳头，分清拳头和袖口</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>拳头小而圆，手指淡些，袖口的红色别涂到手掌上。再试试本地模型。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>用同一姿势比较轮廓和占画面的大小，采用 ImageGen 的 B 版，本地 Anything V5 只作对照。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>人物素材 · 缩小拳形并简化手指</li><li>总 Agent · 比较候选图和袖口辨识度</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>原图的拳头太大，手掌和袖口也要分清。选用的 B 版将拳头可见面积缩小到约一半。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-41">
+        <div class="round-heading">
+          <h3><a href="#round-41"><span>第 41 轮</span>四槽选武器，手雷能瞄准投掷</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>四个槽让我自己配，手雷也能拿在手里，能瞄远近、往下扔。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>让手雷沿用武器选择方式。瞄准时收紧方向和力度偏差，按目标远近调整投掷力度，虚线只预告第一次落点。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>装备负责人 · 接入四槽和手持手雷</li><li>投掷机制 · 处理力度、落差与碰撞</li><li>界面负责人 · 绘制首次落点预览</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>手雷碰墙会反弹，虚线继续画容易让人误判最终位置。测试核对了高处下投和撞墙截断，最后一枚投出后恢复徒手。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a></div>
+      </article>
+      <article id="round-42">
+        <div class="round-heading">
+          <h3><a href="#round-42"><span>第 42 轮</span>拖动武器调整装备槽</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先存一版，再让我从背包拖武器进槽，也能互换槽位。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>先保存四槽版本，再让背包负责人处理拖放。换位置时跟随手持武器，避免换槽就换枪。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>背包负责人 · 接入拖放和槽间交换</li><li>测试负责人 · 检查取消拖动和手持状态</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>拖到格外、按 Esc 或失焦都应取消操作，原槽位不能被改写。该轮通过 1093 项自动检查和 132 项交互检查。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/d1f2dcc">d1f2dcc</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/44c0fdd">44c0fdd</a></div>
+      </article>
+      <article id="round-43">
+        <div class="round-heading">
+          <h3><a href="#round-43"><span>第 43 轮</span>给狐印故事留出支线</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>找独立编剧写狐印故事，用群像和倒叙铺开冲突，留些空白。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>让编剧先给三种走法，再把选定方向展开成《半天假》，让支线补充不同人物的经历。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>编剧负责人 · 整理主线、支线与叙事顺序</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>草案包含七章主线和两段可选支线。文稿确定了叙事走向，尚不能据此认定游戏已接入剧情。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/30b5b6d">30b5b6d</a></div>
+      </article>
+      <article id="round-44">
+        <div class="round-heading">
+          <h3><a href="#round-44"><span>第 44 轮</span>让总 Agent 看完就能派工</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>开头先说分几步、怎么开多个对话、谁在什么时候回报。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把当时的五步路线和启动提示词放到前面，要求在当前项目按职责复用或新开对话。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>正文负责人 · 分写总控和负责人提示词</li><li>总 Agent · 约定接单、交接、遇阻和完工回报</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>只列角色无法确认任务有没有人接。改稿要求总 Agent 主动读取本轮回执，缺少证据就追问。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/ea1db83">ea1db83</a></div>
+      </article>
+      <article id="round-45">
+        <div class="round-heading">
+          <h3><a href="#round-45"><span>第 45 轮</span>按实际操作重排协作文章</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>把最常用的做法放在前面，让我能直接复制使用。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按读者的操作顺序安排入口，把开对话、派工和收回报分别列出，工具细节按需展开。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>入口负责人 · 整理常用跳转</li><li>正文负责人 · 精简重复解释和提示词</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>独立试读者能按职责开多个对话，逐条追踪接单和交付回执。遇到追加需求时，也能保留原任务的下一步。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/ea1db83">ea1db83</a></div>
+      </article>
+      <article id="round-46">
+        <div class="round-heading">
+          <h3><a href="#round-46"><span>第 46 轮</span>把通用步骤和实战案例分开</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>通用篇别夹会务例子。游戏篇用真实口述，讲清保存、分工、重验和交接。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把开工前保护上一版单列为一步，通用流程改为六步。游戏篇按先找谁、谁等谁、出错退给谁组织。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>正文负责人 · 分开通用步骤和真实口述</li><li>总 Agent · 复核工作位置与验收证据</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>同一提交可能出现在不同工作区，只给版本容易改错地方。派工模板补上实际位置，交接也分开写程序检查结果和游戏窗口待验项。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/404204b">404204b</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/c20e457">c20e457</a></div>
+      </article>
+      <article id="round-47">
+        <div class="round-heading">
+          <h3><a href="#round-47"><span>第 47 轮</span>每完成一步就报进度</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>别等全部做完才说，告诉我百分比、完成数、预计总数和当前步骤。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>区分负责人交回结果和向玩家报告进度，把汇报时点写进开篇和启动提示词。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>正文负责人 · 统一汇报格式和示例</li><li>总 Agent · 将验收计入预计任务数</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>负责人交齐成果时，验收仍未结束。规范要求验收通过前不报百分之百，任务总数有变时说明原因并更新。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/dc16276">dc16276</a></div>
+      </article>
+      <article id="round-48">
+        <div class="round-heading">
+          <h3><a href="#round-48"><span>第 48 轮</span>统一负责人对话的归属和标题</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>开在哪、叫什么分两条讲，标题用版本、月日和职责，必要时加状态。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>规定先在当前项目按职责找在用对话。新标题用项目主次版本、短横线和四位月日，空一格写职责。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>正文负责人 · 补充标题和状态示例</li><li>总 Agent · 明确续派与历史检索规则</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>日期变化不代表要新开对话。需要单独检索时才在末尾标状态，过期对话保留查阅，续派找在用对话。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/8d78891">8d78891</a></div>
+      </article>
+      <article id="round-49">
+        <div class="round-heading">
+          <h3><a href="#round-49"><span>第 49 轮</span>按新规则整理项目对话</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>把现有项目对话也按新规则改名。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按实际职责和使用状态逐条核对标题，让在用任务和旧探索便于区分。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总 Agent · 调整标题并核对完成数量</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>20 条对话中有 19 条完成改名。唯一保留原名的是总对话，因为手动设置的标题受保护。</p></div>
+      </article>
+      <article id="round-50">
+        <div class="round-heading">
+          <h3><a href="#round-50"><span>第 50 轮</span>按项目记录补读协作规范</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先比对本地版本，再逐版看更新，别每次都从头读。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把统一命名前的指南记为 1.0.0，将项目归属、命名和版本核对整理进 1.0.1，更新日志直接链接对应正文。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>正文负责人 · 标注版本和补读顺序</li><li>总 Agent · 明确本地记录的读写条件</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>直接进入更新日志时容易漏看页首的版本判断。日志补上了对照方法，只有核对并采用后才写回本地版本。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/8774d93">8774d93</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/853fd27">853fd27</a></div>
+      </article>
+      <article id="round-51">
+        <div class="round-heading">
+          <h3><a href="#round-51"><span>第 51 轮</span>怎么找回早期美术资源</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>以前做过的美术资源还在吗，怎么找？</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按素材类别整理查找索引，把曾读取的美术包、项目摘要和可找回的单张原图区分开。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总 Agent · 核对历史记录并交付分类索引</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>历史记录确认曾读取美术包，复查时原输出目录已空。项目只保留了摘要，未找回完整的一套散图。</p></div>
+      </article>
+    </section>
+    <section id="part-52" aria-labelledby="topic-52">
+      <h2 id="topic-52"><span>52–60</span>界面选样与教程</h2>
+      <article id="round-52">
+        <div class="round-heading">
+          <h3><a href="#round-52"><span>第 52 轮</span>切走暂停与界面选样</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>切走标签才暂停。标题页自动放音乐、能读档，界面每类给五版，再试三种字体。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把暂停条件改为页面隐藏，标题页接入音乐和指定存档读取。另开选样页，按 16 类界面比较五套样式和三种字体。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>游戏机制 · 区分失焦与隐藏</li><li>标题页 · 接入音乐与读档</li><li>界面组 · 制作分类样本</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>鼠标离开游戏区域时，页面仍可能可见。回归用例区分了窗口失焦与标签隐藏，音乐启动仍受浏览器播放权限限制。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b539c81">b539c81</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/0ea6017">0ea6017</a></div>
+      </article>
+      <article id="round-53">
+        <div class="round-heading">
+          <h3><a href="#round-53"><span>第 53 轮</span>把样式用到游戏里</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>字体、标题和背包照旧。只改场内信息和暂停弹窗，去掉 B、D，纸张和仪表再细一点。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把比较范围收回到实际游戏控件，保留原字体。纸张用折痕和旧墨，仪表用刻度与材质，方便对照同一场景。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>美术组 · 细化纸纹与仪器材质</li><li>界面组 · 接入场内界面和暂停菜单</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>独立样稿看不出真实控件的尺寸与换行。选样页改用游戏组件，标题与背包物品页沿用原样。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/3ecb15c">3ecb15c</a></div>
+      </article>
+      <article id="round-54">
+        <div class="round-heading">
+          <h3><a href="#round-54"><span>第 54 轮</span>保留白线等高线</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>E 的等高线要留着，左右两侧和正上方通知都要能看。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按更正后的要求保留 A、C、E。E 延续等高线底纹，配上圆角仪表和工业风图标，补齐左右信息区与正上方通知。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 调整仪表和图标</li><li>消息组 · 接入顶部通知</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>语音更正明确了要保留的等高线属于 E 方案。复核时把左右信息区、顶部通知和暂停菜单一起纳入选样，排除 B 和 D。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/3ecb15c">3ecb15c</a></div>
+      </article>
+      <article id="round-55">
+        <div class="round-heading">
+          <h3><a href="#round-55"><span>第 55 轮</span>协作指南先讲使用边界</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>开头讲清谁读、怎么更新、如何汇报。用独立指针，发声或限制鼠标前先问我。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把适用对象、更新步骤和回报格式放到指南开头，统一各参与者的输入与声音约束。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>文档维护 · 调整指南开篇</li><li>总控 · 明确操作授权范围</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>只约束主对话会遗漏并行工作的参与者。新版明确所有参与者都遵守同样的规则，独立指针不可用时停止相关操作。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/84cb917">84cb917</a></div>
+      </article>
+      <article id="round-56">
+        <div class="round-heading">
+          <h3><a href="#round-56"><span>第 56 轮</span>每个部件单独采纳</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>有些地方喜欢 A，有些喜欢 C。每个区域、每个选项都让我单独选。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>将界面拆成 25 个可独立采纳和恢复的部件，保留整套应用。每次只更新选中的部分，其他选择照旧。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>主题组 · 保存与同步分项选择</li><li>选样组 · 增加逐项采纳</li><li>组件组 · 隔离各部件样式</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>上下消息原先共用一种样式，单独采纳时会互相影响。通知、教程、收支和清晨提示拆开后，各有原版与 A、C、E 四种选择，离线测试遍历了全部 256 种组合。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b4a501d">b4a501d</a></div>
+      </article>
+      <article id="round-57">
+        <div class="round-heading">
+          <h3><a href="#round-57"><span>第 57 轮</span>靠近拾取，安家后再睡</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>血量剪影放大到 1.5 倍，物资靠近就捡。设家和上床分开，用两颗星指路，显示教程进度。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>让终端负责设家，床负责休息，星标随步骤引路。底部按 13 项实际进度计数，首次睡醒显示完成提示后收起。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 放大剪影并留出提示空间</li><li>物资组 · 检查容量后自动拾取</li><li>关卡组 · 分开终端与床的交互</li><li>教程组 · 核对进度和旧档</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>满包时不能把地上的物资算成已领，空间不足的物品会保留。自然天亮也不代替上床，新档会继续提示最后一步，已完成的旧档仍可探索。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/afd418c">afd418c</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b3e0570">b3e0570</a></div>
+      </article>
+      <article id="round-58">
+        <div class="round-heading">
+          <h3><a href="#round-58"><span>第 58 轮</span>更新前先让我存档</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>别直接刷新游戏，有新资源提醒我就行。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>让游戏和选样页只提示资源有更新，把刷新时机交给玩家，方便先保存正在玩的进度。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>预览维护 · 停用自动刷新与重连刷新</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>开发文件变更曾触发整页重载，未保存的进度可能丢失。更新提醒改为等待主动确认，后续新增页面也沿用这一规则。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/1f8956b">1f8956b</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/00221e9">00221e9</a></div>
+      </article>
+      <article id="round-59">
+        <div class="round-heading">
+          <h3><a href="#round-59"><span>第 59 轮</span>说明独立指针的适用范围</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>指南里写明 AgentMouse 的来源和在哪些环境能用。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>指南注明 AgentMouse 是可通过 MCP 接入 Codex 的第三方工具，可在 Windows 后台窗口截图、点击和输入文字。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>文档维护 · 补充工具来源和适用条件</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>读代码、修改文件和运行普通命令行都无需使用 AgentMouse。操作浏览器还需相应的扩展桥，接通工具也要遵守访问权限。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/34b7dec">34b7dec</a></div>
+      </article>
+      <article id="round-60">
+        <div class="round-heading">
+          <h3><a href="#round-60"><span>第 60 轮</span>先看还没定的方案</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>保留我选过的，待确认的排前面。武器弹药按原版重做三款，体温用原版，再看任务和存档的折痕。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把待确认项排到前面，保留已选搭配。武器弹药栏按原版布局做三款透明底、轻边框的样式，体温沿用原版，任务和存档分别核对纸张折痕。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>选样组 · 调整排序并保留选择</li><li>武器栏组 · 复用原版布局</li><li>记录页组 · 核对两页纸纹</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>原先的选样图和游戏使用不同布局，难以判断换肤后的实际占位。武器栏和记录页改用真实组件，样本用独立数据展示。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/df38f8b">df38f8b</a></div>
+      </article>
+    </section>
+    <section id="part-61" aria-labelledby="topic-61">
+      <h2 id="topic-61"><span>61–70</span>采纳、背包与存档</h2>
+      <article id="round-61">
+        <div class="round-heading">
+          <h3><a href="#round-61"><span>第 61 轮</span>第一份整套搭配</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>把这 25 项选择留一份，方便下次对照。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>将当时的逐项选择作为比较基准，保留原版体温，记录任务 A、存档 E 等分项。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 核对并留存首份搭配</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>这份搭配用于比较后续调整，当时还没有改动游戏默认值。公开记录只概述选择，不附个人选样链接。</p></div>
+      </article>
+      <article id="round-62">
+        <div class="round-heading">
+          <h3><a href="#round-62"><span>第 62 轮</span>把血量数字靠近剪影</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>当前和最大血量都放大，数字靠近剪影，间距减半。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>以 1280 像素宽的游戏画面为基准，当前血量字号从 58 增至 87 像素，最大血量从 18 增至 27 像素。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>生命栏组 · 调整数字大小与对齐</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>剪影图片自带透明留白，按图片边框对齐会让数字显得太远。按可见轮廓和数字边缘校准后，间距从约 64 像素缩到约 32 像素。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/df38f8b">df38f8b</a></div>
+      </article>
+      <article id="round-63">
+        <div class="round-heading">
+          <h3><a href="#round-63"><span>第 63 轮</span>把星标放到枕头和终端上</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>两颗星再大一点，放在枕头和终端前面，别被挡住。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把星标移到物件前景，放大亮点并将休息提示定位在枕头上，让玩家能看清该走向哪里。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>场景组 · 调整星标大小和层级</li><li>关卡组 · 校准床的交互位置</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>星标移到枕头后，休息判定仍在原来的位置。随后把交互范围对准枕头，复核了终端和床能否分别触发。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/76b8988">76b8988</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/988f3b2">988f3b2</a></div>
+      </article>
+      <article id="round-64">
+        <div class="round-heading">
+          <h3><a href="#round-64"><span>第 64 轮</span>只换存档页</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>再对一下新搭配，看这次改了哪里。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>逐项对照两份选择，确认只把存档由 E 白线测绘换成 C 短波电台，任务仍选 A。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 比较两份分项选择</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>25 项中有 24 项保持一致。本轮只确认差异，整套默认值留到保存版本后再应用。</p></div>
+      </article>
+      <article id="round-65">
+        <div class="round-heading">
+          <h3><a href="#round-65"><span>第 65 轮</span>调整战斗信息的位置</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>1080p 下血量数字往下移 40 像素，左右上角放大到 1.25 倍，扔手雷别再弹减一。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>只下移血量读数，剪影位置不动。放大两侧信息区并为顶部通知让位，手雷消耗由武器栏显示。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>生命栏组 · 下移血量数字</li><li>场内界面组 · 调整两侧比例</li><li>消息组 · 去掉投雷扣减回执</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>上角放大后，楼梯房并排控件会挤占通知空间。重新测算不同宽度的可用范围，并核对投雷仍会正常扣除库存。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/1903ea8">1903ea8</a></div>
+      </article>
+      <article id="round-66">
+        <div class="round-heading">
+          <h3><a href="#round-66"><span>第 66 轮</span>把选定搭配设为默认</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>先保存当前版本，再把选好的界面统一用到游戏里。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>先留出可回退版本，再把最终 25 项搭配作为默认外观，任务用 A、存档用 C，体温保持原版。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 留存应用前版本</li><li>主题组 · 接入默认搭配与分项覆盖</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>直接写入整套配置会覆盖玩家已经做过的选择。新默认值供未设置时使用，原有分项选择仍能保留和调整。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/63689ea">63689ea</a> <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/1903ea8">1903ea8</a></div>
+      </article>
+      <article id="round-67">
+        <div class="round-heading">
+          <h3><a href="#round-67"><span>第 67 轮</span>背包右键、任务双栏与存档封面</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>右键就能使用或装备。任务分主支线，标出未读，存档每页两行五列带封面，星标给三种动效。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>任务左栏选条目、右栏看步骤，第一夜列出 13 步，原型旅程分 1 条主线和 7 条支线。每页首格留给自动档，封面取自玩家存档时所在的场景。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>背包组 · 接入右键菜单</li><li>日志组 · 显示主支线和未读</li><li>存档组 · 制作封面与分页</li><li>场景组 · 提供三种星标动效</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>右键菜单只在物品页生效，其他菜单页右键不会触发射击。点选单条任务才清除对应红点。第一夜有 18 个手动位，原型旅程有 17 个，合计 35 个，另各有自动档。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/1863d20">1863d20</a></div>
+      </article>
+      <article id="round-68">
+        <div class="round-heading">
+          <h3><a href="#round-68"><span>第 68 轮</span>背包提示改为 Tab</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>背包提示写 Tab，星标选 C，闪烁速度减半。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>场内和选样页统一提示 Tab。星标采用 C 方案，叠加呼吸与闪烁，频率降至 0.75 Hz。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 统一背包键位提示</li><li>动效组 · 放慢星标闪烁</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>原提示只写 I，容易让人忽略 Tab 入口。改动保留 I 作为备用键，也保留已有的静止显示偏好。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/9138e15">9138e15</a></div>
+      </article>
+      <article id="round-69">
+        <div class="round-heading">
+          <h3><a href="#round-69"><span>第 69 轮</span>白狐红枫游戏图标</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>网页和启动入口都要有游戏图标，大小都能用。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>用白狐与红枫作为统一图案，从同一母图导出多尺寸网页图标和 Windows 图标。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>美术组 · 制作白狐红枫图案</li><li>入口维护 · 接入不同尺寸图标</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>浏览器标签和系统快捷方式需要的图标尺寸与格式不同。网页提供多档 PNG 和站点图标，Windows 入口另有多尺寸 ICO。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/230cc18">230cc18</a></div>
+      </article>
+      <article id="round-70">
+        <div class="round-heading">
+          <h3><a href="#round-70"><span>第 70 轮</span>标题页也用封面读档</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>标题读档和游戏内统一，去掉单边线和无封面文字。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>把标题页的长列表换成与游戏内一致的分页封面布局，沿用存档页选定的样式，只提供读取操作。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>标题页组 · 接入只读存档面板</li><li>存档组 · 统一封面和空位样式</li><li>输入组 · 调整窄屏键盘导航</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>窄屏列数变少后，上下键仍按五格跳转，导致选中项错位。改为按实际列数移动，缺少封面的旧档仍可读取。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/a9fa033">a9fa033</a></div>
+      </article>
+    </section>
+    <section id="part-71" aria-labelledby="topic-71">
+      <h2 id="topic-71"><span>71–74</span>交互收尾与提示音</h2>
+      <article id="round-71">
+        <div class="round-heading">
+          <h3><a href="#round-71"><span>第 71 轮</span>精简界面，加快昼夜</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>红点和圆角统一，任务、存档多用图标，只显示地名，精简右键菜单。星标用过就灭，武器音给三版，时间加快一倍。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>红点改为纯色，任务和存档用图标减字，地名和菜单只留关键信息。星标在首次有效交互后熄灭。每游戏分钟室内用 10 秒，室外用 5 秒。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>界面组 · 精简图标、地名和菜单</li><li>场景组 · 更新星标熄灭时机</li><li>音效组 · 提供三版武器提示</li><li>生存组 · 调整昼夜速度</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>图标复核发现床上的睡眠符号左右颠倒，已改回标准 Z。旧测试把床星标熄灭和过夜结算视作同一时刻，改为分开验证。黑屏前只记录床已交互，黑屏时才跳到次日六点并自动保存。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/b8020be">b8020be</a></div>
+      </article>
+      <article id="round-72">
+        <div class="round-heading">
+          <h3><a href="#round-72"><span>第 72 轮</span>穿门后那片地图叫什么</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>穿过门切换到的那块地图，怎么称呼合适？</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>建议统称“区域”，具体地点再用房间、村庄或雪原等名称，便于区分局部场景与整张世界地图。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>总控 · 说明区域与世界地图的区别</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>这一轮只讨论叫法。没有全局替换游戏文字，也没有改变区域切换方式。</p></div>
+      </article>
+      <article id="round-73">
+        <div class="round-heading">
+          <h3><a href="#round-73"><span>第 73 轮</span>武器入手像收到短信</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>拿到武器时，想听明亮、简短的短信提示音。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>按短促、明亮的方向重新制作清铃、双音和水滴三版，保留分别试听与采纳的入口。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>音效组 · 制作三种短信式提示音</li><li>装备组 · 核对获得武器的触发时机</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>一次拾取可能同时拿到武器和弹药，重复播放会盖住其他声音。离线用例核对了每次获得武器只触发一次，并检查静音与音量控制。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/e85ae8f">e85ae8f</a></div>
+      </article>
+      <article id="round-74">
+        <div class="round-heading">
+          <h3><a href="#round-74"><span>第 74 轮</span>武器提示音选水滴</a></h3>
+          <a class="back" href="#directory">↑ 目录</a>
+        </div>
+        <div class="compare">
+          <div><h4>用户需求</h4><p>就用 C 水滴。</p></div>
+          <div><h4>总 Agent 的处理与依据</h4><p>此前没有配置时会回退到 A 清铃。这次将默认音改为 C 水滴，保留三种试听和选择入口。</p></div>
+        </div>
+        <div class="assignment"><h4>分工</h4><ul><li>音效组 · 更新默认音与选项标识</li><li>总控 · 汇总回归和构建结果</li></ul></div>
+        <div class="review"><h4>验证与处理</h4><p>无配置或读取偏好失败时使用 C，不覆盖玩家手动选择的版本。当时两组测试分别通过 1528 项和 9 项，构建通过，未做浏览器实机验收。</p></div>
+        <div class="refs">相关提交 <a class="commit" href="https://github.com/FebFrost/frostleaf-survival/commit/4c4137b">4c4137b</a></div>
+      </article>
+    </section>
+    <a class="inline-link" href="./index.html">← 返回更新日志</a>
+  </main>
+</div>
+<script src="./assets-site/site.js"></script>
+<script src="./assets-site/iterations.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 (() => {
   const NAV_ITEMS = [
     { id: 'index', href: './index.html', title: '更新日志', en: 'CHANGELOG', icon: '<path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" fill="none"/>' },
+    { id: 'iterations', href: './iterations.html', title: '从反馈到改动', en: '74 ROUNDS', icon: '<path d="M3 5h7v14H3zM14 5h7v14h-7zM5 9h3m-3 4h3m8-4h3m-3 4h3" stroke="currentColor" stroke-width="1.6" fill="none"/>' },
     { id: 'first-night', href: './first-night.html', title: '第一夜', en: 'NEW STORY', icon: '<path d="M19 16A9 9 0 0 1 8 4a9 9 0 1 0 11 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' },
     { id: 'main-story', href: './main-story.html', title: '原型主线总图', en: 'STORY', icon: '<path d="M3 6h12a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h13m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/>' },
     { id: 'lineage', href: './lineage.html', title: '游戏设计谱系', en: 'LINEAGE', icon: '<path d="M5 6v12h5M5 12h12V6m0 6v6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 3h6v5H2zm12 0h6v5h-6zm0 13h6v5h-6zM7 16h5v5H7z" fill="currentColor"/>' },
@@ -20,6 +21,8 @@
 
   function mountShell() {
     const pageId = document.body.dataset.page || 'index';
+    const nightLink = document.querySelector('[data-play-night]');
+    if (nightLink && location.pathname.startsWith('/docs/')) nightLink.href = '../first-night.html';
     const navHtml = NAV_ITEMS.map((item) => `
       <li class="nav-item">
         <a href="${item.href}" class="${item.id === pageId ? 'active' : ''}">
@@ -39,7 +42,7 @@
         <div class="brand-title">FROSTLEAF SURVIVAL</div>
         <div class="brand-sub">
           <span>HD-2D 重制开发志</span>
-          <span class="ver-pill">白线末班车</span>
+          <span class="ver-pill">3.1 · 第一夜</span>
         </div>
       </div>
       <div class="nav-section-label">Documentation</div>
