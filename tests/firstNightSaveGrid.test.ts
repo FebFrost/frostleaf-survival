@@ -120,7 +120,8 @@ it('uses safe covers, ignores injected URLs, invalidates metadata on external wr
   data.zoneName='"><img src=x>';
   storage.setItem(slot,JSON.stringify(data));
   expect(draw()).not.toMatch(/example.invalid|<img/);
-  expect(draw()).toContain('无封面');
+  expect(draw()).not.toContain('无封面');
+  expect(draw()).toMatch(/data-night-slot="manual18">\s*<div class="save-image" aria-hidden="true"><\/div>/);
   delete data.cover;
   storage.setItem(key+'manual',JSON.stringify(data));
   w.startNew(222);

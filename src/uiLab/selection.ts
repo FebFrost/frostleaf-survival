@@ -12,7 +12,7 @@ const map:Record<Area,readonly FieldPart[]>={
   all:['status','task','toast','zone','minimap','quick'],
   left:['status','task'],toast:['toast'],right:['zone','minimap','quick'],pause:['pause'],
   3:['settings'],8:['weapon'],9:['temperature'],10:['cue','items','items','dawn'],
-  11:['prompt'],12:['danger'],14:['quests','saves','saves','saves'],15:['map'],
+  11:['prompt'],12:['danger'],14:['quests','saves','saves','saves','saves'],15:['map'],
   16:['craft','board','passcode','story','shop','lore','travel'],
 };
 export function targets(area:Area,state:number):readonly FieldPart[] {

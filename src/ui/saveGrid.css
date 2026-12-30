@@ -1,56 +1,135 @@
-.bag-shell .modal-body:has(.night-slots.save-grid-pages) { padding:1cqw 1.5cqw; }
-.bag-shell .night-slots.save-grid-pages {
-  display:grid; margin:auto; width:min(100%,81cqw); height:100%;
+/* The two readers share the same frame. Only the saves tab uses these controls. */
+[data-field-saves="A"] .modal-box[data-page="saves"] {
+  --save-lit:#51240f; --save-panel:#dfc9a3 url('/ui-skins/paper.png') center / cover;
+  --save-radius:3px; --paper-margin:none;
+}
+[data-field-saves="C"] .modal-box[data-page="saves"] {
+  --save-lit:#ffdb92; --save-panel:#303622 url('/ui-skins/radio.png') center / cover;
+  --save-radius:5px;
+}
+[data-field-saves="E"] .modal-box[data-page="saves"] {
+  --save-lit:#aff4e3; --save-panel:linear-gradient(118deg,#294450,#142834);
+  --save-radius:16px;
+}
+:is(.bag-shell,dialog.title-loads) > .modal-box[data-page="saves"] {
+  border:1px solid color-mix(in srgb,var(--save-lit,#eef1f4) 42%,transparent);
+  border-radius:var(--save-radius,0);
+}
+.modal-box[data-page="saves"] > .modal-header {
+  background:var(--save-panel,#101217f5); border:0;
+  flex-shrink:0;
+}
+.modal-box[data-page="saves"] .modal-header :is(.tab-btn.active,[data-mode],[data-back]) {
+  border:1px solid color-mix(in srgb,currentColor 40%,transparent);
+  color:var(--save-lit,#eee); background:#8881;
+  border-radius:var(--save-radius,3px);
+  box-shadow:inset 0 0 5px #0002;
+  cursor:pointer; white-space:nowrap;
+}
+.modal-box[data-page="saves"] .modal-header :is([data-mode],[data-back]) {
+  font:600 clamp(12px,1.45cqw,17px)/1.3 var(--font-display);
+  padding:.42em .8em;
+}
+.modal-box[data-page="saves"] .modal-header :is(.tab-btn.active,[aria-pressed=true]) {
+  color:var(--save-lit,#fff); background:#0004; border-color:currentColor;
+  box-shadow:inset 0 0 8px #0005,0 0 6px color-mix(in srgb,currentColor 21%,transparent);
+}
+[data-field-saves="C"] .modal-box[data-page="saves"] .modal-header :is(.tab-btn.active,[aria-pressed=true])::before {
+  content:""; display:inline-block; vertical-align:.12em; margin-right:.45em;
+  width:.42em; height:.42em; border-radius:50%; background:#ffdc83; box-shadow:0 0 5px #ffb947;
+}
+[data-field-saves="A"] .modal-box[data-page="saves"] .modal-header {
+  & :is(.tab-btn,.modal-close,.bag-stats,[aria-pressed=true]) { color:#432918; }
+  & :is(.tab-btn.active,[aria-pressed=true]) { background:#ffedc6; }
+}
+.modal-box[data-page="saves"] .modal-header button:enabled:hover {
+  color:var(--save-lit,#fff); background-color:#8883;
+}
+.modal-box[data-page="saves"] button:focus-visible {
+  outline:2px solid var(--fs-key,var(--save-lit,#fff)); outline-offset:-3px;
+}
+
+:is(.bag-shell,dialog.title-loads) .modal-body:has(.night-slots.save-grid-pages) {
+  padding:max(6px,1cqw) max(8px,1.5cqw); min-height:0; overscroll-behavior:contain;
+  overflow-y:auto;
+}
+:is(.bag-shell,dialog.title-loads) .night-slots.save-grid-pages {
+  --save-hover:0 0 7px color-mix(in srgb,var(--fs-key,#fff) 30%,transparent);
+  display:grid; margin:auto; width:min(100%,81cqw); min-height:100%; height:auto;
   grid-template-columns:repeat(5,minmax(0,1fr));
-  grid-template-rows:repeat(2,minmax(130px,1fr)) auto;
-  gap:.75cqw; font-size:clamp(10px,1.1cqw,18px);
+  grid-template-rows:repeat(2,minmax(max(130px,10em),1fr)) auto;
+  gap:max(5px,.75cqw); font:600 clamp(11px,1.15cqw,17px)/1.3 var(--font-display);
 }
-.bag-shell .save-grid-pages.night-slots .save-card {
-  position:relative; isolation:isolate; min-width:0; overflow:hidden;
-  grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto auto;
-  padding:.42cqw; gap:.26cqw; font-size:inherit; line-height:1.2;
+.save-grid-pages.night-slots.night-records .save-card {
+  display:grid; position:relative; isolation:isolate; min-width:0;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto 1fr auto;
+  align-items:center; padding:max(4px,.48cqw); gap:.28em;
+  font-size:inherit; line-height:1.2;
 }
-.bag-shell .save-grid-pages.night-slots .save-card[data-night-slot="unused"] {
+.save-grid-pages.night-slots .save-card[data-night-slot="unused"] {
   grid-template-rows:1fr; place-items:center; border-style:dashed; opacity:.65;
 }
 .save-grid-pages .save-image {
   position:absolute; inset:0; z-index:-1; display:grid; place-items:center;
-  padding-bottom:32%; color:var(--fs-note,#bbc0cd);
+  border-radius:inherit; overflow:hidden; pointer-events:none;
+}
+.save-grid-pages .save-card:has(.save-image:empty) .night-slot-info {
+  font-size:1.08em; padding-bottom:.32em;
+}
+.save-grid-pages .save-image:empty { display:none; }
+.save-grid-pages .save-image:has(span) {
+  padding-bottom:25%; color:var(--fs-note,#bbc0cd);
   background:repeating-linear-gradient(135deg,transparent 0 7px,#81898019 7px 8px);
 }
-.save-grid-pages .save-image img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.save-grid-pages .save-image img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; }
 .save-grid-pages .save-image:has(img)::after {
   content:""; position:absolute; inset:0;
-  background:linear-gradient(transparent 47%,var(--fs-face,#15171b) calc(100% - 5.8em));
+  background:linear-gradient(transparent 10%,var(--fs-face,#15171b) calc(100% - 6em));
 }
 .save-grid-pages .save-card strong {
-  justify-self:start; padding:.22em .45em; border-radius:2px;
+  justify-self:start; padding:.2em .38em; border-radius:2px;
   color:var(--fs-key,#fff); background:var(--fs-face,#15171b);
 }
 .save-grid-pages .night-slot-info {
-  align-self:end; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  grid-row:3; align-self:end; min-width:0; overflow-wrap:anywhere;
 }
 .save-grid-pages .night-slot-info small {
-  font-size:clamp(9px,.95cqw,16px); line-height:1.4; overflow:hidden; text-overflow:ellipsis;
+  display:block; color:var(--fs-note,#ccc); font:500 clamp(10px,.96cqw,15px)/1.35 var(--font-mono);
 }
-.save-grid-pages.night-slots [role=status] {
-  position:absolute; inset:auto 0 46%; text-align:center; background:var(--fs-face,#15171b);
-  font-size:inherit; padding:.35em 0; pointer-events:none;
+.save-grid-pages.night-slots .save-card [role=status] {
+  grid-row:2; text-align:left; justify-self:start; background:var(--fs-face,#15171b);
+  font-size:.94em; padding:.15em .38em; overflow-wrap:anywhere; pointer-events:none;
 }
 .save-grid-pages [role=status]:empty { display:none; }
-.save-grid-pages [role=status]:not(.warning) {
-  inset:2.1em auto auto .42cqw; padding:.15em .4em; font-size:.94em;
-}
 .save-grid-pages .night-slot-actions {
-  grid-row:4; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3cqw; min-height:2.1em;
+  display:grid; grid-row:4; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; min-height:2.1em;
 }
 .save-grid-pages .save-card .night-slot-actions .mini-btn {
-  margin:0; padding:.4em 0; font-size:inherit; line-height:1.2;
+  margin:0; padding:.4em 0; font:inherit; line-height:1.2; white-space:nowrap;
+}
+.save-grid-pages .night-slot-actions:has([data-confirm-night],[data-record="confirm"]) {
+  grid-template-columns:minmax(0,1fr) minmax(4.6em,1fr);
 }
 .save-grid-pages .save-card[data-auto] .night-slot-actions button:only-child { grid-column:1/-1; }
-.save-grid-pages nav { grid-column:1/-1; display:flex; justify-content:center; align-items:center; gap:2em; }
-.bag-shell .save-grid-pages nav .mini-btn { margin:0; padding:.4em 1.4em; }
-.save-grid-pages nav button:disabled { cursor:default; opacity:.45; }
+.save-grid-pages nav { grid-column:1/-1; display:flex; justify-content:center; align-items:center; gap:1.4em; }
+.save-grid-pages.night-records nav .mini-btn { margin:0; padding:.4em 1.3em; font:inherit; }
+.save-grid-pages .mini-btn:enabled:hover {
+  background:var(--fs-selected,#393b41); border-color:var(--fs-key,#fff);
+}
+.save-grid-pages .mini-btn:disabled:hover {
+  background:var(--fs-control,#252525); border-color:var(--fs-edge,#fff3);
+}
+.save-grid-pages button:disabled { cursor:default; opacity:.55; }
 @container (width < 890px) {
-  .bag-shell .night-slots.save-grid-pages { width:100%; gap:.48cqw; }
+  :is(.bag-shell,dialog.title-loads) .night-slots.save-grid-pages { width:100%; }
+}
+@container (width < 610px) {
+  :is(.bag-shell,dialog.title-loads) .night-slots.save-grid-pages {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:repeat(5,minmax(132px,1fr)) auto;
+  }
+}
+@container (width < 430px) {
+  .bag-shell .modal-box[data-page="saves"] .modal-header { flex-wrap:wrap; }
+  .bag-shell .modal-box[data-page="saves"] .bag-stats { order:1; }
 }

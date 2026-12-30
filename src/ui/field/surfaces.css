@@ -11,7 +11,8 @@
   :is([data-field-travel="A"],[data-field-travel="C"],[data-field-travel="E"]) #modal-root[data-field-panel="travel"]
 ) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
 :is([data-field-quests="A"],[data-field-quests="C"],[data-field-quests="E"]) #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
-:is([data-field-saves="A"],[data-field-saves="C"],[data-field-saves="E"]) #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
+:is([data-field-saves="A"],[data-field-saves="C"],[data-field-saves="E"]) #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body,
+:is([data-field-saves="A"],[data-field-saves="C"],[data-field-saves="E"]) dialog.title-loads[open] > .modal-box[data-page="saves"] > .modal-body {
   color: var(--fs-text);
   & > .modal-header, & footer { border-color: var(--fs-edge); }
   & :is(.modal-header,.modal-title,.fn-room,.line-dialogue h2,.line-dialogue p,.rail-map div .here) {
@@ -37,7 +38,11 @@
   & .night-records :is(.save-card,.recipe-row) { color: var(--fs-text); }
   & :is(.night-record-note,.night-slot-info small) { color: var(--fs-note); }
   & :is(.night-progress,.night-records strong) { color: var(--fs-key); }
-  & :is(.night-records .recipe-row:first-child,.save-card:focus-within) { border-left-color: var(--fs-key); }
+  & .night-records .recipe-row:first-child { border-left-color: var(--fs-key); }
+  & .save-grid-pages .save-card:is(:focus-within,[data-loadable]:hover) {
+    border-color:var(--fs-key);
+    box-shadow:0 0 8px color-mix(in srgb,var(--fs-key) 38%,transparent);
+  }
   & .night-slots [role="status"] { color: var(--fs-good); }
   & .night-slots [role="status"].warning { color: var(--fs-bad); }
   & .save-card .mini-btn[data-confirm-night] {
@@ -106,7 +111,7 @@
     border-color: var(--fs-key);
     background: var(--fs-selected);
     color: var(--fs-key);
-    box-shadow: inset 3px 0 var(--fs-key);
+    box-shadow: var(--save-hover, inset 3px 0 var(--fs-key));
   }
   & :is(.passcode-input,button):focus-visible {
     outline: 2px solid var(--fs-key);
@@ -130,7 +135,8 @@
   [data-field-travel="A"] #modal-root[data-field-panel="travel"]
 ) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
 [data-field-quests="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
-[data-field-saves="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
+[data-field-saves="A"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body,
+[data-field-saves="A"] dialog.title-loads[open] > .modal-box[data-page="saves"] > .modal-body {
   --fs-text: #2e241b;
   --fs-note: #50402c;
   --fs-key: #812e16;
@@ -193,7 +199,8 @@
   [data-field-travel="C"] #modal-root[data-field-panel="travel"]
 ) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
 [data-field-quests="C"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
-[data-field-saves="C"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
+[data-field-saves="C"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body,
+[data-field-saves="C"] dialog.title-loads[open] > .modal-box[data-page="saves"] > .modal-body {
   --fs-text: #fff4d1;
   --fs-note: #dae0c4;
   --fs-key: #ffd484;
@@ -264,7 +271,8 @@
   [data-field-travel="E"] #modal-root[data-field-panel="travel"]
 ) > .modal-backdrop:not(.field-pause,.journey-pause,.bag-shell,[data-pause-saves]) > .modal-box:not([data-page],:has(.modal-tabs,#btn-pause-resume)),
 [data-field-quests="E"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="quests"] > .modal-body,
-[data-field-saves="E"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body {
+[data-field-saves="E"] #modal-root > .bag-shell:not(.field-pause) > .modal-box[data-page="saves"] > .modal-body,
+[data-field-saves="E"] dialog.title-loads[open] > .modal-box[data-page="saves"] > .modal-body {
   --fs-text: #f2fcff;
   --fs-note: #bfd4dd;
   --fs-key: #a9efdd;

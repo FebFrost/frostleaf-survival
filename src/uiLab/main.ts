@@ -137,7 +137,7 @@ function swatches(){
 function actions(){
   const hint=v.area===8&&issue('weapon')==='新版重选'?'旧选 '+applied.weapon+' · 点击勾选按钮确认新版，或改选。':
     v.area===3?'入口为 Esc → 设置，标题设置保持原样。':
-    v.area===12?'仅死亡原因牌，准星与血条不变。':v.area===14?'仅任务或存档详情，物品页不变。':
+    v.area===12?'仅死亡原因牌，准星与血条不变。':v.area===14?'任务日志独立采纳，标题读档与游戏内存档共用外观。':
     v.area===10?'获得和消耗共用收支栏。':extra()?'示意图供参考，采纳作用于对应游戏部件。':'场景和状态仅供预览。';
   return `<p>${hint}</p>
     <a href="./first-night.html${fieldTrial(shownPlan())}" target="_blank" rel="noopener">临时试玩当前预览 ${icon('open')}</a>

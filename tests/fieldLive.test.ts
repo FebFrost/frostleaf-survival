@@ -227,6 +227,26 @@ it.each(['base','A','C','E'] as const)('paints every live lower HUD and record s
   expect(localStorage.setItem).not.toHaveBeenCalled();
 });
 
+it('uses only the saves choice for the inert title load preview and restores the game preview',()=>{
+  const {host,markup,append}=fixture();
+  const view={area:14,skin:'base',scene:1,state:4} as const;
+  for(const saves of ['base','A','C','E'] as const){
+    paint(host,view,{...DEFAULT_FIELD_PLAN,saves});
+    expect(markup()).toContain(recordPreview(4));
+    expect(markup()).toContain('bg_outpost.png');
+    expect(markup()).not.toMatch(/id="(?:title|hud|modal)-root"|bag-shell|night-thermo/);
+    expect(markup().includes('data-field-saves=')).toBe(saves!=='base');
+    if(saves!=='base') expect(markup()).toContain('data-field-saves="'+saves+'"');
+    expect(markup()).toContain('data-field-quests="A"');
+  }
+  paint(host,{...view,state:1},DEFAULT_FIELD_PLAN);
+  expect(markup()).not.toContain('title-loads');
+  expect(markup()).toContain(recordPreview(1));
+  expect(append).not.toHaveBeenCalled();
+  expect(localStorage.getItem).not.toHaveBeenCalled();
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
+
 it('keeps the release record pair separate from local choices and the base comparison',()=>{
   const current=fixture(), reference=fixture();
   for(const state of [0,1,2,3]){

@@ -7,6 +7,7 @@ export interface SaveCard {
   slot:string|number;
   title:string;
   auto?:boolean;
+  readOnly?:boolean;
   zoneName?:string;
   savedAt?:string;
   seed?:number;
@@ -28,10 +29,10 @@ function card(c:SaveCard) {
   const zone = escape(c.zoneName || (c.savedAt ? '未知地点' : '— 空 —'));
   const slot = escape(c.slot);
   const stamp = escape(c.savedAt ?? '');
-  return `<div class="save-card" data-night-slot="${slot}"${c.auto?' data-auto':''}>
+  return `<div class="save-card" data-night-slot="${slot}"${c.auto?' data-auto':''}${c.readOnly && c.zoneName?' data-loadable':''}>
     <div class="save-image" aria-hidden="true">${cover
       ? `<img src="${cover}" alt="">`
-      : c.savedAt || c.zoneName ? '<span>无封面</span>' : c.auto ? '<span>只读</span>' : '<span>＋</span>'}</div>
+      : c.savedAt || c.zoneName || c.readOnly ? '' : c.auto ? '<span>只读</span>' : '<span>＋</span>'}</div>
     <strong>${escape(c.title)}</strong>
     <div class="night-slot-info" title="${zone}　${stamp}${Number.isInteger(c.seed)?'　#'+c.seed:''}">${zone}<small>${stamp}</small></div>
     <span role="status" class="${c.warning?'warning':''}">${escape(c.message ?? '')}</span>

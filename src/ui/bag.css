@@ -271,9 +271,9 @@
 .bag-shell .night-slots .save-card {
   display:grid; align-items:center; gap:1cqw;
   grid-template-columns:14% 34% 1fr auto;
-  padding:.7cqw 1.5cqw; border-left:3px solid #ffffff50;
+  padding:.7cqw 1.5cqw;
 }
-.bag-shell .night-slots .save-card:focus-within { border-left-color:var(--signal-red) }
+.bag-shell .night-slots .save-card:focus-within { border-color:var(--fs-key,#ffffffab) }
 .night-slot-info small { display:block; color:#bbb; font:500 max(10px,1.08cqw)/1.5 var(--font-mono) }
 .night-slots [role=status] { text-align:right; font-size:max(11px,1.14cqw) }
 .night-slots .warning { color:#ff8690 }
@@ -284,7 +284,7 @@
   align-self:flex-start; background:#252525; color:#fff; font:inherit;
   padding:.36em 1.4em; margin-top:.45em;
 }
-.bag-shell .night-records .mini-btn:is(:hover,:focus-visible) {
+.bag-shell .night-records:not(.save-grid-pages) .mini-btn:is(:hover,:focus-visible) {
   outline:1px solid var(--signal-red-bright); background:#373737;
 }
 .bag-shell .night-slot-actions .mini-btn { padding:.48em .2em; margin:0; white-space:nowrap }

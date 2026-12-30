@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 import bagCSS from '../ui/bag.css?inline';
 import questCSS from '../ui/questLog.css?inline';
+import titleCSS from '../ui/titleLoads.css?inline';
+import { renderTitleLoadPanel } from '../ui/titleLoadPanel';
 import { bagPanel } from '../ui/bag';
 import { questRecords } from '../firstNight/questLog';
 import { saveRecords } from '../firstNight/nightBag';
@@ -11,29 +13,34 @@ import type { SaveSlotSummary } from '../core/save';
 import { CONFIG } from '../data/config';
 import { ZONE_DEFS } from '../data/zones';
 
-export const recordStyles = bagCSS;
+// Native ::backdrop exists only in the top layer. Preview the same paint
+// on a sibling so this non-modal dialog stays inside the scaled frame.
+export const recordStyles = [bagCSS,titleCSS.replace('dialog.title-loads::backdrop','.sample-load-backdrop')].join('\n');
 export const recordComponentStyles = [questCSS,saveGridStyles].join('\n');
 
 // Local art only. Keep empty and occupied slots next to each other so the
 // preview also exercises fallbacks on a partially filled page.
-const nightSamples = new Map([
+const nightSamples = new Map<string,{zoneName:string;cover?:string;savedAt:string}>([
   ['auto', {zoneName:'末班货台',cover:ZONE_DEFS.white_yard.background,savedAt:'2026/12/27 22:40:10'}],
   ['manual', {zoneName:'守林人木屋',cover:'./assets/firstNight/cabin_room_v2.png',savedAt:'2026/12/27 21:36:40'}],
   ['manual2', {zoneName:'树林',cover:'./assets/firstNight/woods.png',savedAt:'2026/12/27 21:47:03'}],
   ['manual5', {zoneName:'伐木场',cover:'./assets/firstNight/lumberyard.png',savedAt:'2026/12/27 22:06:32'}],
   ['manual6', {zoneName:'白桦村道',cover:ZONE_DEFS.desolate_highway.background,savedAt:'2026/12/27 22:18:51'}],
+  ['manual8', {zoneName:'雪地救护站',savedAt:'2026/12/27 22:27:12'}],
 ]);
+
+const nightCovers = new Map<string,string>();
+for(const [slot,info] of nightSamples) if(info.cover) nightCovers.set(slot,info.cover);
 
 function sampleInfo(slot:string) {
   const entry=nightSamples.get(slot);
-  if(slot==='manual8') return {zoneName:'雪地救护站',savedAt:'2026/12/27 22:27:12',seed:1217};
   return entry ? {zoneName:entry.zoneName,savedAt:entry.savedAt,seed:1217} : null;
 }
 
 // The live grid accepts bounded raster data from saves only. Give just the
 // inert preview's empty image wells a trusted project asset, keyed by slot.
 function withSampleArt(html:string, covers:ReadonlyMap<string,string>) {
-  return html.replace(/(data-night-slot="([^"]+)"[^>]*>\s*<div class="save-image" aria-hidden="true">)<span>无封面<\/span>/g,
+  return html.replace(/(data-night-slot="([^"]+)"[^>]*>\s*<div class="save-image"[^>]*>)(?=<\/div>)/g,
     (match, start, slot) => {
       const asset = covers.get(slot);
       return asset && /^\.\/assets\/[\w./-]+$/.test(asset) ? start+'<img src="'+asset+'" alt="">' : match;
@@ -61,13 +68,18 @@ function prototypeRecords() {
 }
 
 export function recordPreview(state:number):string {
+  if (state===4) {
+    const slots = [...nightSamples.keys()].map(slot=>({slot,...sampleInfo(slot)!}));
+    const panel = renderTitleLoadPanel({mode:'night',page:0,slots,allowPrototype:true});
+    return `<dialog class="title-loads" open inert aria-hidden="true">${withSampleArt(panel,nightCovers)}</dialog>`;
+  }
   const classic = state===2;
   const body = state===0 ? questRecords({
     flags:{got_food:true,got_medicine:true,got_coat:true},stage:'survive',finished:false,
     detail:'走到床边 · [E] 休息至清晨',zone:'守林人木屋',home:'守林人木屋',objective:'到床边休息至清晨',
   }) : classic ? prototypeRecords() : withSampleArt(
     saveRecords(sampleInfo,'manual',state===3?'manual':undefined),
-    new Map([...nightSamples].map(([slot,info])=>[slot,info.cover])),
+    nightCovers,
   );
   const stats=[{icon:'heart',value:'86/100'},classic?{icon:'shield',value:'15%'}:{icon:'food',value:'72'}];
   return `<div class="modal-backdrop bag-shell" inert aria-hidden="true">${bagPanel(state===0?'quests':'saves',stats,body,!classic)}</div>`;

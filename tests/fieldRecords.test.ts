@@ -13,11 +13,18 @@ it('keeps grid layout after bag defaults and uses only existing artwork',async()
   const source=(path:string):string=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
   expect(source('uiLab/live.ts')).toMatch(/recordStyles,\s*fieldCSS,\s*recordComponentStyles/);
   expect(source('uiLab/records.ts')).toContain('questLog.css?inline');
+  expect(source('uiLab/records.ts')).toContain('titleLoads.css?inline');
+  expect(source('uiLab/records.ts')).not.toContain('无封面');
   expect(source('uiLab/records.ts')).toContain('[questCSS,saveGridStyles]');
   const grid=source('ui/saveGrid.css');
+  expect(grid).toContain(':is(.bag-shell,dialog.title-loads) .night-slots.save-grid-pages');
+  const surfaces=source('ui/field/surfaces.css');
+  for(const skin of ['A','C','E']){
+    expect(surfaces).toContain('[data-field-saves="'+skin+'"] dialog.title-loads[open] > .modal-box[data-page="saves"] > .modal-body');
+  }
   expect(grid).toMatch(/grid-template-columns:\s*repeat\(5,/);
   expect(grid).toMatch(/grid-template-rows:\s*repeat\(2,/);
-  for (const state of [0,1,2,3]) {
+  for (const state of [0,1,2,3,4]) {
     const images=[...recordPreview(state).matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)];
     expect(images.length).toBeGreaterThan(0);
     for(const [,path] of images){
@@ -58,7 +65,7 @@ it('renders only inert fixture data for all four record states',()=>{
     expect(html).toContain('— 空 —');
     expect(html.match(/<img src="\.\/assets\//g)).toHaveLength(5);
   }
-  expect(night).toContain('无封面');
+  expect(night).not.toContain('无封面');
   expect(night).toContain('data-load-night="auto"');
   expect(night).not.toContain('data-save-night="auto"');
   expect(classic).toContain('data-record="load" data-slot="18"');
@@ -67,6 +74,37 @@ it('renders only inert fixture data for all four record states',()=>{
   expect(classic).not.toContain('data-save-night');
   expect(confirm).toContain('data-confirm-night="manual"');
   expect(confirm).toContain('data-cancel-night="manual"');
+  for (const method of Object.values(storage)) expect(method).not.toHaveBeenCalled();
+});
+
+it('shares the same sample slots with the read-only title panel, including a legacy record',()=>{
+  const storage={getItem:vi.fn(),setItem:vi.fn(),removeItem:vi.fn()};
+  vi.stubGlobal('localStorage',storage);
+  const title=recordPreview(4);
+  expect(title).toContain('<dialog class="title-loads" open inert aria-hidden="true"><div class="modal-box" data-page="saves">');
+  expect(title).toContain('data-mode="prototype"');
+  expect(title).toContain('data-back');
+  expect(title).toContain('class="modal-body title-load-list"');
+  expect(title).toContain('<footer role="status">');
+  expect(title).not.toMatch(/data-(save-night|confirm-night|record)=|onclick=|bag-shell|无封面|undefined/);
+  const buttons=title.match(/<button[^>]* data-slot="[^"]+"[^>]*>读取<\/button>/g) ?? [];
+  expect(buttons).toHaveLength(10);
+  expect(title.match(/data-loadable/g)).toHaveLength(6);
+  expect(buttons.filter(b=>!b.includes('disabled'))).toHaveLength(6);
+  expect(buttons[0]).toContain('data-slot="auto"');
+  expect(buttons[8]).not.toContain('disabled');
+  expect(buttons[3]).toContain('disabled');
+  for(const html of [title,recordPreview(1),recordPreview(3)]){
+    const cards=html.split('data-night-slot="').slice(1);
+    expect(cards).toHaveLength(10);
+    expect(cards[0]).toMatch(/^auto" data-auto/);
+    expect(cards[1]).toContain('cabin_room_v2.png');
+    expect(cards[3]).toContain('— 空 —');
+    expect(cards[8]).toMatch(/^manual8"[^>]*>\s*<div class="save-image" aria-hidden="true"><\/div>/);
+    expect(cards[8]).toContain('雪地救护站');
+    expect(cards[8]).toContain('22:27:12');
+    expect(html.match(/<img src="\.\/assets\//g)).toHaveLength(5);
+  }
   for (const method of Object.values(storage)) expect(method).not.toHaveBeenCalled();
 });
 
@@ -133,7 +171,7 @@ it('pairs the paper texture only with the corresponding A page in mixed plans',a
   const fs=await import(moduleName);
   const css:string=fs.readFileSync(new URL('../src/ui/field/records.css',import.meta.url),'utf8');
   expect(css).toContain("url('/ui-skins/paper.png')");
-  expect(css).not.toMatch(/data-field-skin|data-page="bag"|title-root|title-loads|font-family/);
+  expect(css).not.toMatch(/data-field-skin|data-page="bag"|title-root|title-screen|font-family/);
   const selectors=[...css.matchAll(/\[data-field-(\w+)="A"\] #modal-root .*?\[data-page="(\w+)"\]/g)];
   for(const [quests,saves] of [['A','E'],['C','A'],['A','A'],['base','base']] as const) {
     const attrs=fieldAttributes({...uniformFieldPlan('base'),quests,saves});

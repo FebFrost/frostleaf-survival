@@ -22,6 +22,7 @@ const styles = [base.replace(':root',':host').replaceAll(':hover:not(:disabled)'
     overflow:hidden; font-family:var(--font-ui); color:var(--text-pure); font-size:16px;
     line-height:normal; letter-spacing:normal; text-align:left; }
   .fit #game-stage { width:1280px; height:720px; }
+  .fit .sample-load-backdrop, .fit dialog.title-loads[open] { position:absolute; inset:0; }
   .fit * { pointer-events:none !important; animation:none !important; transition:none !important; }
   #game-stage > svg { display:block; width:100%; height:100%; }
   /* Keep the full 510px notification column in both side crops. */
@@ -79,6 +80,18 @@ function sceneArt(scene:number,state:number,highway:boolean) {
 export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number,focus:string,state:number):void {
   const root = host.shadowRoot ?? host.attachShadow({mode:'open'});
   const mode = ['left','right','pause','toast','weapon','temperature','records'].includes(focus) ? focus : 'all';
+  const plan = typeof skin==='string' ? uniformFieldPlan(skin) : skin;
+  const attribute = Object.entries(fieldAttributes(plan)).map(([key,value])=>`${key}="${value}"`).join(' ');
+  if (mode==='records' && state===4) {
+    // Keep this inert dialog inside its preview. No top layer, focus or title controller.
+    root.innerHTML = `<style>${styles}</style><div class="frame" inert aria-hidden="true">
+      <div class="fit" ${attribute} data-focus="records">
+        <div id="game-stage"><svg viewBox="0 0 1280 720">${renderScene(3,'live-title-')}</svg>
+          <div class="sample-load-backdrop"></div>${recordPreview(state)}
+        </div>
+      </div></div>`;
+    return;
+  }
   const selection = [0,1,2,3].includes(state) ? state : 0;
   const bottom = mode==='weapon' || mode==='temperature';
   const s = mode==='pause' || mode==='records' || bottom ? 0 : selection;
@@ -106,8 +119,6 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
     fn:!rail,stairs,hasCoat:true,coat:true,
     activeCoat:true,muted:danger,keys:{outfit:'V',map:'M'},
   });
-  const plan = typeof skin==='string' ? uniformFieldPlan(skin) : skin;
-  const attribute = Object.entries(fieldAttributes(plan)).map(([key,value])=>`${key}="${value}"`).join(' ');
   root.innerHTML = `<style>${styles}</style><div class="frame" inert aria-hidden="true">
     <div class="fit" ${attribute} data-focus="${mode}">
       <div id="game-stage">

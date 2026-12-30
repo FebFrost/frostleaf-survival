@@ -87,7 +87,7 @@ it('renders weapons, temperature and records with the live original and the thre
       paint(host as unknown as HTMLElement,{area,skin,state,scene:0});
       const frame=shadow.innerHTML.split('</style>').pop()!;
       expect(frame).toContain('data-focus="'+focus+'"');
-      expect(frame).toContain(area===8?'weapon-carousel-stage':area===9?'night-thermo':'bag-shell');
+      expect(frame).toContain(area===8?'weapon-carousel-stage':area===9?'night-thermo':state===4?'title-loads':'bag-shell');
       expect(frame.includes('data-field-skin=')).toBe(skin!=='base');
       expect(host.innerHTML).toBe('');
     }
@@ -101,7 +101,9 @@ it('routes all 25 parts and keeps shared variants on the same part',()=>{
   }
   expect(targets('all',0)).toEqual(['status','task','toast','zone','minimap','quick']);
   expect([0,1,2,3].map(i=>targets(10,i)[0])).toEqual(['cue','items','items','dawn']);
-  expect([0,1,2,3].map(i=>targets(14,i)[0])).toEqual(['quests','saves','saves','saves']);
+  expect(states(14)).toEqual(['任务日志','第一夜存档','原型存档','确认覆盖','标题读档']);
+  expect([0,1,2,3,4].map(i=>targets(14,i)[0])).toEqual(['quests','saves','saves','saves','saves']);
+  expect(start('?type=14&state=4')).toMatchObject({area:14,state:4});
   expect(areaPriority(14,['saves','weapon'])).toBe(0);
   expect(firstState(14,['saves'])).toBe(1);
   expect(firstState(10,['items'])).toBe(1);
@@ -136,6 +138,24 @@ async function page(initialPlan?:string,search=''){
   const frame=(i:number)=>rendered[i].shadow.innerHTML.split('</style>').pop()!;
   return {root,large,notice,click,frame,base,data,setItem,removeItem,sync:()=>sync(),current:()=>rendered[0]};
 }
+
+it('shares the title load adoption with both save pages and leaves quests and player data alone',async()=>{
+  const {click,frame,data,setItem}=await page(undefined,'?type=14&state=4');
+  const original=readFieldPlan();
+  expect(frame(0)).toContain('title-loads');
+  expect(frame(0)).toContain('data-field-saves="C"');
+  expect(setItem).not.toHaveBeenCalled();
+  click('adopt:E');
+  expect(readFieldPlan()).toEqual({...original,saves:'E'});
+  for(const i of [1,2,3,4]){
+    click('state:'+i);
+    expect(frame(0)).toContain('data-field-saves="E"');
+    expect(frame(0)).toContain(i===4?'title-loads':'bag-shell');
+  }
+  click('state:0');
+  expect(frame(0)).toContain('data-field-quests="A"');
+  expect(data.get('frostleaf.first-night.v1.manual')).toBe('player save');
+});
 
 it('reopens the existing plan without accepting a revised weapon or replacing original temperature',async()=>{
   const key='frostleaf.field-skin.v1';

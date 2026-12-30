@@ -1,7 +1,8 @@
 import type { SaveManager } from '../core/save';
 import { CONFIG } from '../data/config';
 import { ZONE_DEFS } from '../data/zones';
-import { NIGHT_MANUAL_SLOTS, type NightSlot } from '../firstNight/contracts';
+import { NIGHT_SLOTS, type NightSlot } from '../firstNight/contracts';
+import { renderTitleLoadPanel, titlePages, titleSlots, type TitleMode, type TitleSlot } from './titleLoadPanel';
 import { nightSaveInfo } from '../firstNight/menuLink';
 import './titleLoads.css';
 
@@ -14,13 +15,13 @@ export interface TitleLoads {
 // Check the structures the v2 loader needs before it resets the running world.
 export function prototypeInfo(manager:SaveManager, slot:number) {
   const data = manager.load(slot);
-  if (!data || !Object.hasOwn(ZONE_DEFS,data.zoneId)) return null;
+  if (!data || !data.player || !data.inventory || !Object.hasOwn(ZONE_DEFS,data.zoneId)) return null;
   const {player:p,inventory,zones} = data;
   if (![data.dayCount,data.dayNightCycle,p.x,p.z ?? p.y,p.alt ?? 0,p.hp,p.maxHp,p.xp,p.level].every(Number.isFinite)
     || ![1,2,3,4].includes(p.weaponSlot) || !p.mags || !Array.isArray(inventory.slots)
     || !Array.isArray(inventory.armor) || !zones?.[data.zoneId]
     || !Object.entries(zones).every(([id,z])=>!Object.hasOwn(Object.prototype,id) && z && typeof z === 'object')) return null;
-  return {slot,zoneName:ZONE_DEFS[data.zoneId].name,
+  return {slot,zoneName:ZONE_DEFS[data.zoneId].name,cover:data.cover,
     savedAt:typeof data.savedAt === 'string' ? data.savedAt : '时间未知'};
 }
 
@@ -32,87 +33,106 @@ export function openTitleLoads(options:TitleLoads, trigger:HTMLElement) {
     event.stopPropagation();
   };
   dialog.setAttribute('aria-label','读取存档');
-  dialog.innerHTML = `
-    <header><h2>读取存档</h2><button type="button" data-back>返回标题 <kbd>Esc</kbd></button></header>
-    <nav aria-label="旅程"></nav>
-    <div class="title-load-list"></div>
-    <footer role="status"></footer>`;
-  const nav = dialog.querySelector('nav')!;
-  const list = dialog.querySelector<HTMLElement>('.title-load-list')!;
-  const status = dialog.querySelector('footer')!;
-  const back = dialog.querySelector<HTMLButtonElement>('[data-back]')!;
   const classic = options.prototype;
+  let mode:TitleMode = 'night', page = 0;
+  let buttons:HTMLButtonElement[] = [];
+  let tabs:HTMLButtonElement[] = [];
   function close() {
     dialog.close();
     dialog.remove();
     if (trigger.isConnected) trigger.focus();
   }
-  function row(slot:NightSlot|number,label:string,info:{zoneName:string;savedAt:string}|null,load:()=>boolean) {
-    const button = document.createElement('button');
-    button.dataset.slot = String(slot);
-    button.disabled = !info;
-    const destination = info ? (typeof info.zoneName === 'string' ? info.zoneName : '未知地点') : '空槽或存档不可用';
-    for (const value of [label,destination,info?.savedAt ?? '']) {
-      const span = document.createElement('span');
-      span.textContent = value;
-      button.append(span);
+  function load(slot:TitleSlot['slot'],button:HTMLButtonElement) {
+    if (button.disabled || !dialog.isConnected || !buttons.includes(button)) return;
+    try {
+      const night = NIGHT_SLOTS.find(id=>id===slot);
+      const loaded = mode==='night'
+        ? night && options.nightInfo(night) && options.loadNight(night)
+        : classic && typeof slot==='number' && prototypeInfo(classic.manager,slot) && classic.load(slot);
+      if (loaded) return close();
+    } catch { /* A listed save may have disappeared or become invalid. */ }
+    dialog.querySelector('footer')!.textContent = '读取失败，请重试或选择其他存档。';
+    button.focus();
+  }
+  function display() {
+    const slots:TitleSlot[] = [];
+    for (const slot of titleSlots(mode,page)) {
+      if (slot==='unused') continue;
+      const data = typeof slot==='number'
+        ? classic && prototypeInfo(classic.manager,slot)
+        : options.nightInfo(slot);
+      if (data) slots.push({...data,slot});
     }
-    button.onclick = () => {
-      if (button.disabled) return;
-      try {
-        if (load()) { close(); return; }
-      } catch { /* The save may have changed since the list opened. */ }
-      status.textContent = '读取失败，请选择其他存档。';
+    dialog.innerHTML = renderTitleLoadPanel({mode,page,slots,allowPrototype:!!classic});
+    dialog.querySelector<HTMLButtonElement>('[data-back]')!.onclick = close;
+    tabs = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-mode]'));
+    for (const tab of tabs) tab.onclick = () => {
+      mode = classic && tab.dataset.mode==='prototype' ? 'prototype' : 'night';
+      page = 0;
+      display();
+      focusTab();
     };
-    list.append(button);
-  }
-  function display(night:boolean) {
-    list.replaceChildren();
-    for (const button of nav.querySelectorAll('button'))
-      button.setAttribute('aria-pressed',String((button.dataset.mode === 'night') === night));
-    if (night) {
-      for (const slot of ['auto',...NIGHT_MANUAL_SLOTS] as const) {
-        const entry = options.nightInfo(slot);
-        const label = slot === 'auto' ? '自动存档' : '手动存档 '+(NIGHT_MANUAL_SLOTS.indexOf(slot)+1);
-        row(slot,label,entry,()=>!!options.nightInfo(slot) && options.loadNight(slot));
-      }
-    } else if (classic) {
-      for (let slot=1;slot<=CONFIG.MAX_SAVE_SLOTS;slot++) {
-        const info = prototypeInfo(classic.manager,slot);
-        const label = slot === CONFIG.MAX_SAVE_SLOTS ? '自动存档 #'+slot : '槽位 #'+slot;
-        row(slot,label,info,()=>classic.load(slot));
-      }
+    for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-save-page]'))
+      b.onclick = ()=>turn(b.dataset.savePage==='next'?1:-1);
+    buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-slot]'));
+    for (const button of buttons) {
+      const data = slots.find(s=>String(s.slot)===button.dataset.slot);
+      if (!data || button.disabled) continue;
+      // The native button's click bubbles here too, so it can never load twice.
+      button.closest<HTMLElement>('[data-loadable]')!.onclick = () => load(data.slot,button);
     }
-    list.scrollTop = 0;
-    status.textContent = list.querySelector('button:enabled') ? '选择存档继续旅程' : '暂无可读取的存档';
   }
-  function mode(id:string,name:string) {
-    const button = document.createElement('button');
-    button.textContent = name;
-    button.dataset.mode = id;
-    button.onclick = ()=>display(id==='night');
-    nav.append(button);
+  function focusTab() {
+    tabs.find(t=>t.dataset.mode===mode)?.focus();
   }
-  mode('night','第一夜');
-  if (classic) mode('prototype','原型旅程 · 白线');
-  display(true);
-  back.onclick = close;
+  function turn(step:number) {
+    if (page+step<0 || page+step>=titlePages(mode)) return;
+    page += step;
+    display();
+    const first = buttons.find(b=>!b.disabled);
+    if (first) first.focus();
+    else focusTab();
+  }
   dialog.oncancel = event => { event.preventDefault(); close(); };
+  dialog.onkeyup = event => event.stopPropagation();
   dialog.onkeydown = event => {
     event.stopPropagation();
-    if (event.key === 'Escape') {
+    const key = event.key;
+    if (key==='Escape') { event.preventDefault(); return close(); }
+    if (key==='PageDown' || key==='PageUp') {
       event.preventDefault();
-      close();
+      if (!event.repeat) turn(key==='PageDown'?1:-1);
+      return;
     }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('button:enabled'));
-      const i = buttons.findIndex(b=>b === document.activeElement);
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      buttons[i < 0 ? (step > 0 ? 0 : buttons.length-1) : (i+step+buttons.length)%buttons.length]?.focus();
+    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(key)) return;
+    event.preventDefault();
+    const active = document.activeElement as HTMLButtonElement;
+    const horizontal = key==='ArrowRight' || key==='ArrowLeft';
+    const step = key==='ArrowRight' || key==='ArrowDown' ? 1 : -1;
+    if (horizontal && tabs.includes(active)) {
+      tabs[(tabs.indexOf(active)+step+tabs.length)%tabs.length].focus();
+      return;
     }
+    const enabled = buttons.filter(b=>!b.disabled);
+    if (!enabled.length) return;
+    const i = buttons.indexOf(active);
+    if (key==='Home' || key==='End' || i<0) {
+      enabled[key==='Home'||step>0?0:enabled.length-1].focus();
+      return;
+    }
+    if (!horizontal) {
+      const grid = dialog.querySelector('.save-grid-pages');
+      const tracks = grid && typeof getComputedStyle==='function'
+        ? getComputedStyle(grid).gridTemplateColumns.trim() : '';
+      const columns = tracks && tracks!=='none' ? tracks.split(/\s+/).length : 5;
+      for (let j=i+columns*step; j>=0 && j<buttons.length; j+=columns*step) {
+        if (!buttons[j].disabled) return buttons[j].focus();
+      }
+    }
+    enabled[(enabled.indexOf(active)+step+enabled.length)%enabled.length].focus();
   };
+  display();
   document.body.append(dialog);
   dialog.showModal();
-  nav.querySelector('button')!.focus();
+  focusTab();
 }

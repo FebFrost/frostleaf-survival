@@ -6,6 +6,7 @@ import { NIGHT_ITEM_NAMES as names } from './pickupReceipt';
 import { NIGHT_MANUAL_SLOTS, NIGHT_SLOTS, type NightManualSlot, type NightSlot } from './contracts';
 import { createNightQuestPage, hasUnreadNightQuests } from './questLog';
 import { renderSaveGrid } from '../ui/saveGrid';
+import { pageSize, pages, pageSlots } from './savePages';
 import { FOOD_HEAL } from './survival';
 import type { FirstNightWorld } from './world';
 import { acknowledgeItem } from './unreadItems';
@@ -78,12 +79,6 @@ export function nightBag(w: FirstNightWorld): BagModel {
     portrait: `<img src="./assets/characters/frostleaf_v2/${w.getActiveSkin()}/idle/idle_0.png" alt="霜叶">`,
     status: [held ? names[held] : '徒手', n.coat && names.coat].filter(Boolean).join(' · '),
   };
-}
-
-const pageSize = 9;
-const pages = Math.ceil(NIGHT_MANUAL_SLOTS.length/pageSize);
-function pageSlots(page:number):NightSlot[] {
-  return ['auto',...NIGHT_MANUAL_SLOTS.slice(page*pageSize,(page+1)*pageSize)];
 }
 
 export function saveRecords(info:FirstNightWorld['saveInfo'], focus:NightSlot, pending?:NightManualSlot,
