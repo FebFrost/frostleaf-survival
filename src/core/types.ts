@@ -386,6 +386,8 @@ export interface GameEvent {
 }
 
 export interface SaveSlotPayload {
+  cover?: string;
+  unreadQuestIds?: string[];
   heatRoute?: 'carriage' | 'shelters';
   version: number;
   savedAt: string;

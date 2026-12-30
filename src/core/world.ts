@@ -1,3 +1,4 @@
+import { captureSaveCover } from '../engine/saveCover';
 import { markNewItem } from '../firstNight/unreadItems';
 import { isNightItem, itemReceipt } from '../firstNight/pickupReceipt';
 import { AMMO_NAMES, equippedGear, equippedId, FISTS, NIGHT_WEAPONS, nightCombat, nightTrigger, PUNCH_CONTACT, slideOnTimber, switchNightWeapon, traceDisk } from '../firstNight/combat';
@@ -121,6 +122,7 @@ export class GameWorld {
 
   pendingBreaches: PendingBreach[] = [];
   quests: Record<string, QuestProgress> = {};
+  readonly unreadQuestIds = new Set<string>();
   rail = new WhiteLine(this);
   discoveredCodes: Record<string, string> = {};
   killCounts: Record<string, number> = {};
@@ -297,6 +299,7 @@ export class GameWorld {
     this.lootReceipt = undefined;
     this.rail = new WhiteLine(this);
     this.quests = {};
+    this.unreadQuestIds.clear();
     this.player = this.createInitialPlayer();
     this.currentZoneId = 'base_exterior';
     this.zoneRuntimes = {};
@@ -349,6 +352,9 @@ export class GameWorld {
   }
 
   emit(type: GameEvent['type'], payload?: Record<string, unknown>): void {
+    if (type === 'quest_received' && typeof payload?.questId === 'string' && this.quests[payload.questId]) {
+      this.unreadQuestIds.add(payload.questId);
+    }
     this.events.push({ type, payload });
   }
 
@@ -460,7 +466,13 @@ export class GameWorld {
     const zone = this.getZone(zoneId);
     this.currentZoneId = zone.id;
     this.lootReceipt = undefined;
-    if (this.prototypeCampaign) this.rail.enter(zone.id);
+    if (this.prototypeCampaign) {
+      // The optional roll call opens without a second notification.
+      const roll = this.quests.white_roll;
+      const locked = roll?.status === 'available';
+      this.rail.enter(zone.id);
+      if (locked && this.quests.white_roll.status === 'active') this.unreadQuestIds.add('white_roll');
+    }
     this.projectiles = [];
     this.player.x = Math.max(40, Math.min(zone.width - 40, spawnX));
     const zVal = spawnZ ?? zone.floorY;
@@ -606,7 +618,6 @@ export class GameWorld {
     if (this.autoSaveTimer >= CONFIG.AUTO_SAVE_INTERVAL) {
       this.autoSaveTimer = 0;
       this.saveToSlot(CONFIG.MAX_SAVE_SLOTS);
-      this.emit('toast', { text: '已自动存档（槽位 18）' });
     }
 
     // Day/night clock advances outdoors only (per init.md)
@@ -2433,6 +2444,7 @@ export class GameWorld {
       inventory: this.inventory.serialize(),
       zones,
       quests: JSON.parse(JSON.stringify(this.quests)),
+      unreadQuestIds: [...this.unreadQuestIds],
       heatRoute: this.rail.route,
       discoveredCodes: { ...this.discoveredCodes },
       killCounts: { ...this.killCounts },
@@ -2440,10 +2452,13 @@ export class GameWorld {
   }
 
   saveToSlot(slot: number): boolean {
-    const ok = this.saveManager.save(slot, this.captureSave());
+    const ok = this.saveManager.save(slot, { ...this.captureSave(), cover: captureSaveCover(this) });
     if (ok) {
       this.emit('sfx', { name: 'pickup', volume: 0.4 });
-      this.emit('toast', { text: `已保存进度至槽位 #${slot}` });
+      const text = slot === CONFIG.MAX_SAVE_SLOTS ? '已自动存档（槽位 18）' : `已保存进度至槽位 #${slot}`;
+      this.emit('toast', { text });
+    } else {
+      this.emit('toast', { text: '存档失败，请检查可用空间' });
     }
     return ok;
   }
@@ -2471,6 +2486,10 @@ export class GameWorld {
     this.inventory.deserialize(data.inventory);
     // Older version 2 saves have no railway contracts. Keep their new defaults.
     this.quests = { ...this.quests, ...data.quests };
+    this.unreadQuestIds.clear();
+    if (Array.isArray(data.unreadQuestIds)) {
+      for (const q of QUEST_DEFS) if (data.unreadQuestIds.includes(q.id)) this.unreadQuestIds.add(q.id);
+    }
     if (data.heatRoute === 'carriage' || data.heatRoute === 'shelters') this.rail.route = data.heatRoute;
     this.events = [];
     this.discoveredCodes = data.discoveredCodes ?? {};

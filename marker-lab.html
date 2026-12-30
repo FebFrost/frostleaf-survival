@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>霜叶 · 物资亮点对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#10191e;color:#eef3ed;font:15px/1.55 system-ui,sans-serif;max-width:1360px;padding:24px}
+header,nav,.tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:18px}
+small,a,output{color:#a6d3ce}small{letter-spacing:.17em}
+p{color:#acc1c8}nav{padding:16px 0}label,button{cursor:pointer}
+button{font:inherit;color:#fff;background:#20343e;border:1px solid #54717c;padding:7px 14px;border-radius:4px}
+button:hover,button:focus-visible{border-color:#ffcf79}
+button[aria-pressed=true]{background:#ffcf79;color:#152631;border-color:transparent}
+input{accent-color:#ffcf79}
+main{position:relative}canvas{position:absolute;inset:0;pointer-events:none}
+section{display:grid;grid-template-columns:174px 2fr 1fr;align-items:center;gap:12px;border-top:1px solid #364750;padding:12px 0}
+aside p{margin:8px 0 16px;font-size:14px}
+figure{margin:0;min-width:0}
+.view{aspect-ratio:512/240;background:#071015}
+figcaption{font-size:13px;margin-bottom:5px;color:#a6bbc3}
+@media(max-width:850px){
+ body{padding:14px}section{grid-template-columns:2fr 1fr}
+ aside{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ aside p{margin:0}aside button{margin-left:auto}
+}
+@media(max-width:540px){section{display:block}aside{margin-bottom:12px}aside p{order:3;width:100%}figure+figure{width:50%;margin:8px auto}}
+</style>
+</head>
+<body>
+<header><div><small>FROSTLEAF　/　第一夜</small><h1>物资亮点对照</h1></div><a href="./first-night.html" target="_blank" rel="noopener">新标签打开第一夜 ↗</a></header>
+<p>同一间护林屋，同步比较两种窗口大小。为对照增放一捆木材与一份口粮。画面按可用空间等比缩放。</p>
+<nav><div class="tools">
+<button id="pause">暂停对比</button>
+<label><input type="checkbox" id="home"> 已设家</label>
+<label><input type="checkbox" id="still"> 减少动态</label>
+</div><output id="status" aria-live="polite">载入场景中…</output></nav>
+<main></main>
+<script type="module" src="./src/markerLab.ts"></script>
+</body></html>

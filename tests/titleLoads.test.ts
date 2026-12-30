@@ -20,6 +20,7 @@ class Control {
   textContent = '';
   html = '';
   onclick?:()=>void;
+  oncontextmenu?:(event:Event)=>void;
   onkeydown?:(event:Partial<KeyboardEvent>)=>void;
   set innerHTML(html:string) {
     this.html = html;
@@ -77,6 +78,23 @@ function setup(night:boolean) {
   return {world,storage,title,mount,open};
 }
 
+it.each([true,false])('suppresses context menus only within the title load dialog (%s)',night=>{
+  const {title,mount,open,storage}=setup(night);
+  const write=vi.spyOn(storage,'setItem');
+  const hud=mount(), dialog=open();
+  const event=new Event('contextmenu',{bubbles:true,cancelable:true});
+  dialog.oncontextmenu?.(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(event.cancelBubble).toBe(true);
+  expect(document.body.oncontextmenu).toBeUndefined();
+  expect(title.oncontextmenu).toBeUndefined();
+  expect(dialog.isConnected).toBe(true);
+  expect(hud.onStartGame).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+  dialog.key('Escape');
+  expect(document.activeElement).toBe(title.querySelector('#btn-title-load'));
+});
+
 it.each([true,false])('empty and broken slots stay read-only, Esc and back restore focus (%s)',night=>{
   const {world,storage,title,mount,open}=setup(night);
   storage.setItem('frostleaf.first-night.v1.manual','{');
@@ -114,7 +132,7 @@ it.each(NIGHT_SLOTS)('loads the exact night slot %s even with a newer save',slot
   const hud=mount(), dialog=open();
   expect(dialog.querySelector('nav').children).toHaveLength(1);
   dialog.key('ArrowDown');
-  expect(document.activeElement).toBe(dialog.row('manual'));
+  expect(document.activeElement).toBe(dialog.row(slot==='auto'?'auto':'manual'));
   const button=dialog.row(slot);
   expect(button.children[1].textContent).toBe(w.getZone().name);
   expect(button.children[2].textContent).toBeTruthy();
@@ -163,7 +181,7 @@ it.each([true,false])('one-click continue stays in its own mode (%s)',night=>{
   w.startNew(1217);
   w.saveManual();
   w.startNew(222);
-  w.saveManual('manual3');
+  w.saveManual('manual18');
   w.startNew(333);
   if (!night) {
     world.enterZoneImmediate('white_yard',178,566);

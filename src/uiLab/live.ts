@@ -7,7 +7,7 @@ import {
   fieldLeft, fieldRight, healthSilhouette, iconCSS, miniTile,
   objectiveCard, questNotification, pausePanel, toastItem,
 } from '../ui/field/fragments';
-import { recordPreview, recordStyles } from './records';
+import { recordPreview, recordStyles, recordComponentStyles } from './records';
 import { previewWeaponDock } from '../ui/field/weaponDock';
 import { renderScene } from './scenes';
 import { temperatureGauge, updateTemperature } from '../firstNight/hudExtras';
@@ -15,7 +15,7 @@ import { createSurvival } from '../firstNight/survival';
 import { ZONE_DEFS, ZONE_LIST } from '../data/zones';
 
 // Resolve the game's :root variables locally, without styling the lab itself.
-const styles = [base.replace(':root',':host').replaceAll(':hover:not(:disabled)',':is(:hover,.is-selected):not(:disabled)'),extras,effects,recordStyles,fieldCSS,iconCSS,`
+const styles = [base.replace(':root',':host').replaceAll(':hover:not(:disabled)',':is(:hover,.is-selected):not(:disabled)'),extras,effects,recordStyles,fieldCSS,recordComponentStyles,iconCSS,`
   .frame { position:absolute; inset:0; overflow:hidden; container-type:size; pointer-events:none; }
   .fit { width:1280px; height:720px; position:absolute; left:50%; top:50%;
     transform:translate(-50%,-50%) scale(min(tan(atan2(100cqw,1280px)),tan(atan2(100cqh,720px))));

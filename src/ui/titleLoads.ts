@@ -1,7 +1,7 @@
 import type { SaveManager } from '../core/save';
 import { CONFIG } from '../data/config';
 import { ZONE_DEFS } from '../data/zones';
-import { NIGHT_SLOTS, type NightSlot } from '../firstNight/contracts';
+import { NIGHT_MANUAL_SLOTS, type NightSlot } from '../firstNight/contracts';
 import { nightSaveInfo } from '../firstNight/menuLink';
 import './titleLoads.css';
 
@@ -27,6 +27,10 @@ export function prototypeInfo(manager:SaveManager, slot:number) {
 export function openTitleLoads(options:TitleLoads, trigger:HTMLElement) {
   const dialog = document.createElement('dialog');
   dialog.className = 'title-loads';
+  dialog.oncontextmenu = event => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
   dialog.setAttribute('aria-label','读取存档');
   dialog.innerHTML = `
     <header><h2>读取存档</h2><button type="button" data-back>返回标题 <kbd>Esc</kbd></button></header>
@@ -67,9 +71,9 @@ export function openTitleLoads(options:TitleLoads, trigger:HTMLElement) {
     for (const button of nav.querySelectorAll('button'))
       button.setAttribute('aria-pressed',String((button.dataset.mode === 'night') === night));
     if (night) {
-      for (const slot of NIGHT_SLOTS) {
+      for (const slot of ['auto',...NIGHT_MANUAL_SLOTS] as const) {
         const entry = options.nightInfo(slot);
-        const label = slot === 'auto' ? '自动存档' : '手动存档 '+(NIGHT_SLOTS.indexOf(slot)+1);
+        const label = slot === 'auto' ? '自动存档' : '手动存档 '+(NIGHT_MANUAL_SLOTS.indexOf(slot)+1);
         row(slot,label,entry,()=>!!options.nightInfo(slot) && options.loadNight(slot));
       }
     } else if (classic) {

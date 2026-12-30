@@ -1,41 +1,63 @@
 /// <reference types="vite/client" />
 import bagCSS from '../ui/bag.css?inline';
+import questCSS from '../ui/questLog.css?inline';
 import { bagPanel } from '../ui/bag';
-import { questRecords, saveRecords } from '../firstNight/nightBag';
+import { questRecords } from '../firstNight/questLog';
+import { saveRecords } from '../firstNight/nightBag';
+import { saveGridStyles } from '../ui/saveGrid';
+import { ClassicRecords } from '../ui/classicRecords';
+import type { GameWorld } from '../core/world';
+import type { SaveSlotSummary } from '../core/save';
 import { CONFIG } from '../data/config';
+import { ZONE_DEFS } from '../data/zones';
 
 export const recordStyles = bagCSS;
+export const recordComponentStyles = [questCSS,saveGridStyles].join('\n');
 
-// Static v2 fixture matching HudController.inventoryBody. Never instantiate a
-// world, attach inventory handlers or ask a SaveManager for player records.
+// Local art only. Keep empty and occupied slots next to each other so the
+// preview also exercises fallbacks on a partially filled page.
+const nightSamples = new Map([
+  ['auto', {zoneName:'末班货台',cover:ZONE_DEFS.white_yard.background,savedAt:'2026/12/27 22:40:10'}],
+  ['manual', {zoneName:'守林人木屋',cover:'./assets/firstNight/cabin_room_v2.png',savedAt:'2026/12/27 21:36:40'}],
+  ['manual2', {zoneName:'树林',cover:'./assets/firstNight/woods.png',savedAt:'2026/12/27 21:47:03'}],
+  ['manual5', {zoneName:'伐木场',cover:'./assets/firstNight/lumberyard.png',savedAt:'2026/12/27 22:06:32'}],
+  ['manual6', {zoneName:'白桦村道',cover:ZONE_DEFS.desolate_highway.background,savedAt:'2026/12/27 22:18:51'}],
+]);
+
+function sampleInfo(slot:string) {
+  const entry=nightSamples.get(slot);
+  if(slot==='manual8') return {zoneName:'雪地救护站',savedAt:'2026/12/27 22:27:12',seed:1217};
+  return entry ? {zoneName:entry.zoneName,savedAt:entry.savedAt,seed:1217} : null;
+}
+
+// The live grid accepts bounded raster data from saves only. Give just the
+// inert preview's empty image wells a trusted project asset, keyed by slot.
+function withSampleArt(html:string, covers:ReadonlyMap<string,string>) {
+  return html.replace(/(data-night-slot="([^"]+)"[^>]*>\s*<div class="save-image" aria-hidden="true">)<span>无封面<\/span>/g,
+    (match, start, slot) => {
+      const asset = covers.get(slot);
+      return asset && /^\.\/assets\/[\w./-]+$/.test(asset) ? start+'<img src="'+asset+'" alt="">' : match;
+    });
+}
+
 function prototypeRecords() {
-  const places = ['办事处 1F','霜叶村屋','医院地下 B1'];
-  const slots = Array.from({length:CONFIG.MAX_SAVE_SLOTS},(_,i)=>({
-    slot:i+1,empty:i>=places.length,level:i+2,dayCount:i+1,
-    zoneName:places[i],savedAt:'2026/12/27 21:0'+i+':35',
-  }));
-  return `
-    <div style="font-size:12px;color:#8ea4bf;margin-bottom:10px;">支持 18 个独立存档位（槽位 #18 为每 5 分钟自动存档位）。</div>
-    <div class="save-grid">
-      ${slots
-        .map(
-          (s) => `
-          <div class="save-card">
-            <div style="display:flex;justify-content:space-between;font-weight:700;">
-              <span style="color:#ffffff;">槽位 #${s.slot}${s.slot === 18 ? ' (自动)' : ''}</span>
-              <span style="color:#8ea4bf;">${s.empty ? '空' : `Lv.${s.level} D${s.dayCount}`}</span>
-            </div>
-            <div style="color:#c6d9ee;min-height:28px;">${s.empty ? '— 尚无记录 —' : `${s.zoneName}<br/><span style="font-size:10px;color:#7d92ab;">${s.savedAt}</span>`}</div>
-            <div style="display:flex;gap:5px;">
-              <button class="mini-btn btn-save-slot" data-slot="${s.slot}">保存</button>
-              ${!s.empty ? `<button class="mini-btn btn-load-slot" data-slot="${s.slot}">读取</button>` : ''}
-            </div>
-          </div>
-        `,
-        )
-        .join('')}
-    </div>
-  `;
+  const locations = new Map([
+    [CONFIG.MAX_SAVE_SLOTS,'white_yard'], [1,'base_1f'], [2,'frost_forest'],
+    [3,'village_house'], [5,'abandoned_hospital'],
+  ]);
+  const covers = new Map<string,string>();
+  const slots = Array.from({length:CONFIG.MAX_SAVE_SLOTS},(_,i):SaveSlotSummary=>{
+    const slot = i+1;
+    const id = locations.get(slot);
+    if (!id) return {slot,empty:true};
+    const zone = ZONE_DEFS[id];
+    covers.set(String(slot),zone.background);
+    return {slot,empty:false,zoneName:zone.name,level:i%5+2,dayCount:i%3+1,
+      savedAt:'2026/12/27 21:'+String(10+i)+':35'};
+  });
+  // Only the list method is exposed. No live world, storage or click handlers.
+  const fixture = {saveManager:{listSlots:()=>slots}} as GameWorld;
+  return withSampleArt(new ClassicRecords().saves(fixture),covers);
 }
 
 export function recordPreview(state:number):string {
@@ -43,10 +65,10 @@ export function recordPreview(state:number):string {
   const body = state===0 ? questRecords({
     flags:{got_food:true,got_medicine:true,got_coat:true},stage:'survive',finished:false,
     detail:'走到床边 · [E] 休息至清晨',zone:'守林人木屋',home:'守林人木屋',objective:'到床边休息至清晨',
-  }) : classic ? prototypeRecords() : saveRecords(slot=>slot==='manual3' ? null : {
-    zoneName:slot==='manual'?'守林人木屋':slot==='manual2'?'树林':'末班货台',
-    savedAt:slot==='auto'?'2026/12/27 22:40:10':'2026/12/27 21:36:40',seed:1217,
-  },'manual',state===3?'manual':undefined);
+  }) : classic ? prototypeRecords() : withSampleArt(
+    saveRecords(sampleInfo,'manual',state===3?'manual':undefined),
+    new Map([...nightSamples].map(([slot,info])=>[slot,info.cover])),
+  );
   const stats=[{icon:'heart',value:'86/100'},classic?{icon:'shield',value:'15%'}:{icon:'food',value:'72'}];
-  return `<div class="modal-backdrop bag-shell" inert aria-hidden="true">${bagPanel(state===0?'quests':'saves',stats,body)}</div>`;
+  return `<div class="modal-backdrop bag-shell" inert aria-hidden="true">${bagPanel(state===0?'quests':'saves',stats,body,!classic)}</div>`;
 }

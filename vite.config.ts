@@ -15,7 +15,7 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: { input: ['index.html', 'first-night.html', 'ui-lab.html'] },
+    rollupOptions: { input: ['index.html', 'first-night.html', 'ui-lab.html', 'marker-lab.html'] },
     target: 'es2022',
   },
 });

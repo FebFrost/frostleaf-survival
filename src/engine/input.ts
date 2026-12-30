@@ -114,7 +114,23 @@ export class InputManager {
       this.keysDown.delete(settings.resolve(e.code));
     });
 
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Cover modal siblings too. Let the bag handle the same event locally.
+    const stage = canvas.closest?.('#game-stage') ?? canvas;
+    stage.addEventListener('contextmenu', e => e.preventDefault(), true);
+    stage.addEventListener('mousedown', e => {
+      if ((e as MouseEvent).button === 2 && e.target !== canvas) e.preventDefault();
+    }, true);
+    // Settings is a native dialog outside the stage; secondary presses must
+    // not cancel a pending rebind in its pointerdown handler.
+    canvas.ownerDocument?.addEventListener('contextmenu', e => {
+      if ((e.target as Element).closest?.('dialog.settings')) e.preventDefault();
+    }, true);
+    canvas.ownerDocument?.addEventListener('pointerdown', e => {
+      if (e.button === 2 && (e.target as Element).closest?.('dialog.settings')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
 
     canvas.addEventListener('mousedown', (e) => {
       if (this.uiBlocked) return;

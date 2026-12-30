@@ -3,8 +3,7 @@ import { NIGHT_SLOTS, type NightSlot } from './contracts';
 
 export function nightSaveInfo(slot:NightSlot) {
   try {
-    const data = new NightJournal(localStorage).read(slot);
-    return data ? {zoneName:data.zoneName, savedAt:new Date(data.ms).toLocaleString('zh-CN',{hour12:false}), seed:data.night.seed} : null;
+    return new NightJournal(localStorage).info(slot);
   } catch { return null; }
 }
 

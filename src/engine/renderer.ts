@@ -1,8 +1,10 @@
 import { FieldPlate } from './fieldPlates';
+import { bindSaveCover, saveCoverFrame } from './saveCover';
 import { drawThrowGuide, grenadeGrips, holdGrenade, type Grip } from './heldGrenade';
 import { equippedGear, nightCombat, PUNCH_CONTACT } from '../firstNight/combat';
 import { RELAY_TOWER } from '../data/relayTower';
 import { NightScenery } from '../firstNight/scenery';
+import { makeMarker } from '../firstNight/markerMotion';
 import { forestFraming, sceneArt } from '../firstNight/sceneArt';
 import { backgroundTravel, roomKey } from '../firstNight/roomView';
 import { tutorialWall } from '../firstNight/tutorialWall';
@@ -16,6 +18,7 @@ import {
   Assets,
   Container,
   Graphics,
+  Rectangle,
   Sprite,
   Text,
   TextStyle,
@@ -394,7 +397,7 @@ export class HD2DRenderer {
   private traces: { x: number; y: number; tx: number; ty: number; age: number }[] = [];
   private reloadRing = new Graphics();
   private monsterNodes = new Map<string, { root: Container; shadow: Graphics; sprite: Sprite; hpBar: Graphics; badge: Text }>();
-  private dropNodes = new Map<string, { root: Container; shadow: Graphics; glow: Graphics; sprite: Sprite }>();
+  private dropNodes = new Map<string, { root: Container; shadow: Graphics; item: Container; flash: ReturnType<typeof makeMarker> }>();
   private lootSprites = new Map<string, Sprite>();
   // World-space extents are constant between map changes. Avoid Pixi bounds queries per frame.
   private cover: ForegroundCover[] = [];
@@ -409,6 +412,7 @@ export class HD2DRenderer {
   private supplyBeaconGlow = new Graphics();
 
   private builtZoneId = '';
+  private coverScene?: { world: GameWorld; zone: ZoneDef; player: GameWorld['player'] };
   private nightScenery?: NightScenery;
   private particles: Particle[] = [];
   private floatingTexts: FloatingText[] = [];
@@ -1455,6 +1459,44 @@ export class HD2DRenderer {
 
     // Render Crosshair, World Interact Prompt & Zone Fade Curtain
     this.renderScreenOverlay(world, camX, camY);
+
+    // Both game entries share this renderer. Register only after the scene
+    // is populated, and never read pixels during the regular frame loop.
+    if (this.coverScene?.world !== world || this.coverScene.zone !== zone || this.coverScene.player !== actor) {
+      this.coverScene = { world, zone, player: actor };
+      bindSaveCover(world, () => this.extractSaveCover(world));
+    }
+  }
+
+  private extractSaveCover(world: GameWorld) {
+    const scene = this.coverScene, p = world.player;
+    if (!scene || scene.world !== world || scene.player !== p || scene.zone !== world.getZone() ||
+        this.builtZoneId !== world.currentZoneId || p.dead || !this.playerRoot.visible || !this.playerSprite.visible ||
+        [this.playerSprite.texture, this.bgTiling.texture].some(t => t === Texture.WHITE || t === Texture.EMPTY || t.destroyed) ||
+        this.app.stage.destroyed || !this.app.renderer?.extract) return;
+
+    // An autosave can run one simulation step before render(). Use the last
+    // rendered pose and camera (including shake), but never a distant spawn.
+    const x = this.playerRoot.x, y = this.playerRoot.y + this.playerSprite.y;
+    if (Math.abs(x - p.x) > 24 || Math.abs(y - p.y) > 40) return;
+    const layer = this.worldContainer;
+    const centerY = y + (0.5 - this.playerSprite.anchor.y) * this.playerSprite.height;
+    const crop = saveCoverFrame(layer.x + x * layer.scale.x,
+      layer.y + centerY * layer.scale.y, VIEWPORT.WIDTH, VIEWPORT.HEIGHT);
+    if (!crop) return;
+
+    // Pixi re-renders the crop to a temporary texture, including the backdrop
+    // and lights. The WebGL back buffer may already be empty while paused.
+    const hidden = [this.screenOverlay, this.floatingTextContainer, this.reloadRing].filter(node => node.visible);
+    try {
+      for (const node of hidden) node.visible = false;
+      return this.app.renderer.extract.canvas({
+        target: this.app.stage, frame: new Rectangle(crop.x, crop.y, crop.width, crop.height),
+        resolution: 0.5, clearColor: 0x0b101b,
+      });
+    } finally {
+      for (const node of hidden) node.visible = true;
+    }
   }
 
   private setPlayerMask(next: Graphics | null) {
@@ -1802,14 +1844,17 @@ export class HD2DRenderer {
       if (!node) {
         const root = new Container();
         const shadow = new Graphics();
-        const glow = new Graphics();
+        const item = new Container();
         const sprite = new Sprite(this.tex(`item_${d.itemId}`));
         sprite.anchor.set(0.5);
         sprite.width = 28;
         sprite.height = 28;
-        root.addChild(shadow, glow, sprite);
+        sprite.y = -14;
+        item.addChild(sprite);
+        const flash = makeMarker(item, 'loot-glint', -42);
+        root.addChild(shadow, item);
         this.depthContainer.addChild(root);
-        node = { root, shadow, glow, sprite };
+        node = { root, shadow, item, flash };
         this.dropNodes.set(d.uid, node);
       }
       const dScale = world.getDepthScale(d.z, zone);
@@ -1820,15 +1865,9 @@ export class HD2DRenderer {
       node.shadow.clear();
       node.shadow.ellipse(0, 1, 13 * dScale, 4 * dScale).fill({ color: 0x05080f, alpha: 0.42 });
 
-      const itemY = -d.alt - 14 * dScale + bob;
-      node.sprite.position.set(0, itemY);
-      node.sprite.width = 28 * dScale;
-      node.sprite.height = 28 * dScale;
-
-      node.glow.clear();
-      node.glow
-        .circle(0, itemY, 16 * dScale)
-        .fill({ color: 0x62e8ff, alpha: 0.2 + 0.1 * Math.sin(d.bobPhase) });
+      node.item.y = -d.alt + bob;
+      node.item.scale.set(dScale);
+      node.flash(this.animClock, true, d.count > 0 && Object.hasOwn(ITEM_DEFS, d.itemId));
     }
 
     for (const [uid, node] of this.dropNodes.entries()) {

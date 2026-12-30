@@ -1,6 +1,8 @@
 import { keyLabel, settings } from '../engine/settings';
 import { glyph, supplyArt } from './bagIcons';
 import { bagDrag } from './bagDrag';
+import { bagMenu, type MenuChoice } from './bagMenu';
+import { recordKey } from './bagRecords';
 import './bag.css';
 
 const groups = { all:'全部', weapon:'武器', armor:'防具', supply:'补给', ammo:'弹药', material:'材料' };
@@ -30,6 +32,7 @@ export interface BagModel {
   };
   defaultTab?:Tab;
   pages?:{
+    questUnread?:boolean;
     quests:()=>string; saves:()=>string;
     onClick:(button:HTMLButtonElement)=>void;
     onTab?:(tab:Tab)=>void;
@@ -39,11 +42,11 @@ export interface BagModel {
 const text = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const key = (name:string) => '<kbd>'+text(name)+'</kbd>';
 
-export function bagPanel(tab:Tab, stats:BagModel['stats'], body:string) {
+export function bagPanel(tab:Tab, stats:BagModel['stats'], body:string, questUnread=false) {
   return `<div class="modal-box" data-page="${tab}">
       <div class="modal-header">
         <div class="modal-tabs">${(Object.keys(tabs) as Tab[]).map((id,i)=>
-          `<button class="tab-btn ${id===tab?'active':''}" data-tab="${id}">${key('F'+(i+2))}${tabs[id]}</button>`).join('')}</div>
+          `<button class="tab-btn ${id===tab?'active':''}" data-tab="${id}"${id==='quests'&&questUnread?' data-quest-unread aria-description="有新任务"':''}>${key('F'+(i+2))}${tabs[id]}</button>`).join('')}</div>
         <div class="bag-stats">${stats.map(s=>glyph(s.icon)+text(s.value)).join('')}</div>
         <button class="modal-close" id="btn-modal-close" aria-label="Tab 返回游戏" aria-keyshortcuts="Tab">
           ${key('TAB')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
@@ -70,6 +73,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   const visible = () => category ? model.items.filter(x=>x?.group===categories[category]) : model.items;
   const size = () => Math.max(20, Math.ceil(visible().length/columns)*columns);
   const actionKeys = ['Digit1','Digit2','Digit3','Digit4'] as const;
+  const menu=bagMenu(shell);
   const drag = model.gear && bagDrag(shell,button=>{
     const gear = model.gear;
     if (!gear || tab !== 'bag') return null;
@@ -157,11 +161,12 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   }
 
   function draw(reset=false) {
+    menu.dismiss();
     drag?.cancel();
     if (!root.contains(shell)) return;
     const scroller = tab==='bag'?'.bag-grid':'.modal-body';
     const y = reset ? 0 : shell.querySelector(scroller)?.scrollTop ?? 0;
-    shell.innerHTML = bagPanel(tab, model.stats, tab==='bag' ? inventory() : model.pages?.[tab]() ?? '');
+    shell.innerHTML = bagPanel(tab, model.stats, tab==='bag' ? inventory() : model.pages?.[tab]() ?? '', model.pages?.questUnread);
     const pane = shell.querySelector<HTMLElement>(scroller)!;
     pane.scrollTop = y;
     const cell = pane.querySelector<HTMLElement>('[aria-pressed=true]');
@@ -182,13 +187,16 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
       pane.onscroll = updateScroll;
       updateScroll();
     }
-    (shell.querySelector<HTMLElement>('[data-save-focus]') ?? shell).focus({preventScroll:true});
+    const initial=shell.querySelector<HTMLElement>('[data-save-focus]')??shell.querySelector<HTMLElement>('[data-quest-focus]');
+    if(initial)initial.focus();
+    else shell.focus({preventScroll:true});
   }
 
   function page(next:Tab) {
     choosing = false;
     tab = next;
     model.pages?.onTab?.(tab);
+    model=read();
     draw(true);
   }
   function group(i:number) {
@@ -247,8 +255,43 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     a.run();
     refresh();
   }
+  function context(button:HTMLButtonElement|null){
+    menu.dismiss();
+    if(!button||tab!=='bag'||drag?.active()||!root.contains(shell))return;
+    const gear=model.gear;
+    const item=button.dataset.gear?gear?.slots[Number(button.dataset.gear)-1]:visible()[Number(button.dataset.slot)];
+    if(!item)return;
+    const choices:MenuChoice[]=[];
+    item.actions?.forEach((a,i)=>{
+      if(!a.disabled)choices.push({label:a.label,key:actionKeys[i],run:()=>{
+        slot=visible().indexOf(item);
+        choosing=false;
+        act(i);
+      }});
+    });
+    if(item.equip&&gear){
+      const bound=positions[gear.slots.indexOf(item)];
+      for(const pos of positions){
+        const dest=gear.slots[pos-1];
+        const verb=pos===bound?'持用':dest&&bound?'交换到':dest?'替换到':'装备到';
+        choices.push({label:verb+' '+pos+' 号槽',key:actionKeys[pos-1],run:()=>useGear(pos,item)});
+      }
+      if(bound)choices.push({label:'卸下',key:'Delete',run:()=>{
+        if(gear.clear(bound))item.onRead?.();
+        choosing=false;
+        refresh();
+      }});
+    }
+    menu.open(button,item.name,choices);
+  }
+  shell.oncontextmenu=e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    context((e.target as Element).closest<HTMLButtonElement>('button.bag-cell'));
+  };
   shell.onclick = event => {
     event.stopPropagation();
+    if(event.button>0)return;
     if (drag?.skipClick(event)) return;
     if (!root.contains(shell)) return;
     if (event.target===shell) return close();
@@ -279,6 +322,9 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   function keyboard(e:KeyboardEvent) {
     if (!root.contains(shell) || e.ctrlKey || e.metaKey || e.altKey) return;
     const code = settings.resolve(e.code);
+    if(menu.key(code,e.repeat)){
+      e.preventDefault();e.stopImmediatePropagation();return;
+    }
     if (drag?.active()) {
       drag.cancel();
       if (!['Tab','KeyI','KeyM','F1','F2','F3','F4','KeyQ','KeyE'].includes(code)) {
@@ -287,11 +333,9 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
         return;
       }
     }
-    const records = tab === 'saves' && shell.querySelector('.night-slots');
-    if (records && code === 'Escape' && records.querySelector('[data-cancel-night]')) {
+    if (tab!=='bag'&&recordKey(shell,tab==='saves',code,e.repeat)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!e.repeat) records.querySelector<HTMLButtonElement>('[data-cancel-night]')!.click();
       return;
     }
     if (['Escape','Tab','KeyI','KeyM','F1'].includes(code)) {
@@ -302,40 +346,14 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     const movement = delta[code];
     const pageIndex = ['F2','F3','F4'].indexOf(code);
     if (pageIndex<0 && tab!=='bag') {
-      if (records && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (!e.repeat && document.activeElement instanceof HTMLButtonElement && records.contains(document.activeElement))
-          document.activeElement.click();
-        return;
-      }
-      if (records && movement) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const rows = [...records.querySelectorAll('.save-card')].map(row =>
-          [...row.querySelectorAll<HTMLButtonElement>('button:enabled')]).filter(row => row.length);
-        const current = document.activeElement as HTMLButtonElement;
-        const i = Math.max(0, rows.findIndex(row => row.includes(current)));
-        const j = Math.max(0, rows[i].indexOf(current));
-        const vertical = Math.abs(movement) === columns;
-        const next = vertical ? rows[i+Math.sign(movement)] : rows[i];
-        const column = vertical ? Math.min(j,(next?.length ?? 1)-1) : j+movement;
-        next?.[column]?.focus();
-        return;
-      }
-      if (tab==='saves' && movement) {
-        const choices = [...shell.querySelectorAll<HTMLButtonElement>('.save-card button:enabled')];
-        const index = choices.findIndex(b=>b===document.activeElement);
-        const next = Math.max(0,Math.min(choices.length-1,index+Math.sign(movement)));
-        e.preventDefault();
-        choices[next]?.focus();
-      }
       return;
     }
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat && !movement) return;
     if (pageIndex>=0) return page((Object.keys(tabs) as Tab[])[pageIndex]);
+    if(code==='ContextMenu'||(e.shiftKey&&code==='F10'))
+      return context(shell.querySelector<HTMLButtonElement>('[data-slot="'+slot+'"]'));
     if (code==='KeyQ' || code==='KeyE') return group(category+(code==='KeyQ'?-1:1));
     if (movement) {
       slot = Math.min(size()-1,Math.max(0,slot+movement));
@@ -353,6 +371,7 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
   window.addEventListener('keydown',keyboard,true);
   const observer = new MutationObserver(()=>{
     if (!root.contains(shell)) {
+      menu.dismiss();
       drag?.cancel();
       window.removeEventListener('keydown',keyboard,true);
       observer.disconnect();

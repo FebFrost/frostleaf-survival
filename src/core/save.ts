@@ -1,3 +1,4 @@
+import { safeSaveCover } from '../engine/saveCover';
 import { CONFIG } from '../data/config';
 import type { SaveSlotPayload } from './types';
 
@@ -6,6 +7,7 @@ const STORAGE_PREFIX = 'frostleaf_v2_save_slot_';
 export interface SaveSlotSummary {
   slot: number;
   empty: boolean;
+  cover?: string;
   savedAt?: string;
   savedAtMs?: number;
   zoneName?: string;
@@ -69,12 +71,27 @@ export class SaveManager {
     try {
       // Preserve write order when a manual save and autosave share a clock tick.
       const savedAtMs = Math.max(Date.now(), this.lastWriteMs + 1);
-      this.storage.setItem(this.key(slot), JSON.stringify({ ...payload, savedAtMs }));
+      const cover = safeSaveCover(payload.cover);
+      const record = { ...payload, savedAtMs, cover };
+      try {
+        this.storage.setItem(this.key(slot), JSON.stringify(record));
+      } catch {
+        // Never delete the old slot to make room. Retry only without the picture.
+        if (!cover) return false;
+        record.cover = undefined;
+        this.storage.setItem(this.key(slot), JSON.stringify(record));
+      }
       this.lastWriteMs = savedAtMs;
       return true;
     } catch {
       return false;
     }
+  }
+
+  // Protect even unreadable records from an unconfirmed overwrite.
+  occupied(slot: number): boolean {
+    try { return this.storage.getItem(this.key(slot)) !== null; }
+    catch { return true; }
   }
 
   load(slot: number): SaveSlotPayload | null {
@@ -83,7 +100,9 @@ export class SaveManager {
       const text = this.storage.getItem(this.key(slot));
       if (!text) return null;
       const parsed = JSON.parse(text);
-      return this.validate(parsed) ? parsed : null;
+      if (!this.validate(parsed)) return null;
+      if ('cover' in parsed && !safeSaveCover(parsed.cover)) delete parsed.cover;
+      return parsed;
     } catch {
       return null;
     }
@@ -118,6 +137,7 @@ export class SaveManager {
         out.push({
           slot: i,
           empty: false,
+          cover: data.cover,
           savedAt: data.savedAt,
           savedAtMs: Number.isFinite(data.savedAtMs) ? data.savedAtMs : undefined,
           zoneName: data.zoneName,

@@ -165,7 +165,7 @@ it('preserves new watch saves before warming up and falls back safely if no arri
   expect(old.player).toMatchObject({x:440,z:550,alt:0,onGround:true});
 });
 
-it('isolates three manual slots from automatic transitions and skips corrupt newer slots', () => {
+it('isolates all eighteen manual slots from automatic transitions and skips corrupt newer slots', () => {
   const {w,step,storage,slot} = setup();
   for (const [i,s] of NIGHT_MANUAL_SLOTS.entries()) {
     w.startNew(100+i);
@@ -180,17 +180,17 @@ it('isolates three manual slots from automatic transitions and skips corrupt new
   expect(w.saveManual('manual2')).toBe(false);
   step(24);
   expect(NIGHT_MANUAL_SLOTS.map(s=>storage.getItem(key(s)))).toEqual(originals);
-  expect(NIGHT_SLOTS.map(s=>w.saveInfo(s)?.seed)).toEqual([100,101,102,203]);
+  expect(NIGHT_SLOTS.map(s=>w.saveInfo(s)?.seed)).toEqual([...Array.from({length:18},(_,i)=>100+i),203]);
   expect(w.continueGame()).toBe(true);
   expect(w.night.seed).toBe(203);
   storage.setItem(key('auto'),'{');
-  const bad = slot('manual3');
+  const bad = slot('manual18');
   bad.runtime[bad.zoneId].drops = null;
-  storage.setItem(key('manual3'),JSON.stringify(bad));
-  expect(w.continueGame('manual3')).toBe(false);
+  storage.setItem(key('manual18'),JSON.stringify(bad));
+  expect(w.continueGame('manual18')).toBe(false);
   expect(w.night.seed).toBe(203);
   expect(w.continueGame()).toBe(true);
-  expect(w.night.seed).toBe(101);
+  expect(w.night.seed).toBe(116);
   expect(w.continueGame('manual')).toBe(true);
   expect(w.night.seed).toBe(100);
   expect(w.saveManual('manual2')).toBe(true);

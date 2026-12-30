@@ -33,7 +33,10 @@ export interface NightState {
   clockMinutes?:number;
   stage:'collect'|'home'|'survive'|'complete'; intensity:number;
 }
-export const NIGHT_MANUAL_SLOTS = ['manual','manual2','manual3'] as const;
+export const NIGHT_MANUAL_SLOTS = [
+  'manual','manual2','manual3','manual4','manual5','manual6','manual7','manual8','manual9',
+  'manual10','manual11','manual12','manual13','manual14','manual15','manual16','manual17','manual18',
+] as const;
 export const NIGHT_SLOTS = [...NIGHT_MANUAL_SLOTS,'auto'] as const;
 export type NightManualSlot = typeof NIGHT_MANUAL_SLOTS[number];
 export type NightSlot = typeof NIGHT_SLOTS[number];

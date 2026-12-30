@@ -12,6 +12,7 @@ import { createTutorial, tutorialHint, tutorialRefill } from './tutorial';
 import { createSnow, randomSnowSeed } from './snow';
 import { combatCover, equippedGear, equippedId, equipWeapon, gearSlots, NIGHT_WEAPONS, restoreGear, withinChopReach } from './combat';
 import { NightJournal, type NightSnapshot } from './journal';
+import { captureSaveCover } from '../engine/saveCover';
 import { canUseRoomStairs, migrateRooms, roomHint } from './roomTransition';
 import { acknowledgeItem, markNewItem } from './unreadItems';
 import { itemReceipt, pickupReceipt } from './pickupReceipt';
@@ -614,6 +615,7 @@ export class FirstNightWorld extends GameWorld {
     if (this.player.dead || this.fallPit || this.transitionState !== 'none' || this.player.hp <= 0 ||
         this.player.alt < 0 || pitAt(this.getZone(),this.player)) return false;
     return this.journal.write(slot,{
+      cover:captureSaveCover(this),
       night:this.night, player:this.player, inventory:this.inventory.serialize(),
       zoneId:this.currentZoneId, zoneName:this.getZone().name, anchor:this.anchor,
       runtime:this.zoneRuntimes, time:this.time,
@@ -625,14 +627,16 @@ export class FirstNightWorld extends GameWorld {
   }
 
   saveInfo(slot:NightSlot) {
-    const data = this.journal.read(slot);
-    return data ? {savedAt:new Date(data.ms).toLocaleString('zh-CN',{hour12:false}),
-      zoneName:data.zoneName, seed:data.night.seed} : null;
+    return this.journal.info(slot);
+  }
+
+  hasManualRecord(slot:NightManualSlot) {
+    return this.journal.occupied(slot);
   }
 
   continueGame(slot?:NightSlot) {
-    const candidates = slot ? [this.journal.read(slot)] : this.journal.latest();
-    for (const data of candidates) {
+    for (const candidate of slot ? [slot] : this.journal.byTime()) {
+      const data = this.journal.read(candidate);
       if (!data) continue;
       if (data.night.home?.zoneId === 'fn_camp_room') data.night.flags.hunter_invited = true;
       const map = maps(data.night.seed,data.night.flags.hunter_invited === true);

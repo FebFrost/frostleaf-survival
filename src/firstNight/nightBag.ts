@@ -4,13 +4,14 @@ import { mountBag, type BagItem, type BagModel } from '../ui/bag';
 import { assignGear, equippedGear, gearSlots, swapGear, NIGHT_WEAPONS, type NightGear } from './combat';
 import { NIGHT_ITEM_NAMES as names } from './pickupReceipt';
 import { NIGHT_MANUAL_SLOTS, NIGHT_SLOTS, type NightManualSlot, type NightSlot } from './contracts';
-import { tutorialFinished } from './tutorialProgress';
+import { createNightQuestPage, hasUnreadNightQuests } from './questLog';
+import { renderSaveGrid } from '../ui/saveGrid';
 import { FOOD_HEAL } from './survival';
 import type { FirstNightWorld } from './world';
 import { acknowledgeItem } from './unreadItems';
+export { questRecords } from './questLog';
 
 const image = (src: string) => `<img src="${src}" alt="">`;
-const escape = (text: string) => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
 export function nightBag(w: FirstNightWorld): BagModel {
   const { night: n, inventory: inv, player: p } = w;
@@ -79,80 +80,69 @@ export function nightBag(w: FirstNightWorld): BagModel {
   };
 }
 
-function quests(w: FirstNightWorld) {
-  const { flags, home, stage } = w.night;
-  const finished = tutorialFinished(w.night);
-  const detail = finished ? '第一夜已结束，可以自由探索。' : w.hint.replace(/ \(\d+\/\d+\)$/, '');
-  return questRecords({flags,stage,finished,detail,zone:w.getZone().name,objective:w.objective,
-    home:home && w.zones[home.zoneId].name});
-}
-
-export function questRecords({flags,stage,finished,detail,zone,objective,home}:{
-  flags:Record<string,boolean>; stage:FirstNightWorld['night']['stage']; finished:boolean;
-  detail:string; zone:string; objective:string; home:string|null;
-}) {
-  const supplies = (['food','medicine','coat'] as const)
-    .map(id => (flags['got_' + id] ? '✓ ' : '○ ') + names[id]).join('　');
-  const row = (title: string, detail: string, status: string, done: boolean) =>
-    `<div class="recipe-row">
-      <div><strong>${escape(title)}</strong>
-        <div class="night-record-note">${escape(detail)}</div></div>
-      <span class="night-progress">${done ? '✓ ' : ''}${escape(status)}</span>
-    </div>`;
-  return `<div class="quest-list night-records">
-    ${row('第一夜 · ' + zone, detail, objective, finished)}
-    ${row('收集物资', supplies, stage === 'collect' ? '进行中' : '已集齐', stage !== 'collect')}
-    ${row('设立第一个家', home ?? '进入雪原空屋，在闪光的终端设家。', home ? '已设立' : '待设立', !!home)}
-    ${row('睡到次日清晨', finished ? '已度过第一夜。' : '安家后走到家里的床边，休息至次日 06:00。', finished ? '已完成' : home ? '去床边' : '待安家', finished)}
-  </div>`;
+const pageSize = 9;
+const pages = Math.ceil(NIGHT_MANUAL_SLOTS.length/pageSize);
+function pageSlots(page:number):NightSlot[] {
+  return ['auto',...NIGHT_MANUAL_SLOTS.slice(page*pageSize,(page+1)*pageSize)];
 }
 
 export function saveRecords(info:FirstNightWorld['saveInfo'], focus:NightSlot, pending?:NightManualSlot,
-  message='', failed=false) {
-  return `<div class="night-records night-slots">${NIGHT_SLOTS.map((slot,i) => {
-    const data = info(slot), auto = slot === 'auto', asking = slot === pending;
-    const title = auto ? '自动存档' : '手动存档 0'+(i+1);
+  message='', failed=false, page=focus==='auto'?0:Math.floor(NIGHT_MANUAL_SLOTS.indexOf(focus)/pageSize),
+  retryLoad=false) {
+  let focusAvailable = true;
+  const cards = pageSlots(page).map(slot=>{
+    const data = info(slot), auto = slot==='auto', asking = slot===pending;
+    if (auto && focus===slot && !data) focusAvailable = false;
+    const selected = focusAvailable ? focus===slot : slot===NIGHT_MANUAL_SLOTS[page*pageSize];
+    const title = auto ? '自动存档' : '手动存档 '+String(NIGHT_MANUAL_SLOTS.indexOf(slot)+1).padStart(2,'0');
     const action = (id:string,label:string,primary=false) =>
       `<button class="mini-btn" data-${id}-night="${slot}" aria-label="${title} · ${label}"
-        ${primary && focus === slot ? 'data-save-focus' : ''}>${label}</button>`;
-    return `<div class="save-card" data-night-slot="${slot}">
-      <strong>${title}</strong>
-      <div class="night-slot-info">${data ? escape(data.zoneName) +
-        `<small>${escape(data.savedAt)}　#${data.seed}</small>` : '— 空 —'}</div>
-      <span role="status" class="${failed || asking ? 'warning' : ''}">${asking ? '覆盖原存档？' : focus === slot ? message : ''}</span>
-      <div class="night-slot-actions">${asking
-        ? action('cancel','取消',true) + action('confirm','确认覆盖')
-        : (auto ? '' : action('save','保存',true)) + (data ? action('load','读取',auto) : '')}</div>
-    </div>`;
-  }).join('')}</div>`;
+        ${primary && selected ? 'data-save-focus' : ''}>${label}</button>`;
+    return {
+      slot,title,auto,zoneName:data?.zoneName,savedAt:data?.savedAt,seed:data?.seed,cover:data?.cover,
+      warning:asking || (focus===slot && failed),
+      message:asking ? '覆盖原存档？' : focus===slot ? message : '',
+      actions:asking ? action('cancel','取消',true) + action('confirm','确认覆盖')
+        : (auto ? '' : action('save','保存',!retryLoad || !data)) + (data ? action('load','读取',auto || retryLoad) : ''),
+    };
+  });
+  return renderSaveGrid({cards,page,pages});
 }
 
 function savePage(w:FirstNightWorld, load:(slot:NightSlot)=>boolean) {
+  let page = 0;
   let pending:NightManualSlot | undefined;
   let focus:NightSlot = 'manual';
-  let message = '', failed = false;
+  let message = '', failed = false, retryLoad = false;
   function reset() {
     pending = undefined;
     message = '';
     failed = false;
+    retryLoad = false;
   }
   function onClick(button:HTMLButtonElement) {
     const d = button.dataset;
     const confirm = pending;
     reset();
+    if (d.savePage==='prev' || d.savePage==='next') {
+      page = Math.min(pages-1, Math.max(0,page+(d.savePage==='prev'?-1:1)));
+      focus = NIGHT_MANUAL_SLOTS[page*pageSize];
+      return;
+    }
     const read = NIGHT_SLOTS.find(id => id === d.loadNight);
-    if (read) {
+    if (read && pageSlots(page).includes(read)) {
       focus = read;
       if (!load(read)) {
         failed = true;
+        retryLoad = true;
         message = '读取失败，请检查存档';
       }
       return;
     }
     const slot = NIGHT_MANUAL_SLOTS.find(id => id === d.saveNight || id === d.confirmNight);
-    if (!slot || (d.confirmNight && confirm !== slot)) return;
+    if (!slot || !pageSlots(page).includes(slot) || (d.confirmNight && confirm !== slot)) return;
     focus = slot;
-    if (!d.confirmNight && w.saveInfo(slot)) {
+    if (!d.confirmNight && (w.saveInfo(slot) || w.hasManualRecord(slot))) {
       pending = slot;
       return;
     }
@@ -160,9 +150,9 @@ function savePage(w:FirstNightWorld, load:(slot:NightSlot)=>boolean) {
     message = failed ? '保存失败，请稍后重试' : '已保存';
   }
   function saves() {
-    return saveRecords(slot=>w.saveInfo(slot),focus,pending,message,failed);
+    return saveRecords(slot=>w.saveInfo(slot),focus,pending,message,failed,page,retryLoad);
   }
-  return { saves, onClick, onTab:reset };
+  return { saves, onClick, onTab() { reset(); page=0; focus='manual'; } };
 }
 
 export function mountNightBag(
@@ -170,12 +160,24 @@ export function mountNightBag(
   defaultTab: 'bag' | 'quests' | 'saves' = 'bag',
 ) {
   const records = savePage(w,load);
+  const log = createNightQuestPage(w);
+  let active = defaultTab;
   mountBag(root, () => ({
     ...nightBag(w),
     defaultTab,
     pages: {
-      quests: () => quests(w),
-      ...records,
+      questUnread:hasUnreadNightQuests(w),
+      quests:log.quests,
+      saves:records.saves,
+      onTab(tab) {
+        active=tab;
+        records.onTab();
+        if ('onTab' in log && typeof log.onTab==='function') log.onTab(tab);
+      },
+      onClick(button) {
+        if (active==='quests') log.onClick(button);
+        if (active==='saves') records.onClick(button);
+      },
     },
   }), close);
 }

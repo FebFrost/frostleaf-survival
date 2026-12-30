@@ -1,4 +1,21 @@
 #game-stage:has(.bag-shell) #hud-root { visibility:hidden }
+.bag-context-layer { position:absolute; inset:0; z-index:12; pointer-events:auto }
+.bag-context {
+  position:absolute; display:grid; gap:1px; padding:3px;
+  width:clamp(116px,15cqw,198px); max-width:calc(100% - 8px);
+  max-height:calc(100% - 8px); overflow:auto; overscroll-behavior:contain;
+  color:#fafafa; background:linear-gradient(115deg,#292a30,#101115 82%);
+  border:1px solid #ffffff91; box-shadow:0 5px 18px #000b,inset 0 0 0 1px #0009;
+}
+.bag-context button {
+  font:inherit; font-size:clamp(12px,1.15cqw,16px); text-align:left;
+  color:inherit; padding:.45em .8em; background:#ffffff06;
+  border:0; border-left:3px solid transparent; cursor:pointer;
+}
+.bag-context button:is(:hover,:focus-visible) {
+  background:linear-gradient(90deg,#fff3,#fff1); border-left-color:var(--signal-red);
+  outline:1px solid #fffc; outline-offset:-1px;
+}
 #modal-root:has(.bag-shell) { container-type:inline-size }
 .bag-shell {
   background:radial-gradient(ellipse at 68% 42%,#14141844,#08090eda);
@@ -89,7 +106,9 @@
   --dot:clamp(5px,.72cqw,9px);
   top:2px; left:min(calc(50% + 1.55cqw),calc(100% - var(--dot) - 2px));
 }
-.bag-cell.unread::after,.bag-rack nav button[data-unread]::before {
+.bag-shell [data-quest-unread] { position:relative }
+.bag-shell [data-quest-unread]::after { --dot:clamp(5px,.72cqw,9px); right:0; top:0 }
+.bag-cell.unread::after,.bag-rack nav button[data-unread]::before,.bag-shell [data-quest-unread]::after {
   content:""; position:absolute; pointer-events:none;
   width:var(--dot); height:var(--dot); border-radius:50%;
   background:radial-gradient(circle at 34% 26%,#ffd4c9 0%,#ff6161 22%,#ff243a 48%,#ae0019 100%);

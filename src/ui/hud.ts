@@ -25,6 +25,7 @@ import { AMMO_NAMES } from '../firstNight/combat';
 import { weaponDock } from './field/weaponDock';
 import { mountBag } from './bag';
 import { mountNightBag } from '../firstNight/nightBag';
+import { ClassicRecords } from './classicRecords';
 import { classicBag } from './classicBag';
 import { railLock, type RailScene } from '../core/whiteLine';
 import { lineGuide, railMap, renderRail } from './whiteLine';
@@ -78,7 +79,9 @@ export class HudController {
   private railScene: RailScene = 'tickets';
 
   // Quest 10s circular-ring toast & unread badge state
-  private unreadQuestIds = new Set<string>();
+  private readonly unreadQuestIds: Set<string>;
+  private records = new ClassicRecords();
+  private legacyPending?: number;
   private activeQuestNotif: ActiveQuestNotification | null = null;
 
   // Weapon scroll-switch transition state
@@ -110,6 +113,7 @@ export class HudController {
 
   constructor(world: GameWorld, sound: SoundEngine) {
     this.world = world;
+    this.unreadQuestIds = world.unreadQuestIds;
     mountFieldSkin();
     if (document.head && !document.getElementById('field-icon-css')) {
       const style = document.createElement('style');
@@ -296,7 +300,6 @@ export class HudController {
     } catch { return false; }
     this.sound.unlock();
     this.sound.play('ui_click', 0.5);
-    this.unreadQuestIds.clear();
     this.activeQuestNotif = null;
     this.resetHpFeedback();
     this.titleOpen = false;
@@ -504,10 +507,11 @@ export class HudController {
     if (this.activeModal === 'inventory') this.closeModal();
     else if (!this.nightLock) {
       this.invTab = defaultTab;
-      if (defaultTab === 'quests') {
-        this.unreadQuestIds.clear();
-        this.activeQuestNotif = null;
+      if (!this.firstNight) {
+        this.records = new ClassicRecords();
+        this.legacyPending = undefined;
       }
+      if (defaultTab === 'quests') this.activeQuestNotif = null;
       this.openModal('inventory');
     }
   }
@@ -897,10 +901,9 @@ export class HudController {
   private selectInventoryTab(tab: 'bag' | 'quests' | 'saves'): void {
     this.sound.play('ui_click', 0.4);
     this.invTab = tab;
-    if (tab === 'quests') {
-      this.unreadQuestIds.clear();
-      this.activeQuestNotif = null;
-    }
+    this.records = new ClassicRecords();
+    this.legacyPending = undefined;
+    if (tab === 'quests') this.activeQuestNotif = null;
   }
 
   private inventoryBody(tab: 'bag' | 'quests' | 'saves'): string {
@@ -978,7 +981,6 @@ export class HudController {
         </div>
       `;
     } else if (tab === 'quests') {
-      this.unreadQuestIds.clear();
       bodyHtml = `
         <div class="quest-list">
           ${QUEST_DEFS.map((q) => {
@@ -997,7 +999,9 @@ export class HudController {
                   <div style="font-size:12px;color:#a8bed8;margin-top:4px;">${q.description}</div>
                   <div style="font-size:11px;color:#f5c445;margin-top:4px;">地点：${q.location} · 奖励：${q.rewards.xp} XP</div>
                 </div>
-                <div style="font-size:12px;white-space:nowrap;color:${qp.status === 'claimed' ? '#4ee69d' : '#ffbe55'};">${statusMap[qp.status]}</div>
+                <div style="font-size:12px;white-space:nowrap;color:${qp.status === 'claimed' ? '#4ee69d' : '#ffbe55'};">${statusMap[qp.status]}
+                  ${this.unreadQuestIds.has(q.id) ? `<button class="mini-btn" data-read-quest="${q.id}">标为已读</button>` : ''}
+                </div>
               </div>
             `;
           }).join('')}
@@ -1018,7 +1022,10 @@ export class HudController {
                 </div>
                 <div style="color:#c6d9ee;min-height:28px;">${s.empty ? '— 尚无记录 —' : `${s.zoneName}<br/><span style="font-size:10px;color:#7d92ab;">${s.savedAt}</span>`}</div>
                 <div style="display:flex;gap:5px;">
-                  <button class="mini-btn btn-save-slot" data-slot="${s.slot}">保存</button>
+                  ${s.slot === 18 ? '' : this.legacyPending === s.slot
+                    ? `<button class="mini-btn btn-cancel-slot">取消</button>
+                       <button class="mini-btn btn-confirm-slot" data-slot="${s.slot}">确认覆盖</button>`
+                    : `<button class="mini-btn btn-save-slot" data-slot="${s.slot}">保存</button>`}
                   ${!s.empty ? `<button class="mini-btn btn-load-slot" data-slot="${s.slot}">读取</button>` : ''}
                 </div>
               </div>
@@ -1034,11 +1041,20 @@ export class HudController {
 
   private inventorySaveAction(button: HTMLButtonElement): void {
     const slot = Number(button.dataset.slot);
-    if (button.classList.contains('btn-save-slot')) this.world.saveToSlot(slot);
-    if (button.classList.contains('btn-load-slot')) {
-      this.world.loadFromSlot(slot);
-      this.closeModal();
+    const confirmed = button.classList.contains('btn-confirm-slot') && this.legacyPending === slot;
+    this.legacyPending = undefined;
+    if (slot >= 1 && slot < 18 && (confirmed || button.classList.contains('btn-save-slot'))) {
+      if (!confirmed && this.world.saveManager.occupied(slot)) this.legacyPending = slot;
+      else this.world.saveToSlot(slot);
     }
+    if (button.classList.contains('btn-load-slot') && this.world.loadFromSlot(slot)) this.finishClassicLoad();
+  }
+
+  private finishClassicLoad(): void {
+    this.activeQuestNotif = null;
+    this.resetHpFeedback();
+    this.closeModal();
+    this.forceHudRefresh();
   }
 
   private renderInventoryModal(): void {
@@ -1046,16 +1062,19 @@ export class HudController {
       return mountNightBag(this.modalRoot, this.firstNight, () => this.closeModal(),
         slot => this.loadNightSave(slot), this.invTab);
     }
-    // Both presentations use the same quest and save templates and actions.
+    // The legacy layout remains available independently of the shared records views.
     if (new URLSearchParams(location.search).get('bag') !== 'legacy') {
       return mountBag(this.modalRoot, () => ({
         ...classicBag(this.world, this.sound),
         defaultTab: this.invTab,
         pages: {
-          quests: () => this.inventoryBody('quests'),
-          saves: () => this.inventoryBody('saves'),
+          questUnread: this.unreadQuestIds.size > 0,
+          quests: () => this.records.quests(this.world),
+          saves: () => this.records.saves(this.world),
           onTab: tab => this.selectInventoryTab(tab),
-          onClick: button => this.inventorySaveAction(button),
+          onClick: button => {
+            if (this.records.click(this.world, button.dataset)) this.finishClassicLoad();
+          },
         },
       }), () => this.closeModal());
     }
@@ -1123,7 +1142,13 @@ export class HudController {
         }
       });
     });
-    this.modalRoot.querySelectorAll<HTMLButtonElement>('.btn-save-slot, .btn-load-slot').forEach((btn) => {
+    this.modalRoot.querySelectorAll<HTMLButtonElement>('[data-read-quest]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.unreadQuestIds.delete(btn.dataset.readQuest!);
+        this.renderModal();
+      });
+    });
+    this.modalRoot.querySelectorAll<HTMLButtonElement>('.btn-save-slot, .btn-load-slot, .btn-confirm-slot, .btn-cancel-slot').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.inventorySaveAction(btn);
         if (this.activeModal === 'inventory') this.renderModal();
@@ -1489,8 +1514,14 @@ export class HudController {
         this.modalRoot.firstElementChild?.setAttribute('data-pause-saves', '');
         return;
       }
-      this.world.saveToSlot(1);
-      if (!this.autoPaused) this.closeModal();
+      if (this.world.saveManager.occupied(1)) {
+        this.invTab = 'saves';
+        this.records = new ClassicRecords();
+        this.records.confirmQuickSave();
+        this.legacyPending = 1;
+        this.openModal('inventory');
+        this.modalRoot.firstElementChild?.setAttribute('data-pause-saves', '');
+      } else if (this.world.saveToSlot(1) && !this.autoPaused) this.closeModal();
     });
     this.modalRoot.querySelector('#btn-pause-title')?.addEventListener('click', () => {
       this.closeModal();

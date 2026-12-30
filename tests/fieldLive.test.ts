@@ -5,7 +5,7 @@ import {mountLive} from '../src/uiLab/live';
 import {previewWeaponDock} from '../src/ui/field/weaponDock';
 import {recordPreview} from '../src/uiLab/records';
 import {paint} from '../src/uiLab/preview';
-import {FIELD_PARTS,uniformFieldPlan} from '../src/ui/field/theme';
+import {DEFAULT_FIELD_PLAN,FIELD_PARTS,uniformFieldPlan} from '../src/ui/field/theme';
 
 afterEach(()=>vi.unstubAllGlobals());
 
@@ -221,6 +221,26 @@ it.each(['base','A','C','E'] as const)('paints every live lower HUD and record s
   }
   expect(host.attachShadow).toHaveBeenCalledOnce();
   expect(append).not.toHaveBeenCalled();
+  expect(localStorage.getItem).not.toHaveBeenCalled();
+  expect(localStorage.setItem).not.toHaveBeenCalled();
+});
+
+it('keeps the release record pair separate from local choices and the base comparison',()=>{
+  const current=fixture(), reference=fixture();
+  for(const state of [0,1,2,3]){
+    const view={area:14,skin:'base',scene:2,state} as const;
+    paint(current.host,view,DEFAULT_FIELD_PLAN);
+    paint(reference.host,view,uniformFieldPlan('base'));
+    expect(current.markup()).toContain('data-field-quests="A"');
+    expect(current.markup()).toContain('data-field-saves="C"');
+    expect(reference.markup()).not.toMatch(/data-field-(quests|saves)=/);
+    const modal=(html:string)=>html.split('<div id="modal-root">')[1];
+    expect(modal(current.markup())).toBe(modal(reference.markup()));
+    paint(current.host,view,{...DEFAULT_FIELD_PLAN,quests:'base',saves:'E'});
+    expect(current.markup()).not.toContain('data-field-quests=');
+    expect(current.markup()).toContain('data-field-saves="E"');
+    expect(modal(current.markup())).toBe(modal(reference.markup()));
+  }
   expect(localStorage.getItem).not.toHaveBeenCalled();
   expect(localStorage.setItem).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 import { target } from './rangeTarget';
+import { makeMarker, type MarkerChoice } from './markerMotion';
 import { controlCable } from './controlCable';
 import { trailSign } from './trailSign';
 import { edgeSign } from './edgeSign';
@@ -71,7 +72,7 @@ function shaft(root: Container, pit: NightPit, tex: Art) {
   for (let i = 0; i < 3; i++) chevron(edge, x - 68 + 14 * i, (zMin + zMax) / 2, gold);
 }
 
-function supplies(root: Container, o: NightObject, tex: Art, sparkle = true): Tick {
+function supplies(root: Container, o: NightObject, tex: Art, source: LightDef, choice?: MarkerChoice, sparkle = true): Tick {
   const items = o.items ?? [];
   foot(root, items.length * 24 + 13);
   const pile = root.addChild(new Container()); pile.y = 10;
@@ -94,40 +95,12 @@ function supplies(root: Container, o: NightObject, tex: Art, sparkle = true): Ti
       art(pile, t, x, -6, t.width * k, t.height * k);
     }
   });
-  if (!sparkle) return s => { root.visible = !s.flags[o.id]; };
-  const glint = pen(root);
-  glint.label = 'loot-glint';
-  glint.rect(-1, -7, 2, 15).fill(ice).rect(-6, -1, 12, 2).fill(gold).rect(-2, -2, 4, 4).fill(0xffffff);
   const minHeight = items.some(item => ['mp5', 'axe', 'crowbar'].includes(item.id)) ? 75
     : items.some(item => item.id === 'coat') ? 64 : 46;
-  const y = -Math.max(root.height, minHeight) - 6;
+  const flash = sparkle ? makeMarker(root, 'loot-glint', -Math.max(root.height, minHeight) - 6, choice) : null;
   return (s, t) => {
     root.visible = !s.flags[o.id];
-    glint.y = y + 3 * Math.sin(t * 3);
-    glint.scale.set(.7 + .34 * Math.sin(t * 4 + o.x));
-  };
-}
-
-function shelterGlint(root: Container, zone: NightZone, bed: boolean, glow: LightDef): Tick {
-  const star = pen(root);
-  star.label = bed ? 'bed-glint' : 'home-glint';
-  star.circle(0, 0, 15).fill({ color: gold, alpha: .14 })
-    .circle(0, 0, 10).fill({ color: gold, alpha: .34 })
-    .poly([0,-13, 3,-4, 12,0, 3,4, 0,13, -3,4, -12,0, -3,-4])
-    .fill(gold).stroke({color:0x452409,width:2,join:'round'})
-    .poly([0,-9, 2,-2, 8,0, 2,2, 0,9, -2,2, -8,0, -2,-2]).fill(0xfffbdf)
-    .circle(0, 0, 3).fill(0xffffff);
-  return (s, t) => {
-    star.visible = zone.id !== 'fn_camp_room' || !!s.flags.hunter_invited;
-    if (!star.visible) {
-      glow.intensity = 0;
-      return;
-    }
-    const active = (s.home?.zoneId === zone.id) === bed;
-    const pulse = .5 + .5 * Math.sin(t * 3.2);
-    star.alpha = active ? .88 + .12 * pulse : .70 + .14 * pulse;
-    star.scale.set(active ? .94 + .12 * pulse : .74 + .10 * pulse);
-    glow.intensity = active ? .32 + .22 * pulse : 0;
+    source.intensity = root.visible ? (flash ? flash(t) : .5) : 0;
   };
 }
 
@@ -292,6 +265,7 @@ function post(root: Container, o: NightObject, zone: NightZone, tex: Art) {
 interface Layers extends DepthLayers {
   ground: Container; lights: LightDef[]; effects: StillLifeEffects;
   tex: Art;
+  markerChoice?: MarkerChoice;
   zoneById: (id: string) => NightZone | undefined;
 }
 
@@ -437,7 +411,12 @@ export class NightScenery {
     // Only the hint belongs above actors. Keep furniture and devices in foot order.
     const marker = (bed: boolean, x: number, y: number, scale: number) => {
       const front = place(x, y, 0, { plane: 'front', scale });
-      this.ticks.push(shelterGlint(front, zone, bed, light(x, y, bed ? 70 : 58, gold, 0)));
+      const glow = light(x, y, bed ? 70 : 58, gold, 0);
+      const flash = makeMarker(front, bed ? 'bed-glint' : 'home-glint', 0, l.markerChoice);
+      this.ticks.push((s, t) => {
+        glow.intensity = flash(t, (s.home?.zoneId === zone.id) === bed,
+          zone.id !== 'fn_camp_room' || !!s.flags.hunter_invited);
+      });
     };
     for (const o of zone.objects) {
       if (drops.has(o.id)) continue;
@@ -463,10 +442,10 @@ export class NightScenery {
           this.ticks.push((s, t, dt) => {
             if (!draw && s.flags[o.id] && !s.flags[id]) {
               const loot = zone.objects.find(item => item.id === id && item.kind === 'loot');
-              if (loot) draw = supplies(bundle, loot, l.tex);
+              if (loot) draw = supplies(bundle, loot, l.tex, source, l.markerChoice);
             }
             bundle.visible = !!draw && !!s.flags[o.id] && !s.flags[id];
-            source.intensity = bundle.visible ? .5 : 0;
+            if (!bundle.visible) source.intensity = 0;
             if (bundle.visible) draw?.(s, t, dt);
           });
         }
@@ -499,7 +478,7 @@ export class NightScenery {
           const source = light(o.x, y - 25, 86, 0xffda93, .5);
           // The bedside ration's floating cross looks like a third objective by the HP mask.
           const bedside = o.id === zone.id + '_cache_840' && zone.objects.some(item => item.kind === 'bed');
-          this.ticks.push(s => { source.intensity = s.flags[o.id] ? 0 : .5; }, supplies(root, o, l.tex, !bedside));
+          this.ticks.push(supplies(root, o, l.tex, source, l.markerChoice, !bedside));
           break;
         }
         case 'sign':
