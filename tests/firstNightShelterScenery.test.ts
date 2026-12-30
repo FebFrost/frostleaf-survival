@@ -29,7 +29,7 @@ function scene(id: string, world?: FirstNightWorld) {
     depth, ground, lights, effects: new StillLifeEffects(), tex: () => Texture.WHITE,
     scale: () => id === 'fn_timber' ? .91 : 1, order: (_, z) => z, zoneById: key => w.zones[key],
   });
-  const draw = () => scenery.update(w.night, 1, 1/60);
+  const draw = () => scenery.update(w.night, 2/3, 1/60);
   draw();
   return { w, zone, depth, ground, lights, scenery, draw, flags: w.night.flags };
 }
@@ -48,11 +48,11 @@ it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s pulses bo
   expect(terminal.alpha).toBeGreaterThan(bed.alpha);
   expect(lamp(58).intensity).toBeGreaterThan(0);
   expect(lamp(70).intensity).toBe(0);
-  scenery.update(w.night, 2, 1/60);
+  scenery.update(w.night, 4/3, 1/60);
   expect([terminal.visible,bed.visible,lamp(58).intensity,lamp(70).intensity]).toEqual([false,false,0,0]);
   draw();
   const initial = terminal.alpha, weak = bed.alpha;
-  scenery.update(w.night, 1.5, 1/60);
+  scenery.update(w.night, 1, 1/60);
   expect(terminal.alpha).toBeLessThan(initial);
   expect(bed.alpha).toBeLessThan(weak);
   expect(bed.alpha).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s pulses bo
   expect(lamp(58).intensity).toBe(0);
   expect(lamp(70).intensity).toBeGreaterThan(0);
   const lit = bed.alpha, dim = terminal.alpha;
-  scenery.update(w.night, 1.5, 1/60);
+  scenery.update(w.night, 1, 1/60);
   expect(bed.alpha).toBeLessThan(lit);
   expect(terminal.alpha).toBeLessThan(dim);
   expect(terminal.alpha).toBeGreaterThan(0);
@@ -90,7 +90,7 @@ it('projects the pillow and top lamp above the real sorted furniture and player,
   const texture = new Texture({ source: new TextureSource({ width:256, height:79 }) });
   r['textures'].set('prop_bed', texture);
   r['rebuildZoneVisuals'](w);
-  r['nightScenery']!.update(w.night, Math.PI / 6.4, 1/60);
+  r['nightScenery']!.update(w.night, 2/3, 1/60);
   const bed = front.getChildByLabel('bed-glint', true)!;
   const lamp = front.getChildByLabel('home-glint', true)!;
   const mattress = depth.children.flatMap(node => node.children)
@@ -190,7 +190,7 @@ it.each([290, 1810])('shows one fresh drop at %i through break, scene rebuild an
   expect(stack.parent!.visible).toBe(false);
   expect(foot.getChildrenByLabel('firewood', true)).toHaveLength(1);
   expect(glow.intensity).toBeGreaterThan(0);
-  scenery.update(w.night,2,1/60);
+  scenery.update(w.night,4/3,1/60);
   expect(foot.getChildByLabel('loot-glint',true)!.visible).toBe(false);
   expect(glow.intensity).toBe(0);
   expect(foot.getChildByLabel('firewood',true)!.parent!.visible).toBe(true);

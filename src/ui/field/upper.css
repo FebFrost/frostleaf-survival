@@ -265,7 +265,7 @@
   :is([data-field-zone="A"],[data-field-zone="C"],[data-field-zone="E"]) #hud-root .hud-top-right .clock-inline { gap:2px; }
   [data-field-zone="C"] #hud-root .hud-top-right .zone-meta { padding-inline:3px; }
   [data-field-zone="C"] #hud-root .hud-top-right .zone-card { padding-inline:30px 10px; }
-  :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .hud-quick-btns { max-width:202px; }
+  :is([data-field-quick="A"],[data-field-quick="C"],[data-field-quick="E"]) #hud-root .hud-top-right .hud-quick-btns { max-width:216px; }
   :is([data-field-minimap="A"],[data-field-minimap="C"],[data-field-minimap="E"]) #hud-root .hud-top-right .minimap-box:has([data-mark]) { transform:none; }
 }
 
@@ -308,7 +308,7 @@
 }
 
 @container (width < 790px) {
-  #hud-root > .hud-top-right .hud-quick-btns { max-width:202px; gap:3px; }
+  #hud-root > .hud-top-right .hud-quick-btns { max-width:216px; gap:3px; }
 }
 
 @container (width <= 600px) {

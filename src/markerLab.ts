@@ -6,7 +6,7 @@ import { createSurvival } from './firstNight/survival';
 import type { NightState } from './firstNight/contracts';
 import { RoomPainting } from './firstNight/roomPainting';
 import { NightScenery } from './firstNight/scenery';
-import { chooseMarker, markerChoice, modes, reducedMotion } from './firstNight/markerMotion';
+import { chooseMarker, markerChoice, MARKER_HZ, modes, reducedMotion } from './firstNight/markerMotion';
 
 const main = document.querySelector('main')!;
 const status = document.querySelector('output')!;
@@ -29,7 +29,7 @@ function sync() {
   still.checked = markerChoice.still || reducedMotion();
   still.disabled = reducedMotion();
   buttons.forEach((button,i) => button.setAttribute('aria-pressed',String(markerChoice.mode===modes[i])));
-  status.textContent = '游戏已选 '+markerChoice.mode+(reducedMotion()?' · 系统减少动态':still.checked?' · 静态亮点':' · 每秒 1.5 次')+' · 同源游戏自动同步';
+  status.textContent = '游戏已选 '+markerChoice.mode+(reducedMotion()?' · 系统减少动态':still.checked?' · 静态亮点':` · ${MARKER_HZ} Hz（每轮 ${(1/MARKER_HZ).toFixed(2)} 秒）`)+' · 同源游戏自动同步';
 }
 function save(mode: typeof modes[number]) {
   const saved = chooseMarker(mode, still.disabled ? markerChoice.still : still.checked);

@@ -3,7 +3,9 @@ import { Container, Graphics } from 'pixi.js';
 export const modes = ['A', 'B', 'C'] as const;
 export type MarkerMode = typeof modes[number];
 export interface MarkerChoice { mode: MarkerMode; still: boolean }
-const key = 'frostleaf.firstNight.marker.v1';
+export const MARKER_HZ = .75;
+const key = 'frostleaf.firstNight.marker.v2';
+const legacyKey = 'frostleaf.firstNight.marker.v1';
 const media = globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)');
 export const markerChoice: MarkerChoice = { mode:'C', still:false };
 function read(value: string | null) {
@@ -11,9 +13,18 @@ function read(value: string | null) {
   markerChoice.mode = mode === 'A' || mode === 'B' ? mode : 'C';
   markerChoice.still = motion === 'still';
 }
-try { read(globalThis.window?.localStorage?.getItem(key) ?? null); } catch { /* private storage */ }
+function restore() {
+  try {
+    const storage = globalThis.window?.localStorage;
+    const current = storage?.getItem(key);
+    // Old comparisons were provisional. Carry only the user's motion preference.
+    read(current ?? (storage?.getItem(legacyKey)?.endsWith('/still') ? 'C/still' : null));
+  } catch { read(null); }
+}
+restore();
 globalThis.window?.addEventListener?.('storage', event => {
-  if (event.key === key || event.key === null) read(event.newValue);
+  if (event.key === key && event.newValue !== null) read(event.newValue);
+  else if (event.key === key || event.key === null) restore();
 });
 export function chooseMarker(mode: MarkerMode, still: boolean) {
   const value = mode + (still ? '/still' : '/motion');
@@ -23,7 +34,7 @@ export function chooseMarker(mode: MarkerMode, still: boolean) {
 }
 export const reducedMotion = () => !!media?.matches;
 
-// A single 1.5 Hz clock. A cuts out for 40%, C feathers into a 25% blackout.
+// A cuts out for 40% of the shared cycle, C feathers into a 25% blackout.
 // A circular amber falloff is drawn once. Only visibility, scale and alpha change.
 export function makeMarker(root: Container, label: string, y: number, choice = markerChoice) {
   const group = root.addChild(new Container());
@@ -50,7 +61,7 @@ export function makeMarker(root: Container, label: string, y: number, choice = m
     .poly([0,-10, 2,-2, 9,0, 2,2, 0,10, -2,2, -9,0, -2,-2]).fill(0xfffbdf)
     .circle(0, 0, 3).fill(0xffffff);
   return (t:number, active = true, available = true) => {
-    const phase = (t * 1.5) % 1;
+    const phase = (t * MARKER_HZ) % 1;
     const still = choice.still || reducedMotion();
     const distance = Math.abs(phase - .5);
     const mode = choice.mode;

@@ -135,7 +135,7 @@ export function healthSilhouette(hpVal:number,maxHpVal:number,hpPct:number,trail
 interface RightPanel {
   zone:{ name:string; threatLevel:number }; day:number; clock:string; clockIcon:'indoor'|'sun'|'moon';
   mapSvg:string; fn:boolean; stairs:boolean; hasCoat:boolean; coat:boolean; activeCoat:boolean; muted:boolean;
-  keys:{outfit:string;bag:string;map:string};
+  keys:{outfit:string;map:string};
 }
 
 export function fieldRight({zone,day,clock,clockIcon,mapSvg,fn,stairs,hasCoat,coat,activeCoat,muted,keys}:RightPanel) {
@@ -157,8 +157,8 @@ export function fieldRight({zone,day,clock,clockIcon,mapSvg,fn,stairs,hasCoat,co
           ${!fn || hasCoat ? `<button class="icon-key-btn ${activeCoat ? 'active-skin' : ''}" id="btn-hud-outfit" title="${fn ? coat ? '脱下防寒衣' : '穿上防寒衣' : '切换皮肤'} [${keys.outfit}]（当前：${activeCoat ? '红黑外套' : '原始无袖'}）">
             <span class="keycap">${keys.outfit}</span>${fieldPair('coat')}
           </button>` : ''}
-          <button class="icon-key-btn" id="btn-hud-inv" title="背包与存档 [${keys.bag}]">
-            <span class="keycap">${keys.bag}</span>${fieldPair('bag')}
+          <button class="icon-key-btn" id="btn-hud-inv" title="背包与存档 [Tab]">
+            <span class="keycap">Tab</span>${fieldPair('bag')}
           </button>
           <button class="icon-key-btn" id="btn-hud-map" title="世界地图 [${keys.map}]">
             <span class="keycap">${keys.map}</span>${fieldPair('map')}

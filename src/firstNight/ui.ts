@@ -273,6 +273,6 @@ export class FirstNightUI {
     this.write('items',btn('eat',`口粮 ${n.food}${settings.resolve('KeyT')?'':' [T]'}`,!n.food)+
       btn('medicine',pic('medicine')+w.inventory.getCount('medicine')+' ['+key('KeyH')+']',!w.inventory.getCount('medicine'))+
       btn('grenade',pic('grenade')+w.inventory.getCount('grenade')+' ['+key('KeyQ')+']',!w.inventory.getCount('grenade'))+
-      btn('inventory','背包 ['+key('KeyI')+']')+btn('pause','暂停'));
+      btn('inventory','背包 [Tab]')+btn('pause','暂停'));
   }
 }

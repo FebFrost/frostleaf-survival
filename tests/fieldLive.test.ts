@@ -38,6 +38,7 @@ it('shares gameplay fragments across skins and stages without mounting a game or
       expect(html).toContain(objectiveCard(scene===1?'到床边休息至清晨':'回家上床休息','距天亮 10时35分'));
       expect(html).toContain(healthSilhouette(86,100,86,95,1,false));
       expect(html).toContain('id="hud-minimap-btn"');
+      expect(html).toMatch(/id="btn-hud-inv" title="背包与存档 \[Tab\]">\s*<span class="keycap">Tab<\/span>/);
       expect(html).toContain('data-mark="home"');
       expect(html).toContain('data-base-icon');
       expect(html).toContain('data-field-icon');
@@ -186,13 +187,14 @@ it('uses both actual pause variants and preserves the four button ids and feedba
 it('retains the real key labels, clothing availability and prototype debug control',()=>{
   const data={zone:{name:'树林',threatLevel:1},day:2,clock:'07:30',clockIcon:'sun' as const,
     mapSvg:'',fn:true,stairs:true,hasCoat:false,coat:false,activeCoat:false,muted:true,
-    keys:{outfit:'P',map:'J',bag:'U'}};
+    keys:{outfit:'P',map:'J'}};
   const hud=fieldRight(data);
   expect(hud).not.toContain('btn-hud-outfit');
-  expect(hud).toContain('背包与存档 [U]');
+  expect(hud).toContain('背包与存档 [Tab]');
   expect(hud).toContain('世界地图 [J]');
   expect(hud).toContain('stair-hud');
   const classic=fieldRight({...data,fn:false});
+  expect(classic).toContain('背包与存档 [Tab]');
   expect(classic).toContain('切换皮肤 [P]');
   expect(classic).toContain('调试与传送面板 [F1]');
 });

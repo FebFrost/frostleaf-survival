@@ -56,6 +56,14 @@ it.each([true,false])('keeps item hotkeys exclusive to prototype (night=%s)',nig
   }
   send('Tab');
   expect(tab).toHaveBeenCalledOnce();
+  send('KeyI');
+  expect(tab).toHaveBeenCalledTimes(2);
+  expect(settings.bind('KeyI','KeyU')).toBe('');
+  send('KeyI');
+  expect(tab).toHaveBeenCalledTimes(2);
+  send('KeyU');
+  send('Tab');
+  expect(tab).toHaveBeenCalledTimes(4);
 });
 
 it('keeps hidden legacy mappings intact through night settings changes and reset',()=>{
@@ -87,6 +95,8 @@ it('filters only the retired actions from the first-night dialog',()=>{
     settings.backpackOnly=night;
     openSettings({unlock(){},play(){}} as unknown as SoundEngine,()=>{});
     for(const id of ['KeyQ','KeyH']) expect(dialog.innerHTML.includes('data-action="'+id+'"')).toBe(!night);
+    expect(dialog.innerHTML).toContain('Tab 打开背包');
+    expect(dialog.innerHTML).toContain('data-action="KeyI">背包备用键');
     for(const id of ['KeyE','KeyI','KeyR']) expect(dialog.innerHTML).toContain('data-action="'+id+'"');
   }
 });

@@ -26,7 +26,7 @@ describe('menu studies', () => {
           for(const str of ['游戏暂停','继续探索','存档管理','游戏设置','返回标题界面']) expect(svg).toContain(str);
         }else{
           expect(svg).toContain(['主音量','交互　按 E','请按下新键','已用于地图'][s]);
-          for(const str of s===0?['音效与环境','背景音乐','试听音效','静音']:['恢复默认键位','武器 4','背包 / 存档'])
+          for(const str of s===0?['音效与环境','背景音乐','试听音效','静音']:['恢复默认键位','武器 4','背包备用键'])
             expect(svg).toContain(str);
           expect(svg).not.toMatch(/手榴弹|急救包/);
         }

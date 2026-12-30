@@ -30,7 +30,7 @@ const geometry = new Map<string,string[]>([
   ['#hud-root > .hud-top-left .line-guide', ['max-width:248px; overflow-wrap:anywhere;']],
   ['#hud-root > .hud-top-right .zone-card', ['max-width:240px; overflow-wrap:anywhere;']],
   ['#hud-root > .hud-top-right .hud-quick-btns', [
-    'max-width:244px; flex-wrap:wrap; justify-content:flex-end;', 'max-width:202px; gap:3px;',
+    'max-width:244px; flex-wrap:wrap; justify-content:flex-end;', 'max-width:216px; gap:3px;',
   ]],
   ['#hud-root:not(.night-hud) > .hud-top-left', ['top:9px; left:10px; gap:9px;']],
   ['#hud-root:not(.night-hud) > .hud-top-right', ['top:9px; right:10px;']],
@@ -134,7 +134,7 @@ it('covers the live countdown, abnormal condition and stair-layout controls', ()
   const right = fieldRight({
     zone:{ name:'守林人木屋阁楼', threatLevel:3 }, day:12, clock:'21:48', clockIcon:'indoor',
     mapSvg:'<svg data-test-map></svg>', fn:true, stairs:true, hasCoat:true, coat:true,
-    activeCoat:true, muted:true, keys:{outfit:'V', bag:'I', map:'M'},
+    activeCoat:true, muted:true, keys:{outfit:'V', map:'M'},
   });
   expect(left).toContain('width:67%');
   expect(left).toContain('距天亮 12时59分');

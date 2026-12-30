@@ -24,7 +24,7 @@ it.each([true,false])('reuses one glint without flashing the drop body and remov
     for (const mode of modes) {
       Object.assign(markerChoice,{mode,still:false});
       let lit=0;
-      for (let i=0;i<40;i++) {
+      for (let i=0;i<80;i++) {
         d.z=530+i;
         d.bobPhase=i*.2;
         d.alt=90-i;
@@ -37,7 +37,7 @@ it.each([true,false])('reuses one glint without flashing the drop body and remov
         expect(star.y).toBeLessThan(body.y-14);
         if (star.visible) lit++;
       }
-      expect(lit).toBe({A:24,B:40,C:30}[mode]);
+      expect(lit).toBe({A:48,B:80,C:60}[mode]);
     }
     markerChoice.still=true;
     r['animClock']=0;

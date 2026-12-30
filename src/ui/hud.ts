@@ -705,7 +705,7 @@ export class HudController {
         stairs:!!fn && zone.exits.some(e => e.kind === 'stairs_up' && (e.alt ?? 0) > 0),
         hasCoat:!!fn?.night.hasCoat, coat:!!fn?.night.coat,
         activeCoat:this.world.getActiveSkin() === 'coat', muted:this.sound.muted,
-        keys:{outfit:keyLabel('KeyV'),bag:keyLabel('KeyI'),map:keyLabel('KeyM')},
+        keys:{outfit:keyLabel('KeyV'),map:keyLabel('KeyM')},
       })}
 
       ${fn ? '<div class="night-dock-layer">' : ''}
@@ -1411,7 +1411,7 @@ export class HudController {
           <div class="modal-body"><strong>${w.objective}</strong>
             <p>${w.getZone().name} · 第 ${w.dayCount} 天 · ${w.getClockString()}</p>
             <p>家 · ${w.night.home ? w.zones[w.night.home.zoneId].name : '尚未设立'}</p>
-            <p>[Tab] 或 [${keyLabel('KeyI')}] → 存档　·　[Esc] → 存档管理</p>
+            <p>[Tab] → 存档　·　[Esc] → 存档管理</p>
           </div>
         </div></div>`;
       this.bindModalClose();

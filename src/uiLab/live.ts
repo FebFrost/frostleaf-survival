@@ -104,7 +104,7 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
     day:1,clock:danger?'23:08':'19:25',clockIcon:indoor?'indoor':danger?'moon':'sun',
     mapSvg:rail?railAtlas(railId):atlas(stairs?0:indoor?4:backdrop===2?5:2,s!==2),
     fn:!rail,stairs,hasCoat:true,coat:true,
-    activeCoat:true,muted:danger,keys:{outfit:'V',bag:'I',map:'M'},
+    activeCoat:true,muted:danger,keys:{outfit:'V',map:'M'},
   });
   const plan = typeof skin==='string' ? uniformFieldPlan(skin) : skin;
   const attribute = Object.entries(fieldAttributes(plan)).map(([key,value])=>`${key}="${value}"`).join(' ');

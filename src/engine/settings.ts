@@ -3,7 +3,7 @@ export const actions = {
   ShiftLeft: '疾跑', Space: '跳跃', KeyC: '下落辅助', KeyE: '交互',
   KeyR: '装弹', KeyQ: '手榴弹', KeyH: '急救包', KeyF: '手电',
   Digit1: '武器 1', Digit2: '武器 2', Digit3: '武器 3', Digit4: '武器 4',
-  KeyV: '换装', KeyI: '背包 / 存档', KeyM: '地图',
+  KeyV: '换装', KeyI: '背包备用键', KeyM: '地图',
 };
 export type Action = keyof typeof actions;
 export const actionIds = Object.keys(actions) as Action[];

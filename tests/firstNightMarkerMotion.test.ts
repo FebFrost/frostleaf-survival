@@ -2,11 +2,11 @@ import { Container } from 'pixi.js';
 import { expect, it, vi } from 'vitest';
 import { makeMarker, modes, type MarkerChoice } from '../src/firstNight/markerMotion';
 
-it.each(modes)('%s samples one 1.5 Hz cycle at 60 FPS including hidden frames', mode=>{
+it.each(modes)('%s samples one 0.75 Hz cycle at 60 FPS including hidden frames', mode=>{
   const root=new Container();
   const tick=makeMarker(root,'loot-glint',-52,{mode,still:false});
   const group=root.children[0];
-  const frames=Array.from({length:40},(_,i)=>{
+  const frames=Array.from({length:80},(_,i)=>{
     const intensity=tick((i+.5)/60);
     expect(group.y).toBe(-52);
     expect(group.visible).toBe(intensity>0);
@@ -15,7 +15,7 @@ it.each(modes)('%s samples one 1.5 Hz cycle at 60 FPS including hidden frames', 
     return {visible:group.visible,alpha:group.alpha,size:group.scale.x,width:group.getBounds().width};
   });
   const lit=frames.filter(f=>f.visible);
-  expect(lit.length).toBe({A:24,B:40,C:30}[mode]);
+  expect(lit.length).toBe({A:48,B:80,C:60}[mode]);
   const first=frames.indexOf(lit[0]);
   expect(frames.slice(first,first+lit.length)).toEqual(lit);
   expect(Math.max(...lit.map(f=>f.width))).toBeGreaterThan(75);
@@ -42,6 +42,30 @@ it('updates already mounted markers in reduced motion and hides locked hints',()
     expect(tick(.5,true,false)).toBe(0);
     expect(group.visible).toBe(false);
   }
+});
+
+it.each(['A/motion','B/still','C/still'])('inherits only reduced motion from %s without overwriting old choices',async legacy=>{
+  vi.resetModules();
+  const oldKey='frostleaf.firstNight.marker.v1';
+  const store=new Map([[oldKey,legacy]]);
+  const system={matches:false};
+  vi.stubGlobal('window',{localStorage:{getItem:(k:string)=>store.get(k)??null,
+    setItem:(k:string,v:string)=>store.set(k,v)},matchMedia:()=>system});
+  try{
+    const markers=await import('../src/firstNight/markerMotion');
+    expect(markers.markerChoice).toEqual({mode:'C',still:legacy.endsWith('/still')});
+    expect(store.size).toBe(1);
+    expect(markers.chooseMarker('A',false)).toBe(true);
+    expect(store.get(oldKey)).toBe(legacy);
+    vi.resetModules();
+    const loaded=await import('../src/firstNight/markerMotion');
+    expect(loaded.markerChoice).toEqual({mode:'A',still:false});
+    const tick=loaded.makeMarker(new Container(),'loot-glint',0);
+    expect(tick(0)).toBe(0);
+    system.matches=true;
+    expect(tick(0)).toBeGreaterThan(0);
+    expect(tick(0)).toBe(tick(2/3));
+  }finally{vi.unstubAllGlobals();}
 });
 
 it('keeps C by default and applies local and cross-tab choices without remounting',async()=>{

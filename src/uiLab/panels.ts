@@ -323,7 +323,7 @@ export function renderPanels(id:number,style:string,state:number,prefix:string):
       rule('M0 128H600M0 304H600')+
       icon(4,22,174)+t(62,182,'树林',24)+t(591,182,'第 1 天    22:40',23,ink,'end')+
       icon(0,22,259)+t(62,266,'家',24)+t(591,266,'守林人木屋',23,ink,'end')+
-      tag(0,346,264,'Tab  或  I     ›     存档',false)+tag(301,346,280,'Esc     ›     存档管理',false)
+      tag(0,346,264,'Tab     ›     存档',false)+tag(301,346,280,'Esc     ›     存档管理',false)
     const side=scene('firstNight/woods',364,216)+t(12,204,'当前位置    /    树林',18,light)+
       group(0,236,scene('firstNight/cabin_room_v2',364,155)+t(12,143,'家    /    守林人木屋',18,light))
     return spread('旅程信息','第一夜    /    霜叶','F1   /   Esc    关闭',main,side,0)

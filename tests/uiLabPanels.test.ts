@@ -41,6 +41,7 @@ it.each([...'ABCDE'])('shows the merchant, terminal and first night summary in %
   const tasks=renderPanels(14,style,0,'Tasks')
   for(const term of ['12/13','睡到次日清晨','到床边按 E 休息至次日 06:00']) expect(tasks).toContain(term)
   expect(journey).not.toContain('原型旅程')
+  expect(journey).toMatch(/Tab\s+›\s+存档/)
   expect(renderPanels(15,style,4,'NoExtra')).toBe('')
 })
 
