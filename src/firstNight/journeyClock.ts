@@ -26,7 +26,7 @@ export function restoreMinutes(night: SavedClock, tutorial: boolean): number {
 
 export function advanceMinutes(minutes: number, dt: number, outdoor: boolean, paused = false): number {
   if (paused || !Number.isFinite(dt) || dt <= 0) return minutes;
-  const next = minutes + dt / (outdoor ? 10 : 20);
+  const next = minutes + dt / (outdoor ? 5 : 10);
   // Repeated small frame deltas can otherwise miss the dawn boundary by one tick.
   const nearest = Math.round(next);
   return Math.abs(next - nearest) < 1e-8 ? nearest : next;

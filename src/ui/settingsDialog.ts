@@ -1,4 +1,5 @@
 import './settings.css';
+import { bindPickupPicker, pickupPicker } from './weaponPickupPicker';
 import type { SoundEngine } from '../engine/audio';
 import { actions, channels, keyLabel, settings, type Action, type Channel } from '../engine/settings';
 
@@ -24,6 +25,7 @@ export function openSettings(sound: SoundEngine, onReturn: () => void) {
           <button id="settings-mute"></button>
           <button id="settings-preview">试听音效</button>
         </div>
+        ${pickupPicker}
         <p>鼠标左键攻击，右键瞄准，滚轮切换武器。方向键也可移动，Tab 打开背包，F1 调试，Esc 暂停。</p>
         <p id="drop-hint"></p>
       </section>
@@ -40,6 +42,7 @@ export function openSettings(sound: SoundEngine, onReturn: () => void) {
   const mute = dialog.querySelector<HTMLButtonElement>('#settings-mute')!;
   const preview = dialog.querySelector<HTMLButtonElement>('#settings-preview')!;
   const buttons = dialog.querySelectorAll<HTMLButtonElement>('[data-action]');
+  const pickup = bindPickupPicker(dialog,take=>sound.previewPickup(take));
   function update(message = '') {
     for (const button of buttons) {
       const id = button.dataset.action as Action;
@@ -49,6 +52,7 @@ export function openSettings(sound: SoundEngine, onReturn: () => void) {
     mute.textContent = sound.muted ? '取消静音' : '静音';
     mute.setAttribute('aria-pressed', String(sound.muted));
     preview.disabled = sound.muted || !settings.volume.master || !settings.volume.effects;
+    pickup.refresh();
     dialog.querySelector('#drop-hint')!.textContent =
       '下落时按住 ' + keyLabel('KeyC') + ' 或左 Ctrl，再按 ' + keyLabel('Space') + '。';
     dialog.querySelector('footer')!.textContent = message || (pending
@@ -101,6 +105,8 @@ export function openSettings(sound: SoundEngine, onReturn: () => void) {
   mute.onclick = () => { sound.toggleMute(); update(); };
   preview.onclick = () => { sound.unlock(); sound.play('ui_click', 0.8); };
   dialog.onclose = () => {
+    pickup.dispose();
+    sound.stopPickupPreview();
     dialog.remove();
     onReturn();
   };

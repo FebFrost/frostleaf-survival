@@ -64,15 +64,15 @@ it('silences only new room arrivals, keeping other messages and the outdoor arri
   const { w,door } = session();
   const messages = () => w.drainEvents().filter(e=>e.type==='toast').map(e=>e.payload?.text);
   w.drainEvents();
-  w.emit('toast',{text:'进入区域：'+w.zones[shop].name});
+  w.emit('toast',{text:w.zones[shop].name});
   w.emit('toast',{text:'极寒冻伤'});
   door(yard,'fn_siding_works_west');
-  expect(messages()).toEqual(['进入区域：'+w.zones[shop].name,'极寒冻伤']);
+  expect(messages()).toEqual([w.zones[shop].name,'极寒冻伤']);
   door(shop,'fn_works_to_control');
   door(control,'fn_works_control_return');
   expect(messages()).toEqual([]);
   door(shop,'fn_works_west');
-  expect(messages()).toEqual(['进入区域：'+w.zones[yard].name]);
+  expect(messages()).toEqual([w.zones[yard].name]);
 });
 
 it.each([20,60,120])('starts once and opens exactly after six active seconds at %i Hz', hz => {

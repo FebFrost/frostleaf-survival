@@ -20,13 +20,14 @@ vi.mock('../src/firstNight/sceneArt', () => ({
   },
 }));
 
-function scene(id: string, world?: FirstNightWorld) {
+function scene(id: string, world?: FirstNightWorld, still = false) {
   const w = world ?? new FirstNightWorld(new MemoryStorage());
   if (!world) w.startNew(1217);
   const zone = w.getZone(id);
   const depth = new Container(), ground = new Container(), lights: LightDef[] = [];
   const scenery = new NightScenery(zone, {
     depth, ground, lights, effects: new StillLifeEffects(), tex: () => Texture.WHITE,
+    markerChoice:{mode:'C',still},
     scale: () => id === 'fn_timber' ? .91 : 1, order: (_, z) => z, zoneById: key => w.zones[key],
   });
   const draw = () => scenery.update(w.night, 2/3, 1/60);
@@ -34,7 +35,7 @@ function scene(id: string, world?: FirstNightWorld) {
   return { w, zone, depth, ground, lights, scenery, draw, flags: w.night.flags };
 }
 
-it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s pulses both markers and moves emphasis to the existing mattress', id => {
+it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s retires the terminal and pillow markers on their own interactions', id => {
   const { w, zone, depth, lights, scenery, draw } = scene(id);
   const terminal = depth.getChildByLabel('home-glint', true)!;
   const bed = depth.getChildByLabel('bed-glint', true)!;
@@ -57,22 +58,124 @@ it.each(['fn_snow_start_room', 'fn_siding_room', 'fn_woods_room'])('%s pulses bo
   expect(bed.alpha).toBeLessThan(weak);
   expect(bed.alpha).toBeGreaterThan(0);
   expect(bed.scale.x).toBeLessThan(.6);
-  w.night.home = { zoneId:id, x:306, z:527 };
+  w.night.stage = 'home';
+  w.enterZoneImmediate(id,306,527);
+  expect(w.tryInteract()).toBe(true);
+  expect(w.night.flags[id+'_home']).toBe(true);
   draw();
-  expect([terminal.visible, bed.visible]).toEqual([true, true]);
-  expect(terminal.alpha).toBeLessThan(bed.alpha);
+  expect([terminal.visible, bed.visible]).toEqual([false, true]);
+  expect(lamp(101).color).toBe(0x69ffb7);
+  expect(lamp(101).intensity).toBeGreaterThan(0);
   expect(lamp(58).intensity).toBe(0);
   expect(lamp(70).intensity).toBeGreaterThan(0);
-  const lit = bed.alpha, dim = terminal.alpha;
+  const lit = bed.alpha;
   scenery.update(w.night, 1, 1/60);
   expect(bed.alpha).toBeLessThan(lit);
-  expect(terminal.alpha).toBeLessThan(dim);
-  expect(terminal.alpha).toBeGreaterThan(0);
-  w.night.home.zoneId = 'another_room';
+  expect(terminal.alpha).toBe(0);
+  w.enterZoneImmediate(id,152,554);
+  expect(w.getActiveInteractPrompt()?.id).toBe(id+'_bed');
+  expect(w.tryInteract()).toBe(true);
+  expect(w.night.flags[id+'_bed']).toBe(true);
   draw();
-  expect(terminal.alpha).toBeGreaterThan(bed.alpha);
+  expect([terminal.visible,bed.visible,lamp(58).intensity,lamp(70).intensity]).toEqual([false,false,0,0]);
   scenery.destroy();
   expect(depth.children).toHaveLength(0);
+});
+
+it.each([true,false])('remembers both interactions across reload and moving homes (still=%s)',still=>{
+  const id='fn_snow_start_room', next='fn_woods_room';
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.startNew(1217);
+  w.enterZoneImmediate(next,306,527);
+  w.night.home={zoneId:next,x:306,z:527};
+  Object.assign(w.night.flags,{[id+'_home']:true,[id+'_bed']:true,[next+'_home']:true,fn_rested:true});
+  w.night.completed=true;
+  w.night.stage='complete';
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame('manual')).toBe(true);
+  const old=scene(id,w,still);
+  const current=scene(next,w,still);
+  for(const t of [0,2/3,1,2]){
+    old.scenery.update(w.night,t,1/60);
+    expect(old.depth.getChildByLabel('home-glint',true)!.visible).toBe(false);
+    expect(old.depth.getChildByLabel('bed-glint',true)!.visible).toBe(false);
+    expect(old.lights.filter(l=>[58,70].includes(l.radius)).every(l=>l.intensity===0)).toBe(true);
+  }
+  expect(old.depth.getChildByLabel('ration',true)!.parent!.visible).toBe(true);
+  expect(current.depth.getChildByLabel('home-glint',true)!.visible).toBe(false);
+  expect(current.depth.getChildByLabel('bed-glint',true)!.visible).toBe(true);
+  w.enterZoneImmediate(id,306,527);
+  expect(w.tryInteract()).toBe(true);
+  w.enterZoneImmediate(id,152,554);
+  expect(w.getActiveInteractPrompt()?.id).toBe(id+'_bed');
+  old.draw();
+  expect(old.depth.getChildByLabel('bed-glint',true)!.visible).toBe(false);
+});
+
+it.each([
+  [false,undefined,true], [true,false,true], [true,undefined,false], [true,true,false],
+] as const)('infers legacy home and bed markers (completed=%s rested=%s)',(completed,rested,visible)=>{
+  const id='fn_snow_start_room';
+  const {w,depth,draw}=scene(id);
+  w.night.home={zoneId:id,x:306,z:527};
+  w.night.completed=completed;
+  if(rested!==undefined) w.night.flags.fn_rested=rested;
+  draw();
+  expect(depth.getChildByLabel('home-glint',true)!.visible).toBe(false);
+  expect(depth.getChildByLabel('bed-glint',true)!.visible).toBe(visible);
+  expect(w.night.flags[id+'_bed']).toBeUndefined();
+});
+
+it('keeps legacy rest local to known homes after moving and rebuilding',()=>{
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.startNew(1217);
+  w.night.home={zoneId:'fn_woods_room',x:306,z:527};
+  w.night.flags.fn_snow_start_room_home=true;
+  w.night.flags.fn_rested=true;
+  const former=scene('fn_snow_start_room',w);
+  expect(former.depth.getChildByLabel('bed-glint',true)!.visible).toBe(false);
+  expect(former.depth.getChildByLabel('home-glint',true)!.visible).toBe(false);
+  const untouched=scene('fn_siding_room',w);
+  expect(untouched.depth.getChildByLabel('bed-glint',true)!.visible).toBe(true);
+  expect(untouched.depth.getChildByLabel('home-glint',true)!.visible).toBe(true);
+});
+
+it('only restores a previously used terminal when the first home is actually missing',()=>{
+  const {w,depth,draw,zone}=scene('fn_woods_room');
+  w.night.flags[zone.id+'_home']=true;
+  const terminal=depth.getChildByLabel('home-glint',true)!;
+  draw();
+  expect(terminal.visible).toBe(false);
+  w.night.stage='home';
+  draw();
+  expect(terminal.visible).toBe(true);
+  w.night.home={zoneId:'fn_siding_room',x:306,z:527};
+  draw();
+  expect(terminal.visible).toBe(false);
+});
+
+it('gates even static glints on a restored hunter shelter and leaves the supply visible',()=>{
+  const id='fn_camp_room';
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.startNew(8429);
+  w.enterZoneImmediate(id,440,560);
+  w.night.home={zoneId:id,x:306,z:527};
+  expect(w.saveManual()).toBe(true);
+  expect(w.continueGame('manual')).toBe(true);
+  const {depth,flags,lights,draw}=scene(id,w,true);
+  const bed=depth.getChildByLabel('bed-glint',true)!;
+  const terminal=depth.getChildByLabel('home-glint',true)!;
+  expect([terminal.visible,bed.visible]).toEqual([false,true]);
+  flags.hunter_invited=false;
+  draw();
+  expect([terminal.visible,bed.visible]).toEqual([false,false]);
+  expect(lights.filter(l=>[58,70].includes(l.radius)).every(l=>l.intensity===0)).toBe(true);
+  expect(depth.getChildByLabel('loot-glint',true)!.visible).toBe(true);
+  flags.hunter_invited=true;
+  flags[id+'_bed']=true;
+  draw();
+  expect([terminal.visible,bed.visible]).toEqual([false,false]);
+  expect(depth.getChildByLabel('loot-glint',true)!.visible).toBe(true);
 });
 
 it('projects the pillow and top lamp above the real sorted furniture and player, below floating text', () => {

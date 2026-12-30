@@ -781,7 +781,7 @@ body {
 
 .unread-badge.has-unread {
   color: #ff6b76;
-  text-shadow: 0 0 8px rgba(230, 50, 62, 0.7);
+  text-shadow: none;
 }
 
 .unread-badge.none {
@@ -789,6 +789,7 @@ body {
 }
 
 .unread-dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -796,7 +797,6 @@ body {
 
 .unread-badge.has-unread .unread-dot {
   background: var(--signal-red-bright);
-  box-shadow: 0 0 8px var(--signal-red-bright);
 }
 
 .unread-badge.none .unread-dot {

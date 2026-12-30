@@ -118,6 +118,20 @@ it('drops the pointed item, rechecks live coordinates, and suppresses the traili
   expect(equippedGear(w)).toBe('pistol');
 }));
 
+it('ignores a context request during a rail drag and completes just the intended swap',()=>run((w,ui,p)=>{
+  p.down({gear:'1'});
+  p.move(2);
+  const blocked={preventDefault(){},stopPropagation(){},target:{closest:()=>p.rail[1]}};
+  (ui.shell as unknown as HTMLElement).oncontextmenu!(blocked as unknown as PointerEvent);
+  expect(gearSlots(w)).toEqual(['axe','pistol',null,null]);
+  expect(p.ghosts.size).toBe(1);
+  p.up(2);
+  p.clean();
+  expect(gearSlots(w)).toEqual(['pistol','axe',null,null]);
+  expect(equippedGear(w)).toBe('pistol');
+  expect(w.night.unreadItems).toEqual(['grenade','mp5']);
+}));
+
 it('reorders only bindings, preserving aim, selection and unread state',()=>run((w,ui,p)=>{
   w.player.aiming=true;
   w.player.crosshairSpread=.1;

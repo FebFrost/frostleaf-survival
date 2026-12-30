@@ -60,7 +60,7 @@ it.each(['all','left','right','toast'])('matches each long notification location
     expect(markup().includes('hud-top-right stair-hud')).toBe(scene===1);
     expect(markup()).not.toContain('data-mark="home"');
     expect(append).toHaveBeenCalledTimes(3);
-    expect(append.mock.calls[0][0].textContent).toBe('进入区域 · '+name);
+    expect(append.mock.calls[0][0].textContent).toBe(name);
     expect(shadow.innerHTML).not.toMatch(/#toast-root\s*\{\s*visibility:hidden/);
   }
 });

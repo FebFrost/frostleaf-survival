@@ -18,6 +18,33 @@ it.each(['A','C','E'])('pairs the %s title reader and game grid with the same ma
   expect(grid).toContain(gate+'.modal-box[data-page="saves"]');
 });
 
+it.each(['night','prototype'] as const)('shows compact, distinct badges on both %s pages',mode=>{
+  for (const page of [0,1]) {
+    const html=renderTitleLoadPanel({mode,page,slots:[],allowPrototype:true});
+    const badges=[...html.matchAll(/class="save-badge" role="img" title="([^"]+)" aria-label="\1">\s*<svg aria-hidden="true"[^>]*>(.*?)<\/svg>\s*(\d+)\s*<\/span>/gs)];
+    const count=mode==='prototype' && page===1 ? 9 : 10;
+    expect(badges).toHaveLength(count);
+    expect(badges[0][1]).toMatch(/^自动存档/);
+    expect(badges[0][3]).toBe(mode==='night'?'00':'18');
+    expect(badges[0][2]).not.toBe(badges[1][2]);
+    badges.slice(1).forEach((badge,i)=>{
+      expect(badge[1]).toMatch(/^手动存档/);
+      expect(badge[3]).toBe(String(page*9+i+1).padStart(2,'0'));
+    });
+    expect(html.replace(/<[^>]+>/g,'')).not.toMatch(/自动存档|手动存档|无封面/);
+  }
+});
+
+it('uses one corner rule for the save frame, badges, actions, and cover mask',()=>{
+  for (const [skin,radius] of Object.entries({A:3,C:5,E:13})) {
+    const rule=grid.split('[data-field-saves="'+skin+'"] .modal-box[data-page="saves"] {')[1].split('}')[0];
+    expect(rule).toContain('--save-radius:'+radius+'px');
+  }
+  expect(grid).toMatch(/:is\(\.save-card,\.save-badge,button,[^{]+\{\s*border-radius:var\(--save-radius,1px\)/);
+  expect(title).toContain('border-radius:var(--save-radius,1px)');
+  expect(grid).toMatch(/\.save-image:has\(img\)::after\s*\{[^}]*border-radius:inherit/);
+});
+
 it('keeps missing images silent, with slot details and enabled feedback only where loadable',()=>{
   const saved={slot:'manual',zoneName:'守林人木屋',savedAt:'2026/12/29 12:45:09'};
   const html=renderTitleLoadPanel({mode:'night',page:0,slots:[saved],allowPrototype:true});

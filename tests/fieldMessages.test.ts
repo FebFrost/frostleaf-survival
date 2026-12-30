@@ -102,7 +102,7 @@ it('keeps four complete notifications, ignores adjacent repeats and fades out on
     className:'', textContent:'', style:{}, remove(){ root.removeChild(this); },
   }) });
   const hud: HudController = Object.assign(Object.create(HudController.prototype),{toastRoot:root,titleOpen:false});
-  const items=['进入区域 · 末班货台','已保存至手动存档 2','背包已满','电源接通 · 门锁打开',
+  const items=['末班货台','已保存至手动存档 2','背包已满','电源接通 · 门锁打开',
     '物资不足，先在屋外拾取木材，再回到壁炉旁点火。'];
   for (const item of items) hud.pushToast(item);
   hud.pushToast(items[4]);

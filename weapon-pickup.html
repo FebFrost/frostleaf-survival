@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>武器拾取试听 · 霜叶北境求生</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/frostleaf-16.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/frostleaf-32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/frostleaf-48.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/frostleaf-180.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <style>
+    body.audition {
+      display:grid; grid-template-columns:minmax(0,1fr); padding:12px 8px; overflow:auto;
+      background:linear-gradient(#0b1018bf,#080a0ee8),url('./assets/backgrounds/bg_outpost.png') center/cover;
+    }
+    .audition main.settings {
+      width:min(420px,100%); max-height:none; margin:auto; padding:clamp(14px,5vw,28px);
+      color:#fff4cd; background:#384030 url('/ui-skins/radio.png') center/cover;
+      border:1px solid #b1ab8a8c; border-radius:5px;
+      box-shadow:inset 0 0 0 4px #141e1766,0 15px 45px #0008;
+    }
+    .audition h1 { font:800 clamp(20px,6vw,24px) var(--font-display); margin:0; }
+    .audition .settings p { color:#e3dfc5; margin:8px 0 14px; }
+    .audition .pickup-picker { gap:9px; }
+    .audition .pickup-option button {
+      min-width:clamp(50px,16vw,64px); padding:9px 6px; border-radius:5px;
+      color:#ffce79; background:#121b15c9; border:1px solid #b1ab8a8c;
+      box-shadow:0 2px #121608,inset 0 1px #fff9cb4d;
+    }
+    .audition .settings .pickup-option button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) {
+      color:#2d2819; background:#f1c16b; border-color:#ffdc83;
+    }
+    .audition .settings input { accent-color:#f1c16b; }
+    .audition .settings label { margin:14px 0 0; }
+    .audition .settings output,.audition a { color:#ffce79; text-underline-offset:4px; }
+    .audition :focus-visible { outline:2px solid #ffdc83; outline-offset:2px; }
+  </style>
+</head>
+<body class="audition">
+  <main class="settings">
+    <h1>霜叶 · 拾取试听</h1>
+    <p>采纳后，下次获得武器时生效。</p>
+    <section id="sounds"></section>
+    <label>本页试听音量 <output for="level">60%</output>
+      <input type="range" min="0" max="100" value="60" id="level">
+    </label>
+    <p>沿用游戏静音和音量设置。</p>
+    <a href="./first-night.html">返回游戏标题</a>
+  </main>
+  <script type="module" src="./src/weaponPickupPreview.ts"></script>
+</body>
+</html>

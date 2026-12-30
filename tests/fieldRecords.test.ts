@@ -70,11 +70,19 @@ it('renders only inert fixture data for all four record states',()=>{
   expect(night).not.toContain('data-save-night="auto"');
   expect(classic).toContain('data-record="load" data-slot="18"');
   expect(classic).not.toContain('data-record="save" data-slot="18"');
-  expect(classic).toContain('自动存档 #18');
+  expect(classic).toContain('aria-label="自动存档 #18"');
   expect(classic).not.toContain('data-save-night');
   expect(confirm).toContain('data-confirm-night="manual"');
   expect(confirm).toContain('data-cancel-night="manual"');
   for (const method of Object.values(storage)) expect(method).not.toHaveBeenCalled();
+});
+
+it.each([1,2,3,4])('retains accessible save types but shows only the marks and numbers in sample %i',state=>{
+  const html=recordPreview(state);
+  expect(html.replace(/<[^>]+>/g,'')).not.toMatch(/自动存档|手动存档|无封面/);
+  expect(html.match(/class="save-badge" role="img"/g)).toHaveLength(10);
+  expect(html).toContain('aria-label="自动存档');
+  expect(html).toContain('aria-label="手动存档');
 });
 
 it('shares the same sample slots with the read-only title panel, including a legacy record',()=>{

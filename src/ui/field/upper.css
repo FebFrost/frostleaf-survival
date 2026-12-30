@@ -78,7 +78,6 @@
 :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left :is(.unread-badge.has-unread,.line-guide.signal-lost strong) {
   color:var(--up-alert); text-shadow:none;
 }
-:is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .unread-dot { box-shadow:none; background:currentColor; }
 :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .night-objective { width:202px; }
 :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-card { max-width:248px; }
 :is([data-field-task="A"],[data-field-task="C"],[data-field-task="E"]) #hud-root .hud-top-left .quest-toast-top { flex-wrap:wrap; row-gap:2px; }

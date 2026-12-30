@@ -137,7 +137,7 @@ export function mountLive(host:HTMLElement,skin:FieldSkin|FieldPlan,scene:number
     root.querySelectorAll('.field-pause .tac-btn')[selection].classList.add('is-selected');
   } else if (!bottom && mode!=='records') {
     const stack = root.querySelector('#toast-root')!;
-    const arrival = '进入区域 · '+name;
+    const arrival = name;
     const messages = [
       [arrival],
       ['极寒失温 · 靠近火源回暖'],

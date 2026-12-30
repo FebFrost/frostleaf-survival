@@ -50,7 +50,8 @@ it.each([20,30,60,120])('blocks the rear route, leaves a ground aisle and both a
   expect(w.tryInteract()).toBe(false);
   tick(hz);
   expect(w.night.weapons).toEqual(['axe']);
-  expect(w.drainEvents().filter(e=>e.type==='sfx' && e.payload?.name==='pickup')).toHaveLength(1);
+  expect(w.drainEvents().filter(e=>e.type==='sfx' && ['pickup','weapon_pickup','weapon_switch'].includes(String(e.payload?.name)))
+    .map(e=>e.payload?.name)).toEqual(['weapon_pickup']);
 });
 
 it.each([20,60,120])('sheds descending feet at corners and centres without becoming a jump pad at %i Hz', hz=>{

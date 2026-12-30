@@ -1,6 +1,20 @@
 /* The existing record surface supplies its paper, panel or contour palette. */
-[data-page="quests"] > .modal-body:has(> .quest-log) {
-  min-height:0; padding:clamp(6px,1.25cqw,19px) clamp(9px,1.8cqw,28px);
+/* Keep the record geometry independent of the skin assigned to saves. */
+.bag-shell > .modal-box[data-page="quests"] { --fs-radius:1px }
+[data-field-quests="A"] .bag-shell > .modal-box[data-page="quests"] { --fs-radius:3px }
+[data-field-quests="C"] .bag-shell > .modal-box[data-page="quests"] { --fs-radius:5px }
+[data-field-quests="E"] .bag-shell > .modal-box[data-page="quests"] { --fs-radius:13px }
+.bag-shell > .modal-box[data-page="quests"] {
+  border-width:1px;
+  border-radius:var(--fs-radius) !important;
+  & > .modal-body {
+    --fs-radius:inherit !important;
+    min-height:0; padding:clamp(6px,1.25cqw,19px) clamp(9px,1.8cqw,28px);
+    border-radius:var(--fs-radius) !important;
+  }
+  & > .modal-header :is(button,kbd) { border-radius:var(--fs-radius) }
+  & > .modal-header .tab-btn { border:1px solid transparent }
+  & > .modal-header .tab-btn.active { border-color:#ffffff73; background:#ffffff12 }
 }
 .quest-log {
   --ink:var(--fs-text,#f3f4f6);
@@ -19,15 +33,15 @@
 .quest-log > nav { grid-column:1/-1; display:flex; border-bottom:1px solid var(--line); gap:.4em }
 .quest-log :is([data-quest-id],[data-quest-tab]) {
   background:none; color:var(--note); border:0; font:inherit; cursor:pointer;
-  border-radius:var(--fs-radius,2px);
+  border-radius:var(--fs-radius,1px);
 }
-.quest-log [data-quest-tab] { padding:.32em 1.45em; border-bottom:3px solid transparent; font-weight:800 }
-.quest-log [data-quest-tab][aria-pressed=true] { border-bottom-color:var(--mark); color:var(--mark) }
+.quest-log [data-quest-tab] { padding:.32em 1.45em; border:1px solid transparent; font-weight:800 }
+.quest-log [data-quest-tab][aria-pressed=true] { border-color:var(--line); background:var(--wash); color:var(--mark) }
 .quest-log :is([data-quest-id],[data-quest-tab]):hover { background:var(--wash) }
 .quest-log :is([data-quest-id],[data-quest-tab]):focus-visible { outline:2px solid var(--mark); outline-offset:-3px }
 .quest-log .ql-dot {
   display:inline-block; width:.58em; height:.58em; margin:0 .38em; border-radius:50%;
-  background:#ed3f37; box-shadow:0 0 0 1px #64181080,0 0 0 2px #ffeddf82; vertical-align:.25em;
+  background:var(--signal-red-bright); vertical-align:.2em;
 }
 .quest-log :is(.ql-index,article) {
   overflow:auto; min-width:0; min-height:0; scrollbar-width:thin;
@@ -36,26 +50,34 @@
 .quest-log .ql-index { padding-right:.85em; border-right:1px dashed var(--line) }
 .quest-log [data-quest-id] {
   display:block; width:100%; text-align:left; padding:1em .85em; margin-bottom:.55em;
-  border-left:3px solid transparent; border-bottom:1px solid var(--line);
+  border:1px solid var(--line);
 }
-.quest-log [data-quest-id][aria-pressed=true] { background:var(--wash); border-left-color:var(--mark); color:var(--ink) }
+.quest-log [data-quest-id][aria-pressed=true] { background:var(--wash); border-color:var(--mark); color:var(--ink) }
 .quest-log .ql-name { display:flex; align-items:center; flex-wrap:wrap; gap:.32em; font-size:1.16em; font-weight:800 }
 .quest-log .ql-name b { margin-left:auto; color:var(--mark); font-size:.85em; white-space:nowrap }
 .quest-log .ql-hint { display:block; margin:.48em 0; color:var(--note) }
 .quest-log progress {
   appearance:none; display:block; height:.35em; width:100%; background:var(--line);
-  color:var(--mark); border:0; accent-color:var(--mark);
+  color:var(--mark); border:0; accent-color:var(--mark); border-radius:var(--fs-radius,1px); overflow:hidden;
 }
 .quest-log progress::-webkit-progress-bar { background:transparent }
 .quest-log progress::-webkit-progress-value { background:var(--mark) }
 .quest-log progress::-moz-progress-bar { background:var(--mark) }
-.quest-log .ql-stock { display:grid; margin-top:1.45em; border-top:1px dashed var(--line); padding-top:.85em }
-.quest-log .ql-stock b { color:var(--mark); margin-bottom:.25em }
-.quest-log .ql-stock span { padding:.47em 0; border-bottom:1px dotted var(--line) }
-.quest-log .ql-stock [data-done=true] { color:var(--good) }
+.quest-log .ql-stock {
+  display:flex; flex-wrap:wrap; gap:.55em; margin-top:1.1em; border-top:1px dashed var(--line); padding-top:.85em;
+}
+.quest-log .ql-stock b { flex-basis:100%; color:var(--mark) }
+.quest-log .ql-stock [data-done] {
+  display:grid; place-items:center; position:relative; width:clamp(30px,3.15cqw,56px);
+  aspect-ratio:1; padding:.36em; color:var(--note); background:var(--fs-tile,#ffffff0b);
+  border:1px dashed var(--line); border-radius:var(--fs-radius,1px);
+}
+.quest-log .ql-stock svg { width:100%; height:100%; pointer-events:none }
+.quest-log .ql-stock [data-done=true] { color:var(--good); border-style:solid }
+.quest-log .ql-stock [data-done]:hover { outline:1px solid currentColor }
 .quest-log article { padding-right:.4em }
 .quest-log figure {
-  margin:0; position:relative; isolation:isolate; border-radius:var(--fs-radius,2px);
+  margin:0; position:relative; isolation:isolate; border-radius:var(--fs-radius,1px);
   background:#253342; overflow:hidden;
 }
 .quest-log figure img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 56%; z-index:-1 }
@@ -70,12 +92,12 @@
 .quest-log ol { padding:0; margin:0; list-style:none }
 .quest-log li {
   display:grid; grid-template-columns:2em minmax(0,1fr) auto; align-items:baseline;
-  padding:.46em .58em; border-top:1px solid var(--line); color:var(--note);
+  padding:.46em .58em; border-radius:var(--fs-radius,1px); border-top:1px solid var(--line); color:var(--note);
 }
 .quest-log li p { margin:.13em 0 0; font-size:max(11px,.91em); font-weight:500 }
 .quest-log li small { padding-left:.45em; font-size:.86em }
 .quest-log li[data-phase=done] :is(span,small) { color:var(--good) }
-.quest-log li[data-phase=now] { background:var(--wash); color:var(--ink); box-shadow:inset 3px 0 var(--mark) }
+.quest-log li[data-phase=now] { background:var(--wash); color:var(--ink); outline:1px solid var(--line); outline-offset:-1px; border-color:transparent }
 .quest-log li[data-phase=now] :is(b,span,small) { color:var(--mark) }
 .quest-log .ql-empty { grid-column:1/-1; align-self:center; text-align:center }
 [data-field-quests="A"] .quest-log { padding-left:7px }
@@ -89,7 +111,6 @@
   .quest-log .ql-index { padding-right:.4em }
   .quest-log [data-quest-id],.quest-log li { padding:.35em .48em }
   .quest-log .ql-stock { margin-top:.75em; padding-top:.4em }
-  .quest-log .ql-stock span { padding:.22em 0 }
   .quest-log li[data-phase=done] p { display:none }
 }
 @container (width < 510px) {
@@ -97,15 +118,50 @@
   .quest-log .ql-index { display:flex; gap:.5em; padding:0; border:0 }
   .quest-log [data-quest-id] { flex:1 0 44%; margin:0 }
   .quest-log .ql-stock { display:flex; flex-wrap:wrap; align-items:center; gap:.6em; margin-top:.3em }
-  .quest-log .ql-stock span { border:0 }
   .quest-log article { padding:0; overflow:visible }
 }
-.quest-log li.ql-leg { grid-template-columns:7.1em minmax(0,1fr); padding-block:.62em }
-.quest-log .ql-leg div { display:flex; flex-wrap:wrap; gap:.18em .8em }
-.quest-log .ql-leg div span[data-step] { color:var(--note); font-size:.95em }
-.quest-log .ql-leg div span[data-step=done] { color:var(--good) }
-.quest-log .ql-leg div span[data-step=now] { color:var(--mark); font-weight:900; border-bottom:1px solid }
-.quest-log .ql-leg div p { width:100% }
+.quest-log li.ql-leg {
+  grid-template-columns:7.1em minmax(0,1fr); padding-block:.35em;
+  align-items:start;
+}
+.quest-log .ql-leg > b { align-self:center }
+.quest-log .ql-leg > div { display:flex; flex-wrap:wrap; gap:.32em .82em }
+.quest-log .ql-leg [data-step] { display:contents }
+.quest-log [data-quest-step] {
+  display:grid; place-items:center; position:relative; cursor:help;
+  font:inherit; color:var(--note); background:var(--fs-tile,#ffffff0b);
+  width:clamp(34px,3.32cqw,62px); aspect-ratio:1; padding:.37em;
+  border:1px dashed var(--line); border-radius:var(--fs-radius,1px);
+}
+.quest-log [data-quest-step] svg { width:100%; height:100%; pointer-events:none }
+.quest-log [data-step=done] button { color:var(--good); border-style:solid }
+.quest-log .ql-stock [data-done=true]::after,
+.quest-log [data-step=done] button::after {
+  content:""; position:absolute; right:-.17em; top:-.18em;
+  width:.41em; height:.78em; transform:rotate(42deg);
+  border:solid currentColor; border-width:0 .18em .18em 0;
+}
+.quest-log [data-step=now] button {
+  border:2px solid currentColor; background:var(--wash); color:var(--mark);
+}
+.quest-log [data-step=now] button::before {
+  content:""; position:absolute; left:-.55em; top:calc(50% - .29em);
+  border:.29em solid transparent; border-left:.4em solid currentColor;
+}
+.quest-log [data-quest-step]:is(:hover,:focus-visible) {
+  outline:2px solid var(--ink); outline-offset:2px;
+}
+.quest-log .ql-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.quest-log .ql-leg p,.quest-log .ql-tip {
+  order:1; flex:1 0 100%; min-width:0; font-weight:500; font-size:max(11px,.92em);
+}
+.quest-log .ql-tip { display:none }
+/* Keep the explanation in the same row's flow, even at the bottom of the scroll area. */
+.quest-log .ql-leg div:has(button:is(:hover,:focus)) p { display:none }
+.quest-log .ql-leg button:hover + .ql-tip,
+.quest-log .ql-leg div:not(:has(button:hover)) button:focus + .ql-tip {
+  display:block; color:var(--ink);
+}
 @container (width < 700px) {
   .quest-log li.ql-leg { grid-template-columns:1fr; padding-block:.32em }
 }

@@ -92,7 +92,9 @@ export function nightTrigger(p: PlayerState, input: InputSnapshot, automatic: bo
   return bursts.has(p);
 }
 
-function select(world: CombatWorld, slot:Slot, id:NightGear|null, previous=equippedGear(world)) {
+type SelectionSource = 'manual' | 'pickup';
+
+function select(world: CombatWorld, slot:Slot, id:NightGear|null, previous=equippedGear(world), source:SelectionSource='manual') {
   const p = world.player;
   const prevSlot = p.weaponSlot;
   if (previous === id && prevSlot === slot && !!p.unarmed === !id) return;
@@ -105,7 +107,7 @@ function select(world: CombatWorld, slot:Slot, id:NightGear|null, previous=equip
   p.meleeAnimTimer = 0;
   p.actionPose = p.recoilWeapon = undefined;
   p.crosshairSpread = id && id !== 'grenade' ? NIGHT_WEAPONS[id].spreadMax ?? 0 : 0;
-  world.emit('sfx', { name: 'weapon_switch', volume: 0.55 });
+  if (source !== 'pickup') world.emit('sfx', { name: 'weapon_switch', volume: 0.55 });
   world.emit('weapon_switched', { slot, prevSlot, dir: slot > prevSlot ? 1 : -1 });
 }
 
@@ -113,7 +115,7 @@ function blocked(w:CombatWorld) {
   return w.player.dead || w.falling || ('sleeping' in w && !!w.sleeping) || w.transitionState !== 'none';
 }
 
-export function assignGear(w:CombatWorld, slot:Slot, id:NightGear|null):boolean {
+export function assignGear(w:CombatWorld, slot:Slot, id:NightGear|null, source:SelectionSource='manual'):boolean {
   if (blocked(w) || !slots.includes(slot) || (id !== null && !owned(w,id))) return false;
   const previous = equippedGear(w);
   const next = [...gearSlots(w)];
@@ -121,7 +123,7 @@ export function assignGear(w:CombatWorld, slot:Slot, id:NightGear|null):boolean 
   if (from >= 0) next[from] = next[slot-1];
   next[slot-1] = id;
   w.night.gearSlots = next;
-  if (id || slot === w.player.weaponSlot) select(w,slot,id,previous);
+  if (id || slot === w.player.weaponSlot) select(w,slot,id,previous,source);
   return true;
 }
 
@@ -156,7 +158,7 @@ export function assignHand(world: CombatWorld, hand: Hand, id: WeaponId | null):
   return true;
 }
 
-export function equipWeapon(world: CombatWorld, id: WeaponId | null): boolean {
+export function equipWeapon(world: CombatWorld, id: WeaponId | null, source:SelectionSource='manual'): boolean {
   if (blocked(world)) return false;
   if (!id) { select(world,world.player.weaponSlot,null); return true; }
   if (!owned(world,id)) return false;
@@ -164,7 +166,7 @@ export function equipWeapon(world: CombatWorld, id: WeaponId | null): boolean {
   const preferred = NIGHT_WEAPONS[id].slot;
   const target = slots.find(s=>bound[s-1]===id) ??
     (!bound[preferred-1] ? preferred : slots.find(s=>!bound[s-1]));
-  return !!target && assignGear(world,target,id);
+  return !!target && assignGear(world,target,id,source);
 }
 
 export function switchNightWeapon(world: CombatWorld, input: InputSnapshot) {

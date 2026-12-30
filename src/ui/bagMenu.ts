@@ -9,12 +9,13 @@ export interface MenuChoice {
 export function bagMenu(shell:HTMLElement){
   let layer:HTMLElement|undefined;
   let choices:MenuChoice[]=[];
+  let shortcuts:ReadonlyMap<string,()=>void>|undefined;
   let buttons:HTMLButtonElement[]=[];
   function dismiss(){
     if(!layer)return;
     layer.remove();
     layer=undefined;
-    choices=[];buttons=[];
+    choices=[];buttons=[];shortcuts=undefined;
     window.removeEventListener('blur',dismiss);
     window.removeEventListener('resize',dismiss);
     document.removeEventListener('visibilitychange',dismiss);
@@ -26,10 +27,11 @@ export function bagMenu(shell:HTMLElement){
     dismiss();
     choice.run();
   }
-  function open(anchor:HTMLElement,name:string,options:MenuChoice[]){
+  function open(anchor:HTMLElement,name:string,options:MenuChoice[],keys?:ReadonlyMap<string,()=>void>){
     dismiss();
     if(!options.length)return;
     choices=options;
+    shortcuts=keys;
     layer=document.createElement('div');
     layer.className='bag-context-layer';
     const menu=document.createElement('div');
@@ -71,7 +73,9 @@ export function bagMenu(shell:HTMLElement){
       const delta=code==='ArrowDown'||code==='ArrowRight'?1:-1;
       buttons[(i+delta+buttons.length)%buttons.length].focus();
     }else if(!repeat){
-      if(['Enter','NumpadEnter','Space'].includes(code))choose(i);
+      const shortcut=shortcuts?.get(code);
+      if(shortcut&&shell.isConnected){dismiss();shortcut();}
+      else if(['Enter','NumpadEnter','Space'].includes(code))choose(i);
       else choose(choices.findIndex(c=>!!c.key&&c.key===code));
     }
     return true;

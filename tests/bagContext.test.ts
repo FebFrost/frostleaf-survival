@@ -87,16 +87,61 @@ it('binds and releases a grenade from inventory and rail without throwing it',()
   w.inventory.addItem('grenade',3);
   withNightBag(w,ui=>{
     const {open}=contextHarness(ui);
-    open({slot:'0'});ui.key('ArrowDown');ui.key('Enter');
-    expect(gearSlots(w)[1]).toBe('grenade');
-    open({gear:'2'});ui.key('Digit4');
+    expect(open({slot:'0'})?.children.map(b=>b.textContent)).toEqual(['装备']);
+    ui.key('Enter');
+    expect(gearSlots(w)[0]).toBe('grenade');
+    open({gear:'1'});ui.key('Digit4');
     expect(gearSlots(w)[3]).toBe('grenade');
     const menu=open({gear:'4'})!;
-    expect(menu.children[4].textContent).toBe('卸下');
-    menu.children[4].click();
+    expect(menu.children.map(b=>b.textContent)).toEqual(['卸下']);
+    menu.children[0].click();
     expect(gearSlots(w)).not.toContain('grenade');
     expect(w.inventory.getCount('grenade')).toBe(3);
     expect(ui.input.sampleAndReset()).toMatchObject({rightClickJustPressed:false,leftClickJustPressed:false});
+  });
+});
+
+it('shows only useful weapon actions and equips into the first gap without moving other bindings',()=>{
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.night.weapons=['axe','pistol','mp5'];
+  w.night.gearSlots=['axe',null,'pistol',null];
+  w.player.weaponSlot=1;
+  w.player.unarmed=false;
+  w.night.unreadItems=['mp5'];
+  withNightBag(w,ui=>{
+    const {open}=contextHarness(ui);
+    const menu=open({slot:'2'})!;
+    expect(menu.children.map(b=>b.textContent)).toEqual(['装备']);
+    expect(w.night.unreadItems).toEqual(['mp5']);
+    menu.children[0].click();
+    expect(gearSlots(w)).toEqual(['axe','mp5','pistol',null]);
+    expect(w.night.unreadItems).toEqual([]);
+    const existing=open({gear:'3'})!;
+    expect(existing.children.map(b=>b.textContent)).toEqual(['持用','卸下']);
+    existing.children[0].click();
+    expect(w.player.weaponSlot).toBe(3);
+    expect(open({slot:'1'})?.children.map(b=>b.textContent)).toEqual(['卸下']);
+    ui.key('Delete');
+    expect(gearSlots(w)).toEqual(['axe','mp5',null,null]);
+  });
+});
+
+it('does not overwrite gear when the last open slot fills before confirmation',()=>{
+  const w=new FirstNightWorld(new MemoryStorage());
+  w.night.weapons=['axe','pistol','mp5','crowbar'];
+  w.night.gearSlots=['axe','pistol','mp5',null];
+  w.inventory.addItem('grenade',2);
+  w.night.unreadItems=['grenade'];
+  withNightBag(w,ui=>{
+    const {open}=contextHarness(ui);
+    const menu=open({slot:'4'})!;
+    w.night.gearSlots=['axe','pistol','mp5','crowbar'];
+    menu.children[0].click();
+    expect(open({slot:'4'})).toBeUndefined();
+    expect(gearSlots(w)).toEqual(['axe','pistol','mp5','crowbar']);
+    expect(w.night.unreadItems).toEqual(['grenade']);
+    expect(w.inventory.getCount('grenade')).toBe(2);
+    expect(w.projectiles).toHaveLength(0);
   });
 });
 

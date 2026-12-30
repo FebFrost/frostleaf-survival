@@ -80,6 +80,14 @@
 }
 .settings button:disabled { opacity: 0.45; cursor: default; }
 .settings h3 button { margin-left: auto; }
+.pickup-picker { display:grid; gap:6px; margin-block:16px; }
+.pickup-picker strong { margin-bottom:2px; }
+.pickup-option {
+  display:grid; align-items:center; gap:5px;
+  grid-template-columns:minmax(0,1fr) auto auto;
+}
+.pickup-option button { font:inherit; white-space:nowrap; }
+.pickup-status { min-height:1.5em; font-size:12px; line-height:1.5; opacity:.9; }
 .settings button[aria-pressed=true], .settings section button:hover:enabled {
   background: #e6323e26;
   border-color: var(--signal-red);

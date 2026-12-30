@@ -514,6 +514,10 @@ export class GameWorld {
     this.followPlayer(0, true);
   }
 
+  protected announceArrival() {
+    this.emit('toast', { text: this.getZone().name });
+  }
+
   beginTransition(
     targetZone: string,
     targetX: number,
@@ -575,7 +579,7 @@ export class GameWorld {
         this.pendingTransition = null;
         this.enterZoneImmediate(pt.targetZone, pt.targetX, pt.targetZ, pt.targetAlt ?? 0);
         this.transitionState = 'fade_in';
-        this.emit('toast', { text: `进入区域：${this.getZone().name}` });
+        this.announceArrival();
       }
       return;
     } else if (this.transitionState === 'fade_in') {
@@ -2200,6 +2204,11 @@ export class GameWorld {
     }
   }
 
+  // Both authored caches and monster drops can grant the first equippable grenade.
+  protected canDiscoverGrenade() {
+    return nightCombat(this) && !this.night.flags.got_grenade && this.inventory.getCount('grenade') === 0;
+  }
+
   private updateDrops(dt: number): void {
     const zone = this.getZone();
     const rt = this.getRuntime();
@@ -2227,10 +2236,12 @@ export class GameWorld {
         continue;
       }
       if (nearby) {
+        const firstGrenade = d.itemId === 'grenade' && this.canDiscoverGrenade();
         const added = this.inventory.addItem(d.itemId, d.count);
         if (added > 0) {
-          this.emit('sfx', { name: 'pickup' });
+          this.emit('sfx', { name: firstGrenade ? 'weapon_pickup' : 'pickup' });
           if (nightCombat(this) && isNightItem(d.itemId)) {
+            if (d.itemId === 'grenade') this.night.flags.got_grenade = true;
             markNewItem(this.night,d.itemId);
             this.emit('toast',itemReceipt(d.itemId,added));
           } else {

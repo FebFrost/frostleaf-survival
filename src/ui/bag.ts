@@ -255,6 +255,22 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
     a.run();
     refresh();
   }
+  function menuGear(id:string,action:'装备'|'持用'|'卸下'){
+    // A menu can outlive the slot layout. Resolve by item, never by stale position.
+    model=read();
+    const gear=model.gear, item=model.items.find(x=>x?.id===id);
+    if(!gear||!item?.equip)return refresh();
+    const bound=positions[gear.slots.indexOf(item)];
+    if(action==='装备'){
+      const free=positions[gear.slots.indexOf(null)];
+      if(!bound&&free)return useGear(free,item);
+    }else if(bound){
+      if(action==='持用')return useGear(bound,item);
+      if(gear.clear(bound))item.onRead?.();
+    }
+    choosing=false;
+    refresh();
+  }
   function context(button:HTMLButtonElement|null){
     menu.dismiss();
     if(!button||tab!=='bag'||drag?.active()||!root.contains(shell))return;
@@ -269,20 +285,16 @@ export function mountBag(root:HTMLElement, read:()=>BagModel, close:()=>void) {
         act(i);
       }});
     });
+    const shortcuts=new Map<string,()=>void>();
     if(item.equip&&gear){
       const bound=positions[gear.slots.indexOf(item)];
-      for(const pos of positions){
-        const dest=gear.slots[pos-1];
-        const verb=pos===bound?'持用':dest&&bound?'交换到':dest?'替换到':'装备到';
-        choices.push({label:verb+' '+pos+' 号槽',key:actionKeys[pos-1],run:()=>useGear(pos,item)});
-      }
-      if(bound)choices.push({label:'卸下',key:'Delete',run:()=>{
-        if(gear.clear(bound))item.onRead?.();
-        choosing=false;
-        refresh();
-      }});
+      // Explicit slot keys still work without listing all four destinations.
+      positions.forEach((pos,i)=>shortcuts.set(actionKeys[i],()=>useGear(pos,item)));
+      if(!bound&&gear.slots.includes(null))choices.push({label:'装备',run:()=>menuGear(item.id,'装备')});
+      if(bound&&bound!==gear.held)choices.push({label:'持用',run:()=>menuGear(item.id,'持用')});
+      if(bound)choices.push({label:'卸下',key:'Delete',run:()=>menuGear(item.id,'卸下')});
     }
-    menu.open(button,item.name,choices);
+    menu.open(button,item.name,choices,shortcuts);
   }
   shell.oncontextmenu=e=>{
     e.preventDefault();

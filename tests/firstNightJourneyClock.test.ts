@@ -9,11 +9,11 @@ const settled = { home:{ zoneId:'house', x:0, z:0 }, completed:false };
 describe('first night continuous time', () => {
   it('carries the partial minute between indoor and outdoor scenes', () => {
     expect(clockView(START_MINUTES)).toEqual({dayCount:1, dayNightCycle:.375, time:'15:00', untilDawn:900});
-    const partial = advanceMinutes(START_MINUTES, 6, true);
+    const partial = advanceMinutes(START_MINUTES, 3, true);
     expect(clockView(partial).time).toBe('15:00');
-    expect(clockView(advanceMinutes(partial, 8, false)).time).toBe('15:01');
-    expect(advanceMinutes(START_MINUTES, 180, false)).toBe(549);
-    expect(advanceMinutes(START_MINUTES, 180, true)).toBe(558);
+    expect(clockView(advanceMinutes(partial, 4, false)).time).toBe('15:01');
+    expect(advanceMinutes(START_MINUTES, 180, false)).toBe(558);
+    expect(advanceMinutes(START_MINUTES, 180, true)).toBe(576);
   });
 
   it('does not count blocked time or invalid deltas', () => {
@@ -25,10 +25,10 @@ describe('first night continuous time', () => {
     let minutes = START_MINUTES;
     const night = { ...settled };
     let wins = 0;
-    for (let i = 1; i <= 9000 * fps; i++) {
+    for (let i = 1; i <= 4500 * fps; i++) {
       minutes = advanceMinutes(minutes, 1 / fps, true);
       if (shouldComplete(night, minutes)) {
-        expect(i).toBe(9000 * fps);
+        expect(i).toBe(4500 * fps);
         night.completed = true;
         wins++;
       }
@@ -36,7 +36,7 @@ describe('first night continuous time', () => {
     expect(wins).toBe(1);
     expect(minutes).toBe(FIRST_DAWN);
     expect(clockView(minutes)).toEqual({dayCount:2,dayNightCycle:0,time:'06:00',untilDawn:1440});
-    const later = advanceMinutes(minutes, 20, false);
+    const later = advanceMinutes(minutes, 10, false);
     expect(clockView(later).time).toBe('06:01');
     expect(shouldComplete(night, nextDawn(later))).toBe(false);
   });
@@ -45,7 +45,7 @@ describe('first night continuous time', () => {
     expect(clockView(1079.999).time).toBe('23:59');
     expect(clockView(1080)).toMatchObject({time:'00:00',dayCount:1,untilDawn:360});
     expect(clockView(1439.999).time).toBe('05:59');
-    expect(advanceMinutes(1439.999, .02, true)).toBeCloseTo(1440.001, 8);
+    expect(advanceMinutes(1439.999, .02, true)).toBeCloseTo(1440.003, 8);
     expect(shouldComplete(homeless, 1450)).toBe(false);
     expect(shouldComplete(settled, 1450)).toBe(true);
   });

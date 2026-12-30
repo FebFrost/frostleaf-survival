@@ -1,4 +1,5 @@
 import { target } from './rangeTarget';
+import { tutorialFinished } from './tutorialProgress';
 import { makeMarker, type MarkerChoice } from './markerMotion';
 import { controlCable } from './controlCable';
 import { trailSign } from './trailSign';
@@ -409,13 +410,28 @@ export class NightScenery {
     // same pile as live drops so neither path duplicates the glint or light.
     const drops = new Set(zone.objects.filter(o => o.kind === 'chop_pile').map(o => o.id + '_wood'));
     // Only the hint belongs above actors. Keep furniture and devices in foot order.
-    const marker = (bed: boolean, x: number, y: number, scale: number) => {
+    const homeId = zone.id + '_home';
+    const marker = (o: NightObject, x: number, y: number, scale: number) => {
+      const bed = o.kind === 'bed';
       const front = place(x, y, 0, { plane: 'front', scale });
       const glow = light(x, y, bed ? 70 : 58, gold, 0);
       const flash = makeMarker(front, bed ? 'bed-glint' : 'home-glint', 0, l.markerChoice);
+      let checked: NightState | undefined;
+      let legacyRest = false;
       this.ticks.push((s, t) => {
-        glow.intensity = flash(t, (s.home?.zoneId === zone.id) === bed,
-          zone.id !== 'fn_camp_room' || !!s.flags.hunter_invited);
+        const atHome = s.home?.zoneId === zone.id;
+        const allowed = zone.id !== 'fn_camp_room' || !!s.flags.hunter_invited;
+        // Without per-bed history, limit legacy rest to known homes. Natural
+        // dawn alone leaves the bed lesson outstanding.
+        if (bed && checked !== s && (atHome || s.flags[homeId]) && tutorialFinished(s)) {
+          checked = s;
+          legacyRest = !Object.keys(s.flags).some(id => id.endsWith('_bed') && s.flags[id]);
+        }
+        const needsHome = !s.home && s.stage === 'home' && !tutorialFinished(s);
+        const show = bed
+          ? !s.flags[o.id] && !(checked === s && legacyRest && tutorialFinished(s))
+          : !atHome && (!s.flags[o.id] || needsHome);
+        glow.intensity = flash(t, atHome === bed, allowed && show);
       });
     };
     for (const o of zone.objects) {
@@ -425,7 +441,7 @@ export class NightScenery {
         if (bed) {
           // prop_bed (256 x 79): pillow centre (43,16), foot anchor (128,77).
           const z = propFootZ(zone, bed), scale = l.scale(z);
-          marker(true, bed.x + (bed.flip ? 1 : -1) * 85 / 256 * bed.width * scale,
+          marker(o, bed.x + (bed.flip ? 1 : -1) * 85 / 256 * bed.width * scale,
             z - (bed.alt ?? 0) - 61 / 79 * bed.height * scale, scale);
         }
         continue;
@@ -498,7 +514,7 @@ export class NightScenery {
         default: {
           const source = light(o.x, y - 74, 101, green, .6);
           if (o.kind === 'home') {
-            marker(false, root.x, y - 110 * root.scale.y, root.scale.y);
+            marker(o, root.x, y - 110 * root.scale.y, root.scale.y);
           }
           this.ticks.push(device(root, o, zone), s => {
             source.color = (o.kind === 'home' ? s.home?.zoneId === zone.id : s.flags[o.id]) ? green : o.kind === 'switch' ? red : o.kind === 'home' ? gold : 0x58efff;

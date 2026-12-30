@@ -1,19 +1,26 @@
 /* The two readers share the same frame. Only the saves tab uses these controls. */
+[data-field-saves="A"] dialog.title-loads,
 [data-field-saves="A"] .modal-box[data-page="saves"] {
   --save-lit:#51240f; --save-panel:#dfc9a3 url('/ui-skins/paper.png') center / cover;
   --save-radius:3px; --paper-margin:none;
 }
+[data-field-saves="C"] dialog.title-loads,
 [data-field-saves="C"] .modal-box[data-page="saves"] {
   --save-lit:#ffdb92; --save-panel:#303622 url('/ui-skins/radio.png') center / cover;
   --save-radius:5px;
 }
+[data-field-saves="E"] dialog.title-loads,
 [data-field-saves="E"] .modal-box[data-page="saves"] {
   --save-lit:#aff4e3; --save-panel:linear-gradient(118deg,#294450,#142834);
-  --save-radius:16px;
+  --save-radius:13px;
 }
 :is(.bag-shell,dialog.title-loads) > .modal-box[data-page="saves"] {
   border:1px solid color-mix(in srgb,var(--save-lit,#eef1f4) 42%,transparent);
-  border-radius:var(--save-radius,0);
+  /* The shared paper sheet and surface skins otherwise supply different corner sizes. */
+  border-radius:var(--save-radius,1px) !important;
+  & :is(.save-card,.save-badge,button,.save-card [role=status]) {
+    border-radius:var(--save-radius,1px) !important;
+  }
 }
 .modal-box[data-page="saves"] > .modal-header {
   background:var(--save-panel,#101217f5); border:0;
@@ -22,7 +29,6 @@
 .modal-box[data-page="saves"] .modal-header :is(.tab-btn.active,[data-mode],[data-back]) {
   border:1px solid color-mix(in srgb,currentColor 40%,transparent);
   color:var(--save-lit,#eee); background:#8881;
-  border-radius:var(--save-radius,3px);
   box-shadow:inset 0 0 5px #0002;
   cursor:pointer; white-space:nowrap;
 }
@@ -81,15 +87,18 @@
   padding-bottom:25%; color:var(--fs-note,#bbc0cd);
   background:repeating-linear-gradient(135deg,transparent 0 7px,#81898019 7px 8px);
 }
-.save-grid-pages .save-image img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; }
+.save-grid-pages .save-image img { width:100%; height:100%; position:absolute; inset:0; object-fit:cover; border-radius:inherit; }
 .save-grid-pages .save-image:has(img)::after {
-  content:""; position:absolute; inset:0;
+  content:""; position:absolute; inset:0; border-radius:inherit;
   background:linear-gradient(transparent 10%,var(--fs-face,#15171b) calc(100% - 6em));
 }
-.save-grid-pages .save-card strong {
-  justify-self:start; padding:.2em .38em; border-radius:2px;
+.save-grid-pages .save-badge {
+  justify-self:start; display:inline-flex; align-items:center; gap:.34em;
+  padding:.25em .5em; font:600 clamp(11px,.98cqw,14px)/1 var(--font-mono);
+  font-variant-numeric:tabular-nums;
   color:var(--fs-key,#fff); background:var(--fs-face,#15171b);
 }
+.save-grid-pages .save-badge svg { width:1.24em; height:1.24em; }
 .save-grid-pages .night-slot-info {
   grid-row:3; align-self:end; min-width:0; overflow-wrap:anywhere;
 }

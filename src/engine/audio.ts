@@ -1,4 +1,5 @@
 import { settings } from './settings';
+import { PickupPlayer, selectedPickup, type PickupTake } from './weaponPickup';
 import { SceneScore } from './sceneScore';
 import { renderWorksCue, WORKS_SAMPLE_RATE, type WorksCue } from './worksFoley';
 import type { BiomeId, ZoneType } from '../core/types';
@@ -102,6 +103,7 @@ function midiToHz(midi: number): number {
 }
 
 export class SoundEngine {
+  private readonly pickup = new PickupPlayer();
   private ctx: AudioContext | null = null;
   private buffers = new Map<string, AudioBuffer[]>();
   private nextTake = new Map<string, number>();
@@ -131,6 +133,7 @@ export class SoundEngine {
   get muted() { return settings.muted; }
 
   applyMix(initial = false): void {
+    if (this.muted || !settings.volume.master || !settings.volume.effects) this.stopPickupPreview();
     if (!this.ctx || !this.mix) return;
     for (const channel of ['master', 'effects', 'music'] as const) {
       const gain = this.mix[channel].gain;
@@ -445,8 +448,20 @@ export class SoundEngine {
     }
   }
 
+  async previewPickup(take:PickupTake):Promise<boolean> {
+    this.unlock();
+    if (!this.ctx || !this.mix) return false;
+    return this.pickup.play(this.ctx,this.mix.effects,take,0.65,true,this.resuming);
+  }
+
+  stopPickupPreview() { this.pickup.stopPreview(); }
+
   play(name: string, volume = 0.65): void {
     if (this.muted || !settings.volume.effects || !settings.volume.master || !this.ctx) return;
+    if (name === 'weapon_pickup') {
+      if (this.mix) void this.pickup.play(this.ctx,this.mix.effects,selectedPickup() ?? 'A',volume);
+      return;
+    }
     if (name === 'breach_break' && !this.buffers.has(name)) name = 'explosion';
     const minInterval = SoundEngine.MIN_SFX_INTERVAL[name];
     if (minInterval !== undefined) {

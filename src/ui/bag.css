@@ -1,4 +1,9 @@
 #game-stage:has(.bag-shell) #hud-root { visibility:hidden }
+/* Keep the four selection corners aligned with square cells. Record pages
+   supply their own radius, without lending it to the inventory. */
+.bag-shell :is(.modal-box[data-page=bag],.bag-cell,.bag-cell em,.bag-info,.bag-context,.bag-context button,.bag-actions .tac-btn,.tab-btn,.modal-close,kbd) {
+  border-radius:var(--save-radius,var(--fs-radius,1px));
+}
 .bag-context-layer { position:absolute; inset:0; z-index:12; pointer-events:auto }
 .bag-context {
   position:absolute; display:grid; gap:1px; padding:3px;
@@ -31,7 +36,7 @@
 .bag-shell .modal-header { padding:1cqw 2cqw; background:#0c0d12cc }
 .bag-shell kbd {
   display:inline-block;
-  color:#eee; border:1px solid #fff6; border-radius:3px;
+  color:#eee; border:1px solid #fff6;
   padding:.08em .4em; margin-right:.35em;
   background:linear-gradient(#37393e,#191a1f);
   font:700 .9em/1.32 var(--font-mono);
@@ -66,10 +71,10 @@
   position:relative; cursor:pointer; border:none; padding:0;
   font:inherit; background:none; color:#aaa9ab;
 }
-.bag-rack nav button { width:16%; height:4.1cqw; transition:color .14s; opacity:.8 }
-.bag-rack nav button:hover { color:#c4c4c4; opacity:.92 }
-.bag-rack nav button[aria-pressed=true] { color:white; opacity:1 }
-.bag-rack nav svg { width:2.8cqw; height:2.8cqw; filter:drop-shadow(0 2px 2px #0008) }
+.bag-rack nav button { width:16%; height:4.1cqw; transition:color .14s; --icon-alpha:.8 }
+.bag-rack nav button:hover { color:#c4c4c4; --icon-alpha:.92 }
+.bag-rack nav button[aria-pressed=true] { color:white; --icon-alpha:1 }
+.bag-rack nav svg { width:2.8cqw; height:2.8cqw; opacity:var(--icon-alpha); filter:drop-shadow(0 2px 2px #0008) }
 .bag-rack nav span {
   position:absolute; inset:auto 0 100%; line-height:1.5; text-shadow:0 1px 4px black;
 }
@@ -99,20 +104,19 @@
 }
 .bag-cell em { position:absolute; top:0; right:0; color:white; background:linear-gradient(105deg,#8b1220e6,#c62837); font:700 max(9px,.93cqw)/1.32 var(--font-ui); padding:0 .3em }
 .bag-shell .bag-cell:hover { border-color:#fff9 }
-.bag-cell.unread { --dot:clamp(6px,.85cqw,10px); --inset:max(4px,.52cqw) }
+.bag-cell.unread { --inset:max(4px,.52cqw) }
 .bag-cell.unread em { right:calc(var(--dot) + 2 * var(--inset)) }
 .bag-cell.unread::after { top:var(--inset); right:var(--inset) }
 .bag-rack nav button[data-unread]::before {
-  --dot:clamp(5px,.72cqw,9px);
   top:2px; left:min(calc(50% + 1.55cqw),calc(100% - var(--dot) - 2px));
 }
 .bag-shell [data-quest-unread] { position:relative }
-.bag-shell [data-quest-unread]::after { --dot:clamp(5px,.72cqw,9px); right:0; top:0 }
+.bag-shell [data-quest-unread]::after { right:0; top:0 }
+.bag-shell { --dot:clamp(6px,.7cqw,8px) }
 .bag-cell.unread::after,.bag-rack nav button[data-unread]::before,.bag-shell [data-quest-unread]::after {
-  content:""; position:absolute; pointer-events:none;
+  content:""; position:absolute; pointer-events:none; z-index:1;
   width:var(--dot); height:var(--dot); border-radius:50%;
-  background:radial-gradient(circle at 34% 26%,#ffd4c9 0%,#ff6161 22%,#ff243a 48%,#ae0019 100%);
-  box-shadow:0 0 0 1px #230006,0 1px 3px #000b,0 0 .52cqw #f4213c99;
+  background:var(--signal-red-bright);
 }
 .bag-cell[aria-pressed=true] {
   outline:max(1px,.19cqw) solid white; outline-offset:.05cqw; z-index:1;
@@ -223,7 +227,6 @@
   position:absolute; top:0; left:0; margin:0; padding:.06em .35em; white-space:nowrap;
   font:bold italic max(10px,1.26cqw)/1.2 var(--font-display);
   background:linear-gradient(130deg,#29292e,#121214); border:0;
-  border-radius:0; border-bottom-right-radius:.35em;
 }
 .bag-gear [aria-pressed=true] kbd { background:linear-gradient(110deg,#ce2434,#8f1723); color:white }
 .bag-gear .bag-cell b { font-size:max(10px,1.36cqw); padding:.1em .22em; text-align:right }

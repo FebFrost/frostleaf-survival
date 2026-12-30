@@ -109,6 +109,10 @@ export class FirstNightWorld extends GameWorld {
     this.snowSpawn = map.snowSpawn;
   }
 
+  protected override announceArrival() {
+    if (this.currentZoneId !== 'fn_works' && this.currentZoneId !== 'fn_works_control') super.announceArrival();
+  }
+
   override enterZoneImmediate(id:string, x:number, z?:number, alt=0) {
     super.enterZoneImmediate(id,x,z,alt);
     // The snow checkpoint belongs to the journey, not to the selected save slot.
@@ -281,6 +285,7 @@ export class FirstNightWorld extends GameWorld {
         return true;
       }
       case 'bed':
+        n.flags[o.id] = true;
         this.sleepPhase = 'fade_out';
         this.emit('sfx',{name:'ui_click'});
         return true;
@@ -300,10 +305,14 @@ export class FirstNightWorld extends GameWorld {
   }
 
   private claimLoot(o:NightObject) {
-    if (o.kind !== 'loot' || this.night.flags[o.id] || !this.allowed(o.requires) || !this.pickup(o)) return false;
+    if (o.kind !== 'loot' || this.night.flags[o.id] || !this.allowed(o.requires)) return false;
+    const weaponsBefore = this.night.weapons.length;
+    const firstGrenade = this.canDiscoverGrenade();
+    if (!this.pickup(o)) return false;
+    const acquired = this.night.weapons.length > weaponsBefore || (firstGrenade && this.inventory.getCount('grenade') > 0);
     this.night.flags[o.id] = true;
     if (this.currentZoneId === 'fn_works' || o.items?.some(i => i.id === 'wood')) this.saveDue = true;
-    this.emit('sfx',{name:'pickup'});
+    this.emit('sfx',{name:acquired ? 'weapon_pickup' : 'pickup'});
     return true;
   }
 
@@ -346,7 +355,7 @@ export class FirstNightWorld extends GameWorld {
               slots[index] = weapon;
               n.gearSlots = slots;
             }
-          } else equipWeapon(this,weapon);
+          } else equipWeapon(this,weapon,'pickup');
         }
       } else added = this.inventory.addItem(id,count);
       changes.set(id,(changes.get(id) ?? 0) + added);
@@ -550,15 +559,7 @@ export class FirstNightWorld extends GameWorld {
     // First Night uses consumables from the bag, regardless of key bindings.
     super.step(dt,input.healJustPressed || input.grenadeJustPressed
       ? {...input,healJustPressed:false,grenadeJustPressed:false} : input);
-    if (before !== this.currentZoneId) {
-      // The shared fade-out ends by appending the destination name, already in the HUD.
-      const arrival = this.events[this.events.length - 1];
-      if ((this.currentZoneId === 'fn_works' || this.currentZoneId === 'fn_works_control') && this.events.length > firstEvent &&
-          arrival.type === 'toast' && arrival.payload?.text === '进入区域：' + this.getZone().name) {
-        this.events.pop();
-      }
-      this.saveDue = true;
-    }
+    if (before !== this.currentZoneId) this.saveDue = true;
     if (p.dead) this.projectiles = [];
     if (p.dead || this.sleeping || this.transitionState !== 'none') return;
     const zone = this.getZone();
@@ -674,6 +675,8 @@ export class FirstNightWorld extends GameWorld {
       }
     }
     this.inventory.deserialize(data.inventory);
+    // Older monster drops did not record discovery. Remember them even after the last throw.
+    if (this.inventory.getCount('grenade') > 0) n.flags.got_grenade = true;
     for (const id of Object.keys(this.zones)) {
       if (data.runtime[id]) this.zoneRuntimes[id] = data.runtime[id];
     }
